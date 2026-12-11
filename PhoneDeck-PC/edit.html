@@ -13,8 +13,10 @@ button,input,select{border:0;border-radius:12px;background:var(--s2);color:var(-
 #toast{position:fixed;top:10px;left:50%;transform:translateX(-50%);background:var(--accent);color:var(--on);padding:8px 14px;border-radius:10px;display:none;z-index:40}
 #fm{animation:fadeIn .2s}#fm>div{animation:pm .3s cubic-bezier(.2,.9,.3,1.2)}@keyframes fadeIn{from{opacity:0}to{opacity:1}}@keyframes pm{from{opacity:0;transform:scale(.9) translateY(16px)}to{opacity:1;transform:none}}
 .r{animation:fadeIn .3s both}
+#tr{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:30;padding:12px}
+#tr>div{background:var(--s1);border-radius:20px;padding:16px;width:min(460px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:8px}#tr small{color:var(--muted)}
 </style></head><body>
-<div class=top><button onclick="go('/')">← Deck</button><b>Edit deck</b>Columns <select id=cols onchange="cfg.columns=+this.value;save()"><option>3</option><option>4</option><option>5</option><option>6</option></select><button id=add style="background:var(--accent);color:var(--on)">＋ Button</button></div>
+<div class=top><button onclick="go('/')">← Deck</button><b>Edit deck</b>Columns <select id=cols onchange="cfg.columns=+this.value;save()"><option>3</option><option>4</option><option>5</option><option>6</option></select><button id=add style="background:var(--accent);color:var(--on)">＋ Button</button><button id=rd>🗑 Recently deleted</button></div>
 <div id=list></div>
 <div id=fm><div><b id=ft>Button</b>
 <input id=lb placeholder="Label"><input id=ic placeholder="Icon (emoji)"><input id=pg list=pgs placeholder="Page (tab name)"><datalist id=pgs></datalist>
@@ -22,6 +24,7 @@ button,input,select{border:0;border-radius:12px;background:var(--s2);color:var(-
 <select id=ty><option>launch</option><option>url</option><option>cmd</option><option>hotkey</option><option>plugin</option><option>open</option><option>audio</option></select>
 <input id=tg><input id=ex placeholder='Plugin args JSON, e.g. {"key":"volumemute"}'>
 <div style="display:flex;gap:8px"><button id=cn style="flex:1">Cancel</button><button id=sv style="flex:1;background:var(--accent);color:var(--on)">Save</button></div></div></div>
+<div id=tr><div><b>Recently deleted</b><small id=trn>Kept for 30 days, then removed for good.</small><div id=trl></div><button id=trx style="width:100%">Close</button></div></div>
 <div id=toast></div>
 <script>
 const $=s=>document.querySelector(s);let cfg=null,idx=-1,tmr;
@@ -36,7 +39,7 @@ function draw(){$("#cols").value=cfg.columns||4;const L=$("#list");L.innerHTML="
     const q=r.querySelectorAll("button");
     q[0].onclick=()=>{if(i){[cfg.buttons[i-1],cfg.buttons[i]]=[cfg.buttons[i],cfg.buttons[i-1]];draw();save()}};
     q[1].onclick=()=>{if(i<cfg.buttons.length-1){[cfg.buttons[i+1],cfg.buttons[i]]=[cfg.buttons[i],cfg.buttons[i+1]];draw();save()}};
-    q[2].onclick=()=>form(i);q[3].onclick=()=>{if(confirm("Delete "+b.label+"?")){cfg.buttons.splice(i,1);draw();save()}};L.append(r)})}
+    q[2].onclick=()=>form(i);q[3].onclick=()=>{if(confirm("Delete "+b.label+"?\nIt stays in Recently deleted for 30 days.")){cfg.buttons.splice(i,1);draw();save()}};L.append(r)})}
 function hint(){const t=$("#ty").value;$("#tg").placeholder=HINT[t];$("#ex").style.display=t==="plugin"?"":"none"}
 $("#ty").onchange=hint;
 function form(i){idx=i;const b=i>=0?cfg.buttons[i]:{label:"",icon:"⭐",page:"Apps",color:"#2563eb",action:{type:"launch",target:""}},a=b.action;
@@ -52,5 +55,12 @@ $("#sv").onclick=()=>{const t=$("#ty").value,v=$("#tg").value.trim(),a={type:t};
   const lab=$("#lb").value.trim()||"Button",old=idx>=0?cfg.buttons[idx]:null;
   const b={id:old?old.id:lab.toLowerCase().replace(/\W+/g,"-")+(Date.now()%1e5),page:$("#pg").value.trim()||"Main",label:lab,icon:$("#ic").value,color:$("#co").value,action:a};
   idx>=0?cfg.buttons[idx]=b:cfg.buttons.push(b);$("#fm").style.display="none";draw();save()};
+async function trash(){const L=await(await fetch("/api/widgets/trash")).json(),e=$("#trl");
+  e.innerHTML=L.length?"":"<small>Nothing deleted recently.</small>";
+  L.forEach(x=>{const r=document.createElement("div");r.className="r";r.innerHTML=`<div class=ic style="background:${x.color||"#374151"}">${esc(x.icon||"⬛")}</div><div class=m><b>${esc(x.label)}</b><small>${esc(x.page)} · ${x.left} days left</small></div><button>Restore</button><button>✕</button>`;
+    const q=r.querySelectorAll("button");
+    q[0].onclick=async()=>{await fetch("/api/widgets/restore",{method:"POST",body:JSON.stringify({id:x.id})});cfg=await(await fetch("/api/config")).json();draw();toast("Restored ✅");trash()};
+    q[1].onclick=async()=>{if(confirm("Delete "+x.label+" forever?")){await fetch("/api/widgets/forget",{method:"POST",body:JSON.stringify({id:x.id})});trash()}};e.append(r)})}
+$("#rd").onclick=()=>{$("#tr").style.display="flex";trash()};$("#trx").onclick=()=>$("#tr").style.display="none";
 fetch("/api/config").then(r=>r.json()).then(j=>{cfg=j;draw()});
 </script></body></html>

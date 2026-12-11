@@ -44,6 +44,16 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
  background:var(--s2);border-radius:20px;padding:10px 16px 10px 10px;box-shadow:0 10px 36px #0008;transition:transform .5s cubic-bezier(.2,.9,.3,1.1)}
 #nt.on{transform:translate(-50%,0)}#nt .cv{width:52px;height:52px;border-radius:12px}#nt small{display:block;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 #nt b,#nt span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}#nt span{color:var(--muted);font-size:14px}
+/* phone notifications widget */
+.nh{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
+.ni{display:flex;gap:12px;align-items:center;padding:8px 0}.ni+.ni{border-top:1px solid var(--s2)}
+.ni i{font-style:normal;font-size:22px;width:38px;height:38px;border-radius:12px;background:var(--s2);display:flex;align-items:center;justify-content:center;flex:none}
+.ni div{min-width:0;flex:1}.ni b,.ni span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ni small{color:var(--muted);font-size:11px;font-weight:600}.ni span{color:var(--muted);font-size:14px}
+.ne{color:var(--muted);font-size:14px;padding:6px 0}
+#nn{position:fixed;top:max(env(safe-area-inset-top),16px);left:50%;transform:translate(-50%,-160%);z-index:16;display:flex;gap:12px;align-items:center;width:min(92vw,460px);
+ background:var(--s2);border-radius:20px;padding:10px 16px 10px 10px;box-shadow:0 10px 36px #0008;transition:transform .5s cubic-bezier(.2,.9,.3,1.1)}
+#nn.on{transform:translate(-50%,0)}#nn i{font-style:normal;font-size:26px;width:46px;height:46px;border-radius:12px;background:var(--s1);display:flex;align-items:center;justify-content:center;flex:none}
+#nn div{min-width:0;flex:1}#nn small{display:block;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}#nn b,#nn span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#nn span{color:var(--muted);font-size:14px}
 #ed{position:fixed;inset:0;background:var(--bg);display:none;overflow:auto;padding:14px;z-index:20}
 #ed .r{display:flex;gap:6px;align-items:center;background:var(--s1);border-radius:14px;padding:8px;margin-bottom:8px;flex-wrap:wrap}
 #ed button,#ed select,#ed input{border:0;border-radius:10px;background:var(--s2);color:var(--text);padding:9px 11px;font-size:14px}
@@ -52,14 +62,27 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
 #ed{animation:edIn .3s ease-out}@keyframes edIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
 </style></head><body>
 <div id=w></div><div id=ed></div>
+<div id=nn><i></i><div><small></small><b></b><span></span></div></div>
 <div id=nt><div class=cv></div><div><small>Now playing</small><b></b><span></span></div></div>
 <script>
 const $=s=>document.querySelector(s);let W=null,n=0,editing=false,lp=false,tm;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
-const NAMES={clock:"Clock",date:"Date",stats:"PC stats",music:"Now playing",text:"Text",volume:"Volume"};
+const NAMES={clock:"Clock",date:"Date",stats:"PC stats",music:"Now playing",text:"Text",volume:"Volume",notif:"Notifications"};
 const pad=x=>String(x).padStart(2,"0");
 const STAT={cpu:"CPU",ram:"RAM",disk:"Disk",bat:"Battery"};
+const GRP={"com.instagram.android":"ig","com.google.android.gm":"gm","com.facebook.orca":"fb","com.facebook.katana":"fb","com.whatsapp":"wa","org.telegram.messenger":"tg","com.google.android.apps.messaging":"sms","com.samsung.android.messaging":"sms","com.android.mms":"sms"};
+const GICON={ig:"📸",gm:"✉️",fb:"💬",wa:"🟢",tg:"✈️",sms:"💬",other:"🔔"};let nnT;
 const B={
+ notif(w,e){const o=w.opts||{};e.innerHTML="<div class=nh>🔔 Notifications</div><div class=nl><div class=ne>Checking…</div></div>";let seen=null;
+   const on=g=>o[g]??(g!=="other"),nn=$("#nn");
+   e.tick=async c=>{if(c%4)return;try{const r=await fetch("/api/x/notifs");if(!r.ok&&r.status===404)throw 0;const s=await r.json();if(s.error){e.querySelector(".nl").innerHTML="<div class=ne>Can't read the phone: "+esc(s.error)+"</div>";return}
+     const L=s.items.map(x=>({...x,g:GRP[x.pkg]||"other"})).filter(x=>on(x.g)),m=+o.max||3;
+     const fresh=seen?L.filter(x=>!seen.has(x.k)):[];seen=new Set(s.items.map(x=>x.k));
+     e.querySelector(".nh").textContent="🔔 Notifications"+(L.length?" · "+L.length:"");
+     e.querySelector(".nl").innerHTML=L.length?L.slice(0,m).map(x=>`<div class=ni><i>${GICON[x.g]}</i><div><small>${esc(x.app)}</small><b>${esc(x.title||x.app)}</b><span>${esc(o.hide?"New message":x.text)}</span></div></div>`).join(""):"<div class=ne>No new notifications</div>";
+     if(fresh.length&&(o.pop??true)){const x=fresh[0];nn.querySelector("i").textContent=GICON[x.g];nn.querySelector("small").textContent=x.app;nn.querySelector("b").textContent=x.title||x.app;
+       nn.querySelector("span").textContent=o.hide?"New message":x.text;nn.classList.add("on");clearTimeout(nnT);nnT=setTimeout(()=>nn.classList.remove("on"),6000)}
+   }catch(x){e.querySelector(".nl").innerHTML="<div class=ne>Install the Notifications feature to see phone notifications.</div>"}}},
  clock(w,e){const o=w.opts||{};e.innerHTML=`<div class="big ${o.style||"thin"}"></div>`;let last="";
    e.tick=()=>{const d=new Date();let h=d.getHours();const ap=h<12?"AM":"PM";h=o.h12?(h%12||12):pad(h);
      const s=h+":"+pad(d.getMinutes())+(o.sec?":"+pad(d.getSeconds()):"")+(o.h12&&o.ampm!==false?"|"+ap:"");
@@ -90,7 +113,7 @@ const B={
      const ak=s.art?s.id+":"+s.artv:"";if(ak!==id){id=ak;e.querySelector(".cv").style.backgroundImage=ak?`url(/api/music/art?k=${s.id}&v=${s.artv})`:"none"}}catch(x){}}}
 };
 // free layout (set in Studio > Idle screen): a 937x411 (Infinix Hot 20S landscape) stage; each widget has fx,fy (position) and fk (scale)
-const BASE={clock:520,date:520,stats:400,music:400,volume:320,text:400};let dx=0,dy=0;
+const BASE={clock:520,date:520,stats:400,music:400,volume:320,text:400,notif:400};let dx=0,dy=0;
 const free=()=>W&&W.free&&innerWidth>innerHeight;
 function put(){const g=$("#w"),f=g.classList.contains("free");g.style.transform=`translate(${dx}px,${dy}px)`+(f?` scale(${Math.min(innerWidth/937,innerHeight/411)})`:"")}
 function render(){const g=$("#w"),f=free();g.innerHTML="";g.classList.toggle("free",f);W.widgets.filter(w=>w.on).forEach((w,i)=>{const e=document.createElement("div");e.style.setProperty("--i",i);
@@ -105,9 +128,10 @@ const FIELDS={
  date:[["sel","fmt","Format",[["long","Friday, 11 December"],["short","Fri 11 Dec"],["numeric","11/12/2026"]]]],
  stats:[["sel","style","Style",[["bars","Bars"],["rings","Rings"],["compact","Numbers"],["spark","Graphs"]]],["chk","cpu","CPU",1],["chk","ram","RAM",1],["chk","disk","Disk",1],["chk","bat","Battery"]],
  music:[["sel","style","Style",[["card","Card"],["compact","Compact"],["big","Big cover"]]]],
- volume:[["sel","style","Control",[["slider","Slider"],["knob","Knob"]]]]};
+ volume:[["sel","style","Control",[["slider","Slider"],["knob","Knob"]]]],
+ notif:[["chk","ig","Instagram",1],["chk","gm","Gmail",1],["chk","fb","Messenger/Facebook",1],["chk","wa","WhatsApp",1],["chk","tg","Telegram",1],["chk","sms","SMS",1],["chk","other","Other apps"],["sel","max","Show",[["3","3"],["5","5"],["8","8"]]],["chk","pop","Pop-up on new",1],["chk","hide","Hide message text"]]};
 function edit(){editing=true;const d=$("#ed");d.style.display="block";const nf=W.notify||(W.notify={on:false,secs:5});
-  const draw=()=>{d.innerHTML=`<div class=r><b>Customize idle screen</b><button id=add>＋ Text</button><button id=addv>＋ Volume</button><button id=done style="background:var(--accent);color:var(--on)">Done</button></div>
+  const draw=()=>{d.innerHTML=`<div class=r><b>Customize idle screen</b><button id=add>＋ Text</button><button id=addv>＋ Volume</button><button id=addn>＋ Notifications</button><button id=done style="background:var(--accent);color:var(--on)">Done</button></div>
   <div class=r>Idle after <input id=is type=number min=0 style="width:80px" value="${W.idle_seconds}"> sec (0 = never) <label><input id=dr type=checkbox ${W.drift?"checked":""}> anti burn-in drift</label></div>
   <div class=r><label><input id=nton type=checkbox ${nf.on?"checked":""}> 🔔 Song-change notification</label> show for <input id=nts type=number min=2 max=30 style="width:64px" value="${nf.secs||5}"> sec</div>`;
    W.widgets.forEach((w,i)=>{const r=document.createElement("div");r.className="r";const o=w.opts||(w.opts={});
@@ -117,7 +141,7 @@ function edit(){editing=true;const d=$("#ed");d.style.display="block";const nf=W
      r.innerHTML=`<label><input type=checkbox class=on ${w.on?"checked":""}> </label><b>${NAMES[w.type]}</b>
       <select class=sz>${["s","m","l"].map(z=>`<option ${z===w.size?"selected":""}>${z}</option>`).join("")}</select>${fld}
       ${w.type==="text"?`<input class=tx value="${esc(o.text||"")}" placeholder="Text">`:""}
-      <button class=u>▲</button><button class=dn>▼</button>${w.type==="text"||w.type==="volume"?"<button class=x>🗑</button>":""}`;
+      <button class=u>▲</button><button class=dn>▼</button>${w.type==="text"||w.type==="volume"||w.type==="notif"?"<button class=x>🗑</button>":""}`;
      const q=s=>r.querySelector(s);
      q(".on").onchange=e=>w.on=e.target.checked;q(".sz").onchange=e=>w.size=e.target.value;
      r.querySelectorAll("[data-k]").forEach(c=>c.onchange=()=>{o[c.dataset.k]=c.type==="checkbox"?c.checked:c.dataset.t==="b"?c.value==="1":c.value});
@@ -127,6 +151,7 @@ function edit(){editing=true;const d=$("#ed");d.style.display="block";const nf=W
      if(q(".x"))q(".x").onclick=()=>{W.widgets.splice(i,1);draw()};d.append(r)});
    $("#add").onclick=()=>{W.widgets.push({id:"t"+Date.now(),type:"text",size:"m",on:true,opts:{text:"Hello 👋"}});draw()};
    $("#addv").onclick=()=>{W.widgets.push({id:"v"+Date.now(),type:"volume",size:"m",on:true,opts:{style:"slider"}});draw()};
+   $("#addn").onclick=()=>{W.widgets.push({id:"n"+Date.now(),type:"notif",size:"m",on:true,opts:{}});draw()};
    $("#done").onclick=async()=>{W.idle_seconds=+$("#is").value||0;W.drift=$("#dr").checked;W.notify={on:$("#nton").checked,secs:Math.max(2,Math.min(30,+$("#nts").value||5))};
      await fetch("/api/widgets/save",{method:"POST",body:JSON.stringify(W)});d.style.display="none";editing=false;render()}};draw()}
 // song-change notification (settings: ＋ long-press the idle screen > Song-change notification)
@@ -135,7 +160,7 @@ setInterval(async()=>{if(!W||!W.notify||!W.notify.on||editing)return;try{const s
   if(nTrack!==null&&s.id!==nTrack){const n=$("#nt");n.querySelector("b").textContent=s.title;n.querySelector("span").textContent=s.artist;
     n.querySelector(".cv").style.backgroundImage=s.art?`url(/api/music/art?k=${s.id}&v=${s.artv})`:"none";n.classList.add("on");clearTimeout(nTimer);nTimer=setTimeout(()=>n.classList.remove("on"),(W.notify.secs||5)*1000)}
   nTrack=s.id}catch(x){}},2000);
-const own=ev=>ev.target.closest&&ev.target.closest(".pdv,#nt"),down=ev=>{if(own(ev))return;tm=setTimeout(()=>{lp=true;edit()},700)},up=()=>{clearTimeout(tm);setTimeout(()=>lp=false,400)};
+const own=ev=>ev.target.closest&&ev.target.closest(".pdv,#nt,#nn"),down=ev=>{if(own(ev))return;tm=setTimeout(()=>{lp=true;edit()},700)},up=()=>{clearTimeout(tm);setTimeout(()=>lp=false,400)};
 ["touchstart","mousedown"].forEach(e=>document.addEventListener(e,ev=>{if(!editing)down(ev)}));
 ["touchend","mouseup","touchmove"].forEach(e=>document.addEventListener(e,up));
 document.addEventListener("click",ev=>{if(editing||lp||own(ev))return;go("/")});
