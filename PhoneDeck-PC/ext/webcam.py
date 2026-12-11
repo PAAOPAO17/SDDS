@@ -50,13 +50,17 @@ def _start(b):
            "--audio-source=mic" if b.get("mic") else "--no-audio"]
     LOG.parent.mkdir(exist_ok=True)
     flags = ["--capture-orientation", "--display-orientation", "--orientation"]   # name differs between scrcpy versions
-    if _admin():   # an elevated scrcpy window is invisible to a normal OBS, so start it with normal rights
-        vbs = Path(exe).with_name("scrcpy-noconsole.vbs")   # scrcpy's own launcher that keeps the black console window hidden
-        args = cmd + [f"--capture-orientation=@{ori}"]
-        inner = subprocess.list2cmdline((["wscript.exe", "//B", str(vbs)] + args[1:]) if vbs.exists() else args).replace('"', '\\"')
-        subprocess.Popen(f'runas /trustlevel:0x20000 "{inner}"', creationflags=NOWIN)
-        import time; time.sleep(3)
-        return {"ok": True} if _running() else {"error": "scrcpy did not start. Is the phone plugged in with USB debugging on?"}
+    if _admin():   # an elevated scrcpy window is invisible to a normal OBS, so start it with normal rights, hidden, through a tiny script
+        full = 'cmd /c "' + subprocess.list2cmdline(cmd + [f"--capture-orientation=@{ori}"]) + f' > "{LOG}" 2>&1"'
+        vbs = ROOT / "cache" / "webcam_run.vbs"
+        vbs.write_text('CreateObject("WScript.Shell").Run "' + full.replace('"', '""') + '", 0, False\r\n', encoding="ascii", errors="replace")
+        subprocess.Popen(f'runas /trustlevel:0x20000 "wscript.exe //B \\"{vbs}\\""', creationflags=NOWIN)
+        import time
+        for _ in range(20):
+            time.sleep(0.5)
+            if _running(): break
+        time.sleep(2)
+        return {"ok": True} if _running() else {"error": _log() or "scrcpy did not start"}
     for fl in flags:
         with open(LOG, "wb") as lf:
             pr = subprocess.Popen(cmd + ([f"{fl}={'@' if fl == '--capture-orientation' else ''}{ori}"] if fl else []), stdout=lf, stderr=subprocess.STDOUT, creationflags=NOWIN, env={**os.environ})
