@@ -41,7 +41,7 @@ details{margin-top:14px;color:var(--muted);font-size:13.5px;line-height:1.55}sum
 <li>In Zoom / Discord / Meet choose the camera <b>OBS Virtual Camera</b>.</li></ol>
 Needs Android 12 or newer on the phone, USB cable plugged in, and USB debugging on. Close any app using the phone camera first.</details>
 </div><script>
-const A="/api/x/webcam",$=s=>document.querySelector(s);let P={facing:"back",size:"1280x720",fps:"30",rot:"0",mirror:false,compat:false,mic:false},S={},busy=false;
+const A="/api/x/webcam",$=s=>document.querySelector(s);let want=false,tries=0,again=false;let P={facing:"back",size:"1280x720",fps:"30",rot:"0",mirror:false,compat:false,mic:false},S={},busy=false;
 try{Object.assign(P,JSON.parse(localStorage.pdCam||"{}"))}catch(e){}
 const say=(t,e)=>{$("#msg").textContent=t||"";$("#msg").className=e?"e":""};
 const api=async(q,b)=>{try{const r=await fetch(A+q,b?{method:"POST",body:JSON.stringify(b)}:{});return await r.json()}catch(e){return{error:"Can't reach the PC"}}};
@@ -49,13 +49,15 @@ function draw(){document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll(
  $("#mic").classList.toggle("on",!!P.mic);$("#cmp").classList.toggle("on",!!P.compat);$("#mir").classList.toggle("on",!!P.mirror);
  [["1","scrcpy"],["2","obs"]].forEach(([n,k])=>{const t=$("#t"+n),i=$("#i"+n);t.textContent=S[k]?"Installed":S[k]===false?"Missing":"…";t.classList.toggle("g",!!S[k]);i.hidden=S[k]!==false});
  $("#lg").textContent=!S.running&&S.log?"Last scrcpy message: "+S.log:"";const g=$("#go");g.textContent=S.running?"Stop camera":"Start camera";g.classList.toggle("stop",!!S.running)}
-async function load(){const s=await api("");if(!s.error){S=s;draw()}}
-let rt;const chg=()=>{localStorage.pdCam=JSON.stringify(P);draw();if(!S.running)return;clearTimeout(rt);rt=setTimeout(async()=>{busy=true;say("Applying…");await api("?act=stop",{});const r=await api("?act=start",P);busy=false;say(r.error||"Applied",!!r.error);load()},500)};   // a running camera restarts by itself
+async function load(){const s=await api("");if(s.error)return;S=s;draw();
+ if(S.running){tries=0;want=true}else if(want&&!busy&&tries<3){tries++;say("Camera stopped, starting it again…");restart()}else if(want&&tries>=3){want=false;say("Camera keeps stopping. See the message below.",true)}}
+let rt;const chg=()=>{localStorage.pdCam=JSON.stringify(P);draw();if(!S.running)return;clearTimeout(rt);rt=setTimeout(restart,900)};   // a running camera restarts by itself
+async function restart(){if(busy){again=true;return}busy=true;say("Applying…");const r=await api("?act=restart",P);busy=false;want=!r.error;say(r.error||"Applied",!!r.error);await load();if(again){again=false;restart()}}
 document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{P[b.parentNode.dataset.k]=b.dataset.v;chg()});
 $("#mir").onclick=()=>{P.mirror=!P.mirror;chg()};
 $("#cmp").onclick=()=>{P.compat=!P.compat;chg()};
 $("#mic").onclick=()=>{P.mic=!P.mic;chg()};
-$("#go").onclick=async()=>{if(busy)return;busy=true;say(S.running?"Stopping…":"Starting…");const r=S.running?await api("?act=stop",{}):await api("?act=start",P);busy=false;say(r.error||(S.running?"Stopped":"Camera is on. Add it in OBS (see below)."),!!r.error);load()};
+$("#go").onclick=async()=>{if(busy)return;busy=true;want=!S.running;tries=0;say(S.running?"Stopping…":"Starting…");const r=S.running?await api("?act=stop",{}):await api("?act=start",P);busy=false;if(r.error)want=false;say(r.error||(S.running?"Stopped":"Camera is on. Add it in OBS (see below)."),!!r.error);load()};
 $("#obs").onclick=async()=>{const r=await api("?act=obs",{});say(r.error||"OBS is starting. If it was already open, press Start Virtual Camera in OBS.",!!r.error)};
 [1,2].forEach(n=>$("#i"+n).onclick=async()=>{const r=await api("?act=install&id="+(n==1?"scrcpy":"obs"),{});say(r.error||"An install window opened on the PC. Accept it, then tap Refresh here after it finishes.",!!r.error)});
 $("#back").onclick=()=>go("/");load();setInterval(()=>{if(!document.hidden&&!busy)load()},4000);

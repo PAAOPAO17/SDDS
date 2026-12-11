@@ -75,15 +75,28 @@ def _start(b):
         if "orientation" not in _log().lower() and "unknown" not in _log().lower(): break   # a real failure, not just an unknown option
     return {"error": _log() or "scrcpy did not start"}
 
+def _stop():
+    subprocess.run(["taskkill", "/IM", "scrcpy.exe", "/F"], capture_output=True, creationflags=NOWIN)
+    import time
+    for _ in range(10):
+        if not _running(): break
+        time.sleep(0.3)
+    time.sleep(1.2)   # the phone needs a moment to release the camera, starting at once is what crashed
+
+def _restart(b):
+    import time
+    _stop()
+    r = _start(b)
+    for _ in range(2):   # camera still busy: wait and try again
+        if "error" not in r: break
+        _stop(); time.sleep(1.5); r = _start(b)
+    return r
+
 def _act(act, q, b):
     if act == "start": return _start(b)
+    if act == "restart": return _restart(b)
     if act == "stop":
-        subprocess.run(["taskkill", "/IM", "scrcpy.exe", "/F"], capture_output=True, creationflags=NOWIN)
-        import time
-        for _ in range(10):
-            if not _running(): break
-            time.sleep(0.3)
-        return {"ok": True}
+        _stop(); return {"ok": True}
     if act == "obs":
         o = _obs()
         if not o: return {"error": "OBS Studio is not installed. Tap Install on step 2."}
