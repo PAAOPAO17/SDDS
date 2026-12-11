@@ -1,5 +1,5 @@
 """PhoneDeck: PC-side server. Phone shows the UI over USB (adb reverse)."""
-import mimetypes, re, atexit, hashlib, importlib.util, json, os, subprocess, threading, time, webbrowser
+import mimetypes, re, sys, atexit, hashlib, importlib.util, json, os, subprocess, threading, time, webbrowser
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 import files_api, music_api, widgets_api, tv_api, audio_api, sync_api, features_api, git_sync
@@ -37,6 +37,13 @@ def run_action(act):
         spec.loader.exec_module(m)
         m.run(act.get("args", {}))
 
+def restart():
+    """Start a fresh copy (it waits for this one to exit), then quit. Used after an update."""
+    if getattr(sys, "frozen", False): cmd = [sys.executable, "--after", str(os.getpid())]
+    else: cmd = [sys.executable.replace("python.exe", "pythonw.exe"), str(ROOT / "tray.py"), "--after", str(os.getpid())]
+    subprocess.Popen(cmd, cwd=ROOT, creationflags=NOWIN | getattr(subprocess, "DETACHED_PROCESS", 0))
+    time.sleep(0.4); os._exit(0)
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, body, ctype="application/json", code=200):
@@ -63,6 +70,14 @@ class H(BaseHTTPRequestHandler):
         if off:
             self.send(json.dumps({"error": "This feature is turned off"}), code=403)
         return off
+
+    def serve_img(self):
+        """/icons/<file> (button images) and /wallpaper/<file>"""
+        d, _, n = self.path.split("?")[0][1:].partition("/")
+        f = ROOT / {"icons": "icons", "wallpaper": "wallpapers"}[d] / n
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+\.(png|jpg|jpeg|webp|gif)", n) or not f.is_file():
+            return self.send('{"error":"not found"}', code=404)
+        self.send(f.read_bytes(), mimetypes.guess_type(n)[0] or "image/png")
 
     def serve_x(self):
         name = self.path.split("?")[0][3:]
@@ -100,6 +115,8 @@ class H(BaseHTTPRequestHandler):
         if self.blocked(): return
         if self.path == "/api/features":
             return self.send(json.dumps(features_api.listing()))
+        if self.path.startswith(("/icons/", "/wallpaper/")):
+            return self.serve_img()
         if self.path.startswith("/x/"):
             return self.serve_x()
         if self.path.startswith("/api/x/"):
@@ -130,6 +147,8 @@ class H(BaseHTTPRequestHandler):
             self.send((ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
     def do_POST(self):
         if self.blocked(): return
+        if self.path == "/api/restart":
+            self.send('{"ok":true}'); return threading.Thread(target=restart, daemon=True).start()
         if self.path.startswith("/api/x/"):
             return self.call_ext("POST")
         if self.path.startswith("/api/files"):
@@ -153,7 +172,7 @@ class H(BaseHTTPRequestHandler):
         self.send('{"ok":false}', code=404)
 
 PKG = "com.phonedeck.app"
-APK = next((p for p in (ROOT / "PhoneDeck-Phone.apk", ROOT / "phonedeck.apk") if p.exists()), ROOT / "PhoneDeck-Phone.apk")
+APK = next((p for p in (ROOT / "PhoneDeckapp.apk", ROOT / "PhoneDeck-Phone.apk", ROOT / "phonedeck.apk") if p.exists()), ROOT / "PhoneDeck-Phone.apk")
 
 def launch_phone():
     """Tunnel, wake, install the PhoneDeck app if needed, then open it (browser as fallback)."""
@@ -181,9 +200,10 @@ def sleep_phone():
     adb("shell", "input", "keyevent", "223")
 
 def start(block=True):
+    ThreadingHTTPServer.allow_reuse_address = False      # on Windows reuse lets a 2nd copy bind the same port (duplicate tray icons)
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)    # raises OSError if PhoneDeck is already running
     threading.Thread(target=watcher, daemon=True).start()
     git_sync.start()
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
     if block: srv.serve_forever()
     else: threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv

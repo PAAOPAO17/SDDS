@@ -1,0 +1,44 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Second monitor</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/theme.js"></script></head>
+<body style="margin:0;height:100vh;overflow:hidden;background:#000;color:var(--text);font-family:system-ui;touch-action:none;user-select:none">
+<img id="v" style="position:fixed;inset:0;width:100%;height:100%;object-fit:contain;display:none" draggable="false">
+<div id="msg" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;text-align:center;background:var(--bg)"></div>
+<button id="exit" aria-label="Exit second monitor" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:calc(env(safe-area-inset-right,0px) + 10px);z-index:100;display:flex;align-items:center;gap:8px;height:46px;padding:0 18px;border-radius:999px;border:1px solid #ffffff66;background:#000c;color:#fff;font:700 15px system-ui;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)">✕ Exit</button>
+<script>
+const A="/api/x/monitor", v=document.getElementById("v"), msg=document.getElementById("msg");
+let M=0,held=false;
+// Exit: stop the stream and any held mouse button first, then go back to the deck. Always on screen, above the picture.
+function leave(){try{v.removeAttribute("src")}catch(e){} if(held)navigator.sendBeacon&&navigator.sendBeacon(A+"?act=in&m="+M,JSON.stringify({k:"up"}));go("/")}
+document.getElementById("exit").onclick=leave;
+document.getElementById("exit").addEventListener("touchstart",e=>e.stopPropagation(),{passive:true});
+addEventListener("keydown",e=>{if(e.key==="Escape")leave()});
+addEventListener("pagehide",()=>{try{v.removeAttribute("src")}catch(e){}});
+const say=(t,s)=>{msg.style.display="flex";v.style.display="none";msg.innerHTML=`<div style="font-size:42px">🖥️</div><div style="font-size:18px;font-weight:700">${t}</div><div style="color:var(--muted);font-size:14px;max-width:320px;line-height:1.5">${s||""}</div>`};
+const post=o=>fetch(A+"?act=in&m="+M,{method:"POST",body:JSON.stringify(o)}).catch(()=>{});
+fetch(A).then(r=>r.json()).then(j=>{
+  if(j.error) return say("Can't read the screens",j.error);
+  M=j.monitors.length-1; const q=new URLSearchParams(location.search);
+  if(q.has("m"))M=Math.max(0,Math.min(+q.get("m")||0,M));      // /x/monitor?m=0 = open the main PC screen right away
+  const m=j.monitors[M]; if(q.has("m"))return start(m);
+  if(j.monitors.length<2) say("Showing your main screen","Only one display found, so this is a mirror. For a real second monitor install a virtual display driver (e.g. Virtual Display Driver), set it to 720×1640, then reopen this page. Tap to continue.");
+  else say("Second monitor ready","Display "+(M+1)+" · "+(m.r-m.l)+"×"+(m.b-m.t)+". Tap to start.");
+  msg.onclick=()=>start(m);
+}).catch(e=>say("PhoneDeck PC not reachable",""+e));
+function start(m){
+  msg.style.display="none"; v.style.display="block";
+  const w=Math.min(m.r-m.l,Math.round(innerWidth*devicePixelRatio)),u=()=>A+"?act=stream&m="+M+"&w="+w+"&q=65&fps=30&t="+Date.now();
+  v.src=u(); v.onerror=()=>setTimeout(()=>v.src=u(),1500);
+}
+function pos(t){const r=v.getBoundingClientRect(),ar=(v.naturalWidth||1)/(v.naturalHeight||1),W=r.width,H=r.height;
+  let w=W,h=W/ar; if(h>H){h=H;w=H*ar} const x0=r.left+(W-w)/2,y0=r.top+(H-h)/2;
+  return {x:(t.clientX-x0)/w,y:(t.clientY-y0)/h}}
+let st=null,lastY=0;
+v.addEventListener("touchstart",e=>{e.preventDefault();
+  if(e.touches.length==2){lastY=(e.touches[0].clientY+e.touches[1].clientY)/2;st={wheel:1};return}
+  const p=pos(e.touches[0]);st={t:Date.now(),sx:e.touches[0].clientX,sy:e.touches[0].clientY,drag:false,...p};post({k:"move",...p})},{passive:false});
+v.addEventListener("touchmove",e=>{e.preventDefault();if(!st)return;
+  if(st.wheel&&e.touches.length==2){const y=(e.touches[0].clientY+e.touches[1].clientY)/2;post({k:"wheel",d:Math.round((y-lastY)*3)});lastY=y;return}
+  const t=e.touches[0];if(!st.drag&&Math.hypot(t.clientX-st.sx,t.clientY-st.sy)>10){st.drag=true;held=true;post({k:"down",x:st.x,y:st.y})}
+  if(st.drag)post({k:"move",...pos(t)})},{passive:false});
+v.addEventListener("touchend",e=>{e.preventDefault();if(!st)return;const s=st;st=null;if(s.wheel)return;
+  if(s.drag){held=false;post({k:"up"})}else post({k:Date.now()-s.t>600?"rclick":"click"});window.buzz&&buzz()},{passive:false});
+</script></body></html>

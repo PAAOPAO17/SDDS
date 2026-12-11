@@ -3,18 +3,75 @@
 const P=/*PAL*/{"midnight": ["Midnight", "#0b0f19", "#161c2b", "#222a3c", "#e5e7eb", "#9ca3af", "#818cf8"], "amoled": ["AMOLED", "#000000", "#0e0e0e", "#1b1b1b", "#ffffff", "#8b8b8b", "#22d3ee"], "sunset": ["Sunset", "#1a0f1f", "#2a1730", "#3a2040", "#fde8e0", "#c4a3b0", "#fb7185"], "ocean": ["Ocean", "#07161f", "#0d2530", "#143543", "#e0f2fe", "#8fb4c4", "#38bdf8"], "forest": ["Forest", "#0a1510", "#12241b", "#1b3428", "#e6f4ea", "#8fb09c", "#4ade80"], "mocha": ["Mocha", "#1c1512", "#2a201b", "#3a2d26", "#f3e9e2", "#b5a398", "#e0a96d"], "lavender": ["Lavender", "#15121f", "#211c33", "#2e2748", "#ece8ff", "#a69fc9", "#c084fc"], "synth": ["Synthwave", "#120a24", "#1d1038", "#2b1a52", "#f5e9ff", "#b79bd9", "#ff4fd8"], "paper": ["Paper", "#f6f4ef", "#ffffff", "#ebe7de", "#1f2430", "#6b7280", "#2563eb"]}/*PAL*/;
 const root=document.documentElement;
 const ls=k=>{try{return localStorage[k]}catch(e){}},cache=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage[k]=v}catch(e){}};
-const S={theme:ls("theme")||"midnight",accent:ls("accent")||null,artAccent:ls("artAccent")!=="false",lyricStyle:ls("lyricStyle")||"auto",lyricOffsets:{},lyricLead:0.1,haptics:ls("haptics")!=="false",hapticMs:+(ls("hapticMs")||14),features:{}};
+const S={theme:ls("theme")||"midnight",accent:ls("accent")||null,artAccent:ls("artAccent")!=="false",lyricStyle:ls("lyricStyle")||"auto",stageLook:ls("stageLook")||"classic",lyricOffsets:{},lyricLead:+(ls("lyricLead")||0.1),haptics:ls("haptics")!=="false",hapticMs:+(ls("hapticMs")||14),wallpaper:ls("wallpaper")||"",wallDim:+(ls("wallDim")||45),wallBlur:+(ls("wallBlur")||0),features:{}};
 const lum=h=>{const n=parseInt(h.slice(1),16);return(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255};
 const pal=()=>P[S.theme]||P.midnight||Object.values(P)[0];
 function paint(h){root.style.setProperty("--accent",h);root.style.setProperty("--on",lum(h)>.6?"#111":"#fff")}
 function native(){const N=window.PhoneDeckNative,p=pal();if(N&&N.setPalette)try{N.setPalette([p[1],p[2],p[4],p[5],S.accent||p[6]].join(","))}catch(e){}
   if(N&&N.setHaptics)try{N.setHaptics(!!S.haptics)}catch(e){}}
-function vars(){const p=pal();["bg","s1","s2","text","muted"].forEach((n,i)=>root.style.setProperty("--"+n,p[i+1]));
-  root.style.colorScheme=lum(p[1])>.5?"light":"dark";const n=parseInt(p[4].slice(1),16);root.style.setProperty("--dim",`rgba(${n>>16},${n>>8&255},${n&255},.34)`);paint(S.accent||p[6])}
+function wall(){let w=document.getElementById("pd-wall");
+  if(!S.wallpaper||/^\/(music|edit)/.test(location.pathname)){w&&w.remove();root.classList.remove("pd-wall");return}
+  if(!document.getElementById("pd-wall-css")){const c=document.createElement("style");c.id="pd-wall-css";c.textContent="html.pd-wall body{background:transparent!important}";document.head.append(c)}
+  if(!w){w=document.createElement("div");w.id="pd-wall";document.documentElement.append(w)}
+  const d=(S.wallDim==null?45:S.wallDim)/100,b=+S.wallBlur||0;
+  w.style.cssText=`position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(0,0,0,${d}),rgba(0,0,0,${d})),url(/wallpaper/${S.wallpaper}) center/cover no-repeat;filter:blur(${b}px);transform:scale(${b?1.1:1})`;
+  root.classList.add("pd-wall")}
+function vars(){const p=pal();window.__sk&&__sk();["bg","s1","s2","text","muted"].forEach((n,i)=>root.style.setProperty("--"+n,p[i+1]));
+  root.style.colorScheme=lum(p[1])>.5?"light":"dark";const n=parseInt(p[4].slice(1),16);root.style.setProperty("--dim",`rgba(${n>>16},${n>>8&255},${n&255},.34)`);paint(S.accent||p[6]);wall()}
 function save(patch){Object.assign(S,patch);for(const k in patch)if(patch[k]===null||typeof patch[k]!=="object")cache(k,patch[k]);
   fetch("/api/settings",{method:"POST",body:JSON.stringify(patch)}).catch(()=>{})}
 window.setAccent=(h,temp)=>{paint(h);if(!temp){save({accent:h});native()}};
 window.PD={settings:()=>S,save};
+
+const M="html[data-ui=minimal]";
+const MINCSS=`${M} *{animation:none!important;transition-duration:.1s!important;box-shadow:none!important;text-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+${M} button{background-image:none!important}
+${M} #pd-wall,${M} #glow,${M} #shade{display:none!important}${M}.pd-wall body{background:var(--bg)!important}
+${M} .key{background:var(--s1)!important;color:var(--text);border-radius:14px;gap:6px;box-shadow:inset 0 -3px 0 var(--c,var(--s2))!important}
+${M} .key:active{background:var(--s2)!important;transform:none;filter:none}
+${M} .lb{font-size:12.5px;font-weight:600}${M} .ic{font-size:clamp(26px,7vmin,38px)}${M} .ic-img{border-radius:10px}
+${M} #grid{gap:10px}
+${M} #tabs button{padding:8px 12px;border-radius:0}${M} #tabs button.on{background:none;color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)!important}
+${M} #volbar,${M} #mini,${M} .wd,${M} .it,${M} .r,${M} #sheet,${M} #fm>div,${M} #pair{border-radius:14px}
+${M} #off{background:#000d}${M} #off span{border-radius:12px}
+${M} .wd{background:none;padding:6px}
+${M} #cover{border-radius:16px}${M} .bt #pp{width:64px;height:64px;font-size:32px}
+${M} .seg,${M} #bar #tog{background:var(--s1)}${M} #lyr p.on{filter:none}
+${M} #fab{background:var(--s1);opacity:.5}${M} #fm{border-radius:14px}
+${M} .ok{box-shadow:none}`;
+let UI=ls("uiMode")==="minimal"?"minimal":"classic";
+function applyUi(){if(UI==="minimal"){root.dataset.ui="minimal";if(!document.getElementById("pd-min")){const s=document.createElement("style");s.id="pd-min";s.textContent=MINCSS;document.head.append(s)}}
+  else{delete root.dataset.ui;const s=document.getElementById("pd-min");s&&s.remove()}skin()}
+
+// ---- themed skins: some palettes also change the SHAPE of the interface (original angular / tech styling, no logos or characters)
+const CH=n=>`polygon(${n}px 0,100% 0,100% calc(100% - ${n}px),calc(100% - ${n}px) 100%,0 100%,0 ${n}px)`,OC=n=>`polygon(${n}px 0,calc(100% - ${n}px) 0,100% ${n}px,100% calc(100% - ${n}px),calc(100% - ${n}px) 100%,${n}px 100%,0 calc(100% - ${n}px),0 ${n}px)`;
+const HEX="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0l28 16v32L28 64 0 48V16zM28 64v33M0 48v32M56 48v32' fill='none' stroke='%236dff3a' stroke-opacity='.08'/%3E%3C/svg%3E\")";
+const SKIN={
+gotham:`.G body{background-image:radial-gradient(120% 55% at 50% -12%,#f5c5181c,transparent 62%),repeating-linear-gradient(135deg,#ffffff06 0 2px,transparent 2px 16px)}
+.G #tabs button{border-radius:0;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);text-transform:uppercase;letter-spacing:.1em;font-weight:800;font-size:13px;padding:8px 18px}
+.G #tabs button.on{background:var(--accent);color:var(--on)}
+.G .key{border-radius:0!important;clip-path:${CH(14)};background:linear-gradient(160deg,#21252c,#0c0e11)!important;box-shadow:inset 0 3px 0 var(--accent),inset 5px 0 0 var(--c,transparent)!important}
+.G .key:active{background:linear-gradient(160deg,#2f343d,#15181d)!important;transform:scale(.97)}
+.G .lb{text-transform:uppercase;letter-spacing:.1em;font-size:11.5px;font-weight:800}.G #clock{letter-spacing:.14em}
+.G #volbar,.G #mini{border-radius:0;clip-path:${CH(12)};background:#111317}
+.G #fab{border-radius:0;clip-path:${CH(10)}}.G #fm{border-radius:0;clip-path:${CH(12)}}`,
+alienhero:`.A body{background-image:${HEX};background-size:56px 97px}
+.A #tabs button{border:2px solid transparent;font-weight:800;font-style:italic}.A #tabs button.on{border-color:var(--accent);background:#6dff3a1f;color:var(--accent)}
+.A .key{border-radius:0!important;clip-path:${OC(18)};background:radial-gradient(circle at 50% 30%,#18381c,#060c06 75%)!important;box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 26px #6dff3a2e!important}
+.A .key:active{background:radial-gradient(circle at 50% 30%,#2a6a31,#0a160a 75%)!important;transform:scale(.97)}
+.A .ic{filter:drop-shadow(0 0 7px #6dff3a80)}.A .lb{font-weight:800;font-style:italic;letter-spacing:.04em;text-transform:uppercase;font-size:12px}
+.A #volbar,.A #mini{border-radius:20px;box-shadow:inset 0 0 0 2px #6dff3a4d}
+.A #fab{box-shadow:inset 0 0 0 2px var(--accent)}`};
+const SKEY={gotham:"G",alienhero:"A"};
+function skin(){const k=UI==="minimal"?null:SKEY[S.theme],old=document.getElementById("pd-skin");
+  if(!k){old&&old.remove();delete root.dataset.skin;return}
+  if(root.dataset.skin===k&&old)return;
+  root.dataset.skin=k;const s=old||document.createElement("style");s.id="pd-skin";
+  s.textContent=SKIN[S.theme].replace(/\.[GA] /g,`html[data-skin=${k}] `);if(!old)document.head.append(s)}
+window.setTheme=k=>{save({theme:k,accent:null});vars();native()};
+window.uiMode=()=>UI;
+window.setUiMode=m=>{UI=m==="minimal"?"minimal":"classic";cache("uiMode",UI);applyUi();document.dispatchEvent(new CustomEvent("pduimode",{detail:UI}))};
+window.__sk=skin;applyUi();
 vars();native();
 // ---- vibration on every button press (switch in the menu or in Studio); and feature on/off switches
 window.buzz=ms=>{if(!S.haptics)return;const m=ms||S.hapticMs||14;
@@ -71,7 +128,7 @@ window.togglePhoneAudio=async()=>{const N=window.PhoneDeckNative;
 // ---- PC <-> phone sync: settings, layout and even updated pages show up live
 let ver=null;
 async function pull(){try{const s=await(await fetch("/api/settings")).json();if(s.error)return;
-  Object.assign(S,s);["theme","accent","artAccent","lyricStyle","haptics","hapticMs"].forEach(k=>cache(k,S[k]));vars();native();loadFeat();
+  Object.assign(S,s);["theme","accent","artAccent","lyricStyle","stageLook","lyricLead","haptics","hapticMs","wallpaper","wallDim","wallBlur"].forEach(k=>cache(k,S[k]));vars();native();loadFeat();
   document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}))}catch(e){}}
 async function poll(){try{const v=await(await fetch("/api/sync")).json();
   if(!ver)pull();
@@ -79,7 +136,7 @@ async function poll(){try{const v=await(await fetch("/api/sync")).json();
     if(v.assets!==ver.assets){toast("Updating…");setTimeout(()=>location.reload(),700)}
     if(v.config!==ver.config||v.widgets!==ver.widgets)document.dispatchEvent(new CustomEvent("pdsync",{detail:v}))}
   ver=v}catch(e){}}
-setInterval(poll,2000);poll();
+setInterval(()=>{if(!document.hidden)poll()},2000);poll();
 if(location.pathname==="/idle")return;
 const BASE=[["/","🏠","Deck",""],["/music","🎵","Music","music"],["/files","🗂️","Files","files"],["/tv","📺","TV","tv"],["/idle","🌙","Idle screen","idle"]];
 const navItems=()=>[...BASE.filter(n=>!n[3]||featureOn(n[3])),...FEAT.filter(f=>!f.builtin&&f.path&&f.on).map(f=>[f.path,f.icon||"🧩",f.label]),["/edit","✏️","Edit deck"]];
@@ -103,9 +160,10 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.addEventListener("touchstart",wake,{passive:true});wake();
   function menu(){
     fm.innerHTML=navItems().filter(n=>n[0]!==location.pathname).map(n=>`<a href="${n[0]}"><span>${n[1]}</span>${n[2]}</a>`).join("")+
-      (featureOn("audio")?'<button id="pa"><span>🔊</span>Phone speaker: '+(phoneAudioOn()?"On":"Off")+'</button>':'')+'<button id="hv"><span>📳</span>Vibration: '+(S.haptics?"On":"Off")+'</button><button id="thm"><span>🎨</span>Theme &amp; colors</button><div id="tp"></div>';
+      (featureOn("audio")?'<button id="pa"><span>🔊</span>Phone speaker: '+(phoneAudioOn()?"On":"Off")+'</button>':'')+'<button id="ui"><span>◐</span>Interface: '+(UI==="minimal"?"Minimal":"Original")+'</button><button id="hv"><span>📳</span>Vibration: '+(S.haptics?"On":"Off")+'</button><button id="thm"><span>🎨</span>Theme &amp; colors</button><div id="tp"></div>';
     fm.querySelectorAll("a").forEach(a=>a.onclick=e=>{e.preventDefault();go(a.getAttribute("href"))});
     const pa=fm.querySelector("#pa");if(pa)pa.onclick=async()=>{await togglePhoneAudio();menu()};
+    fm.querySelector("#ui").onclick=()=>{setUiMode(UI==="minimal"?"classic":"minimal");menu()};
     fm.querySelector("#hv").onclick=()=>{save({haptics:!S.haptics});native();buzz(20);menu()};
     fm.querySelector("#thm").onclick=()=>{const p=fm.querySelector("#tp");p.style.display=p.style.display==="block"?"none":"block";if(p.style.display==="block")themes(p)}}
   function themes(p){

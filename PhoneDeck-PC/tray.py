@@ -25,17 +25,24 @@ def set_auto(on):
             except OSError: pass
 
 def open_studio():
-    import subprocess
-    if getattr(sys, "frozen", False): cmd = [sys.executable, "--studio"]
-    else: cmd = [sys.executable.replace("python.exe", "pythonw.exe"), os.path.abspath(__file__), "--studio"]
-    subprocess.Popen(cmd)
+    from paths import start_studio
+    start_studio()
 
 def msg(text):
     import ctypes
     ctypes.windll.user32.MessageBoxW(0, text, "PhoneDeck", 0x40)
 
+_mutex = None
+def already_running():
+    """One PhoneDeck per user session: a named Windows mutex (held for the life of the process)."""
+    import ctypes
+    global _mutex
+    _mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "PhoneDeck-single-instance")
+    return ctypes.windll.kernel32.GetLastError() == 183      # ERROR_ALREADY_EXISTS
+
 def main():
     try:
+        if already_running(): raise OSError
         server.start(block=False)
     except OSError:
         msg("PhoneDeck is already running (look for its icon near the clock, click the ^ arrow).\n"
@@ -48,6 +55,7 @@ def main():
         pystray.MenuItem("Open on phone", lambda i, it: threading.Thread(target=server.launch_phone, daemon=True).start()),
         pystray.MenuItem("Open Studio (layout && files)", lambda i, it: open_studio()),
         pystray.MenuItem("Open PhoneDeck folder", lambda i, it: os.startfile(ROOT)),
+        pystray.MenuItem("Restart PhoneDeck", lambda i, it: server.restart()),
         pystray.MenuItem("Start with Windows", lambda i, it: set_auto(not get_auto()), checked=lambda it: get_auto()),
         pystray.MenuItem("Quit (sleep phone)", lambda i, it: (server.sleep_phone(), i.stop())))
     pystray.Icon("PhoneDeck", icon_img(64), "PhoneDeck", menu).run()
@@ -57,6 +65,12 @@ if __name__ == "__main__":
         import studio
         studio.main()
         sys.exit(0)
+    if "--after" in sys.argv:        # started by server.restart(): wait for the old copy to exit (it holds the single-instance lock)
+        import time, psutil
+        pid = int(sys.argv[sys.argv.index("--after") + 1])
+        for _ in range(50):
+            if not psutil.pid_exists(pid): break
+            time.sleep(0.2)
     try:
         main()
     except Exception:

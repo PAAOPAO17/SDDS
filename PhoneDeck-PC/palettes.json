@@ -7,5 +7,7 @@
 "mocha":["Mocha","#1c1512","#2a201b","#3a2d26","#f3e9e2","#b5a398","#e0a96d"],
 "lavender":["Lavender","#15121f","#211c33","#2e2748","#ece8ff","#a69fc9","#c084fc"],
 "synth":["Synthwave","#120a24","#1d1038","#2b1a52","#f5e9ff","#b79bd9","#ff4fd8"],
-"paper":["Paper","#f6f4ef","#ffffff","#ebe7de","#1f2430","#6b7280","#2563eb"]
+"paper":["Paper","#f6f4ef","#ffffff","#ebe7de","#1f2430","#6b7280","#2563eb"],
+"gotham":["Gotham","#08090b","#111317","#1b1e24","#e8e6df","#8d8f94","#f5c518"],
+"alienhero":["Alien Hero","#040704","#0b130b","#132013","#e9f8e6","#86a283","#6dff3a"]
 }

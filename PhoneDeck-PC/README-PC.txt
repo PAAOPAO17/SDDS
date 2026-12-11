@@ -8,7 +8,9 @@ Needs: adb (set the ADB environment variable to the full path of adb.exe if "adb
 
 Phone side: the APK is built from the separate PhoneDeck-Phone folder (see README-ANDROID-STUDIO.txt there).
 Phone speaker: in the phone app press the "..." button > Phone speaker, or add a key of type "audio". Needs: pip install pyaudiowpatch
-Run from source instead of the exe: install Python 3.12, run install.bat.
+RECOMMENDED - run from source (updates need only a restart, no rebuild): install Python 3.12 (tick Add to PATH), close the old PhoneDeck.exe, run install.bat once.
+To update later: drag the new PhoneDeck-PC.zip (or a single .py file) onto PhoneDeck Studio, press Restart when it asks. Your layout, settings and pictures are kept.
+Open PC: a button action (Studio > Deck layout > action 'pc') that shows your PC screen on the phone, touch = mouse.
 
 SYNC: the PC folder is the single source of truth. buttons.json (layout), settings.json (theme, lyric style, per-song lyric sync),
 widgets.json and the web pages are shared by the phone, PhoneDeck Studio and the tray app. Edit on either side and the other updates within 2 seconds.
@@ -26,3 +28,12 @@ Every feature can be switched On/Off in Studio (or the menu on the phone). Vibra
 Examples to try: examples/hello_plugin.py, examples/stopwatch.html, examples/counter-feature.zip
 
 GITHUB AUTO-UPDATE: Studio > GitHub tab. Pick your local clone (the folder with .git), tick "Push automatically". New features, your layout and the README feature list are pushed by themselves. Needs Git installed and already signed in to GitHub.
+
+RUN AS ADMINISTRATOR (optional)
+Double-click "Run as administrator.bat" once and accept the Windows prompt. PhoneDeck then starts as administrator with Windows, with no prompt later.
+Needed only for single Bluetooth device connect/disconnect. Everything PhoneDeck runs (buttons, dropped plugins) then also has admin rights, so add only files you trust.
+"Run as normal user.bat" undoes it.
+
+PHONE APP FILE
+Put your phone app next to this file as PhoneDeckapp.apk (PhoneDeck-Phone.apk also works). It is installed on the phone when it is plugged in.
+The deck pages come from the PC, so most updates never need a new APK. Only rebuild the APK (GitHub Actions) when the phone app's own code (PhoneDeck-Phone) changes.

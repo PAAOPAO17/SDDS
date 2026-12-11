@@ -4,9 +4,10 @@ import hashlib, json, urllib.parse
 from paths import ROOT
 
 SET = ROOT / "settings.json"
-DEFAULT = {"theme": "midnight", "accent": None, "artAccent": True, "lyricStyle": "auto", "lyricOffsets": {}, "lyricLead": 0.1,
+DEFAULT = {"theme": "midnight", "accent": None, "artAccent": True, "lyricStyle": "auto", "stageLook": "classic", "lyricOffsets": {}, "lyricLead": 0.1,
            "haptics": True, "hapticMs": 14, "features": {},
-           "githubRepo": "", "githubAuto": False, "githubLast": ""}
+           "githubRepo": "", "githubAuto": False, "githubLast": "",
+           "wallpaper": "", "wallDim": 45, "wallBlur": 0}
 ASSETS = ("index.html", "files.html", "music.html", "idle.html", "tv.html", "edit.html", "theme.js", "palettes.json", "features.json")
 
 def read():

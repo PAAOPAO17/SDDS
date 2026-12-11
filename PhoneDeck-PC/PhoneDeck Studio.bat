@@ -1,3 +1,3 @@
 @echo off
 cd /d "%~dp0"
-if exist PhoneDeck.exe (start "" PhoneDeck.exe --studio) else (start "" pythonw tray.py --studio)
+if exist tray.py (start "" pythonw tray.py --studio) else (start "" PhoneDeck.exe --studio)

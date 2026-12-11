@@ -1,10 +1,10 @@
 <!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Music</title><script src="/theme.js"></script><style>
+<title>Music</title><script src="/theme.js"></script><script src="/x/volume.js"></script><style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;touch-action:manipulation}
 html,body{height:100%;margin:0;overflow:hidden}
 body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Roboto,sans-serif}
-#glow{position:fixed;top:-30%;left:-30%;width:160%;height:160%;background:center/cover;filter:blur(80px) saturate(1.6);opacity:calc(.32 + var(--lv,0)*.45);transform:scale(calc(1 + var(--beat,0)*.05));transition:background-image .8s}
+#glow{position:fixed;top:-30%;left:-30%;width:160%;height:160%;background:center/cover;opacity:.32;transition:background-image .8s}
 #shade{position:fixed;inset:0;background:linear-gradient(180deg,#0000,var(--bg) 88%);opacity:.8}
 button{border:0;background:none;color:var(--text);font-size:24px;display:flex;align-items:center;justify-content:center;padding:0}
 #app{position:relative;height:100%;display:flex;flex-direction:column;max-width:560px;margin:0 auto;transition:opacity .6s,transform .6s;
@@ -13,7 +13,7 @@ button{border:0;background:none;color:var(--text);font-size:24px;display:flex;al
 #bar button{width:42px;height:42px;border-radius:50%;font-size:22px}
 #bar #tog{width:auto;padding:0 14px;border-radius:999px;background:#ffffff1a;font-size:14px;font-weight:700;gap:6px;margin-left:6px}
 #meta{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:22px}
-#cover{align-self:center;width:min(78vw,38vh);aspect-ratio:1;border-radius:26px;background:var(--s2) center/cover;box-shadow:0 24px 60px #0008;transition:width .45s cubic-bezier(.2,.8,.2,1),border-radius .45s,opacity .4s;transform:scale(calc(1 + var(--beat,0)*.018))}
+#cover{align-self:center;width:min(78vw,38vh);aspect-ratio:1;border-radius:26px;background:var(--s2) center/cover;box-shadow:0 24px 60px #0008;transition:width .45s cubic-bezier(.2,.8,.2,1),border-radius .45s,opacity .4s;will-change:transform}
 #cover.empty{opacity:.55}#cover.pop{animation:pop .55s cubic-bezier(.2,.9,.3,1.2)}@keyframes pop{from{transform:scale(.88);opacity:.2}to{transform:none;opacity:1}}
 #txt{min-width:0}#ti{font-size:23px;font-weight:800;line-height:1.2;letter-spacing:-.01em}
 #ar{color:var(--muted);font-size:16px;margin-top:3px;font-weight:500}
@@ -45,23 +45,53 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;heigh
 .bt button{width:58px;height:58px;border-radius:50%;font-size:30px;transition:transform .15s}
 .bt #pp{width:74px;height:74px;font-size:38px;background:var(--accent);color:var(--on);box-shadow:0 10px 28px #0006}
 .bt button:active{transform:scale(.9)}
-/* ---------- fullscreen stage (chorus) + ambient (instrumental) ---------- */
-#stage{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;text-align:center;opacity:0;pointer-events:none;transform:scale(1.08);
+/* ---------- stage looks (button in the middle of the top row, saved as settings.stageLook) ---------- */
+#slook{left:50%;transform:translateX(-50%);font-size:12px;text-transform:uppercase;padding:0 14px;white-space:nowrap}#slook:active{transform:translateX(-50%) scale(.94)}
+body[data-look=minimal] #sbars,body[data-look=minimal] #sg,body[data-look=poster] #sbars,body[data-look=poster] #sg{display:none}
+body[data-look=minimal] #sglow{opacity:.06!important}body[data-look=minimal] #sc{font-weight:300;letter-spacing:0}
+body[data-look=neon] #sc{text-transform:uppercase;letter-spacing:.05em;font-weight:800}body[data-look=neon] #sg{text-transform:uppercase;letter-spacing:.05em;font-weight:800;filter:blur(7px);opacity:.85}
+body[data-look=neon] #sbars{opacity:.25}
+body[data-look=poster] #stage{text-align:left}body[data-look=poster] #sin{justify-content:flex-end}body[data-look=poster] #sft{text-align:left;padding-left:6px}
+body[data-look=poster] #sglow{background:linear-gradient(#000b,#000e),var(--art,none) center/cover;opacity:1!important}
+body[data-look=karaoke] .sl{font-size:clamp(20px,6vw,32px);opacity:.55;margin:12px 0}body[data-look=karaoke] #sc,body[data-look=karaoke] #sg{font-size:calc(clamp(30px,9vw,58px)*var(--sf,1))}
+/* more stage looks: Spotify (album colour, big left-aligned), Outline (hollow words fill in), Album (sung words take the cover colour) */
+body[data-look=spotify] #stage{background:color-mix(in srgb,var(--artc,#3a3a52) 62%,#000);text-align:left}body[data-look=spotify] #sglow,body[data-look=spotify] #sbars,body[data-look=spotify] #sg{display:none}
+body[data-look=spotify] #sft{text-align:left;padding-left:6px}body[data-look=spotify] #sc{font-weight:800;letter-spacing:-.03em}body[data-look=spotify] .sl{opacity:.45;font-size:clamp(20px,5.4vw,30px)}
+body[data-look=outline] #sg{display:none}body[data-look=outline] #sc .w{-webkit-text-stroke:2px var(--text);--dim:transparent}body[data-look=outline] #sc{font-weight:900;text-transform:uppercase;letter-spacing:.01em}
+body[data-look=album] #sglow{background:radial-gradient(circle at 50% 42%,var(--artc,var(--accent)),transparent 64%)}body[data-look=album] #sg{color:var(--artc,var(--accent))}
+body[data-look=album] #sc .w{background:linear-gradient(90deg,color-mix(in srgb,var(--artc,#fff) 55%,#fff) calc(var(--p)*100%),var(--dim,#ffffff55) calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text}
+/* lyric view looks (button "Aa" in the lyrics bar): Spotify = album-coloured page, big left-aligned lines; Focus = one big line, the rest small */
+body{transition:background-color .8s}
+body[data-flow=spotify]{background:color-mix(in srgb,var(--artc,#3a3a52) 58%,#000)}body[data-flow=spotify] #glow,body[data-flow=spotify] #shade{display:none}
+body[data-flow=spotify] #lyr p{text-align:left;font-size:clamp(27px,8.2vw,40px);font-weight:800;line-height:1.18;opacity:.42!important}body[data-flow=spotify] #lyr p.on{opacity:1!important}
+body[data-flow=spotify] #lyr p.pl,body[data-flow=spotify] #lyr p.nl{font-size:18px;font-weight:500}
+body[data-flow=focus] #lyr p{text-align:center;transform-origin:center;font-size:clamp(16px,4.6vw,22px);font-weight:600;opacity:.25!important}
+body[data-flow=focus] #lyr p.on{font-size:clamp(30px,9vw,46px);font-weight:900;opacity:1!important}
+#sty #flook{margin-left:4px;border-left:1px solid #ffffff22;border-radius:0 999px 999px 0;white-space:nowrap}
+#stage{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;opacity:0;pointer-events:none;transform:scale(1.08);
  transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.2,1);padding:max(env(safe-area-inset-top),20px) 26px max(env(safe-area-inset-bottom),20px)}
 body[data-m=stage] #stage,body[data-m=amb] #stage{opacity:1;pointer-events:auto;transform:none}
 body[data-m=stage] #app,body[data-m=amb] #app{opacity:0;transform:scale(.94);pointer-events:none}
-#sglow{position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,var(--accent),transparent 62%);opacity:calc(.16 + var(--lv,0)*.7 + var(--beat,0)*.18);transition:opacity .15s}
-#sin{position:relative;width:100%;max-width:900px}
-#sc{font-size:clamp(36px,12vw,72px);font-weight:900;line-height:1.08;letter-spacing:-.02em;transform:scale(calc(1 + var(--beat,0)*.05));filter:drop-shadow(0 0 calc(10px + var(--lv,0)*40px) var(--accent))}
+body.lite #sg,body.lite #sbars,body.lite #shade{display:none}body.lite *{transition-duration:0s!important}
+#sglow{position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,var(--accent),transparent 62%);opacity:.16;will-change:opacity}
+#sin{position:relative;width:100%;max-width:900px;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;margin-bottom:24vh}
+#sgrp{display:grid;will-change:transform}#sgrp>*{grid-area:1/1;min-width:0}
+#sc,#sg{font-size:calc(clamp(36px,12vw,72px)*var(--sf,1));font-weight:900;line-height:1.08;letter-spacing:-.02em}   /* --sf: shrunk by fitStage() so a long line never runs into the title or the bars */
+/* the glow is its own blurred copy of the line: it is drawn once per line and only its opacity pulses (cheap), instead of re-blurring the text every frame */
+#sg{color:var(--accent);filter:blur(16px);opacity:.4;word-spacing:.26em;pointer-events:none;will-change:opacity}
 #sc.in .w{animation:wIn .6s cubic-bezier(.2,.9,.3,1.25) both;animation-delay:calc(var(--n)*55ms)}
 @keyframes wIn{from{opacity:0;transform:translateY(.45em) scale(.7) rotate(-3deg)}to{opacity:1;transform:none}}
 .sl{font-size:clamp(15px,4vw,22px);font-weight:700;color:var(--muted);margin:16px 0;min-height:1.3em;opacity:.8;transition:opacity .4s}
 #sbars{position:absolute;left:0;right:0;bottom:max(env(safe-area-inset-bottom),14px);height:22vh;display:flex;gap:4px;align-items:flex-end;justify-content:center;padding:0 20px;opacity:.5;transition:opacity .6s,height .6s}
 #sbars i{flex:1;max-width:18px;height:100%;border-radius:6px 6px 2px 2px;background:var(--accent);transform-origin:bottom;transform:scaleY(.08)}
-#sft{position:absolute;top:max(env(safe-area-inset-top),16px);left:0;right:0;text-align:center;font-size:13px;color:var(--muted);font-weight:600}
+#sft{flex:none;width:100%;margin-top:calc(max(env(safe-area-inset-top),16px) + 54px);text-align:center;font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:1}
 #sft b{color:var(--text)}
+.sbtn{position:absolute;z-index:3;top:max(env(safe-area-inset-top),8px);height:44px;min-width:44px;padding:0 12px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+ color:#fff;background:none;border:0;opacity:.5;font:600 13px system-ui;letter-spacing:.04em;text-shadow:0 1px 5px #000a;transition:opacity .2s,transform .15s}
+.sbtn:active,.sbtn:hover{opacity:1}.sbtn:active{transform:scale(.92)}.sbtn svg{width:20px;height:20px;display:block}
+#sexit{left:max(env(safe-area-inset-left),8px)}#sdeck{right:max(env(safe-area-inset-right),8px)}
 body[data-m=amb] #sin{opacity:0}body[data-m=amb] #sbars{height:46vh;opacity:.9}
-body[data-m=amb] #sft{top:auto;bottom:calc(50vh + 6px);font-size:18px}
+body[data-m=amb] #sft{position:absolute;left:0;right:0;margin:0;bottom:calc(50vh + 6px);font-size:18px}
 @media (orientation:portrait){
  .lm #meta{flex:none;flex-direction:row;align-items:center;gap:14px;justify-content:flex-start}
  .lm #cover{width:56px;border-radius:14px;align-self:auto;flex:none}
@@ -75,29 +105,34 @@ body[data-m=amb] #sft{top:auto;bottom:calc(50vh + 6px);font-size:18px}
  #lyr{padding:28vh 2px 40vh}
  #cover{width:min(24vw,34vh)}#peek,#tog{display:none}#ti{font-size:19px}
  #lyr p{font-size:clamp(22px,3.6vw,38px)}.bt{gap:18px}.bt button{width:50px;height:50px;font-size:26px}.bt #pp{width:62px;height:62px;font-size:32px}
- #sc{font-size:clamp(30px,7.4vw,66px)}
+ #sc,#sg{font-size:calc(clamp(30px,7.4vw,66px)*var(--sf,1))}
 }
+@media (max-height:520px){.sl{margin:6px 0}#sin{margin-bottom:17vh}#sbars{height:16vh}#sft{margin-top:calc(max(env(safe-area-inset-top),10px) + 44px)}}
+#sgo{width:42px;height:42px;border-radius:50%;font-size:22px}#sgo svg{width:20px;height:20px}
 </style></head><body data-m="flow">
 <div id="glow"></div><div id="shade"></div>
 <div id="app">
- <div id="bar"><button id="back"></button><span class="sp"></span><button id="vd"></button><button id="mu"></button><button id="vu"></button><button id="tog"></button></div>
+ <div id="bar"><button id="back"></button><span class="sp"></span><span id="vbtn" style="display:flex;align-items:center"><button id="vd"></button><button id="mu"></button><button id="vu"></button></span><button id="sgo" style="display:none" aria-label="Full-screen lyrics" title="Full-screen lyrics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button id="tog"></button></div>
  <div id="meta"><div id="cover" class="empty"></div><div id="txt"><div id="ti">Connecting…</div><div id="ar"></div></div></div>
  <div id="peek"></div>
  <div id="lywrap"><div id="tools">
-   <div class="seg" id="sty"><button data-s="auto">Auto</button><button data-s="flow">Flow</button><button data-s="stage">Stage</button></div>
-   <div class="seg"><button id="early">Early</button><span id="ov">0.0s</span><button id="late">Late</button></div></div>
+   <div class="seg" id="sty"><button data-s="auto">Auto</button><button data-s="flow">Flow</button><button data-s="stage">Stage</button><button id="flook">Classic</button></div>
+   <div class="seg"><button id="early">Early</button><span id="ov" title="Tap to use this timing for every song">0.00s</span><button id="late">Late</button></div></div>
   <div id="lyr"></div></div>
  <div id="ctl"><div class="sk"><span id="tc">0:00</span><input type="range" id="sk" min="0" max="1000" value="0"><span id="td">0:00</span></div>
   <div class="bt"><button id="pv"></button><button id="pp"></button><button id="nx"></button></div></div>
 </div>
 <div id="stage"><div id="sglow"></div><div id="sbars"></div>
- <div id="sin"><div id="sp" class="sl"></div><div id="sc"></div><div id="sn" class="sl"></div></div>
- <div id="sft"><b id="sti"></b> · <span id="sar"></span></div></div>
+ <button class="sbtn" id="sexit" aria-label="Exit full-screen lyrics" title="Exit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="sbtn" id="sdeck" aria-label="Back to the deck" title="Deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7M6 10v9h12v-9"/></svg></button><button class="sbtn" id="slook" aria-label="Change the full-screen lyrics look"></button>
+ <div id="sft"><b id="sti"></b> · <span id="sar"></span></div>
+ <div id="sin"><div id="sp" class="sl"></div><div id="sgrp"><div id="sg" aria-hidden="true"></div><div id="sc"></div></div><div id="sn" class="sl"></div></div>
+</div>
 <script>
 const $=s=>document.querySelector(s),api="/api/music/",body=document.body,app=$("#app"),rs=document.documentElement.style;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
 const mmss=s=>{s=Math.max(0,s|0);return(s/60|0)+":"+String(s%60).padStart(2,"0")};
-let st={active:false},playing=false,tid="",key="",L=[],W=[],run=[],runEnd=[],act=-2,suppress=-1,curMode="flow";
+let st={active:false},playing=false,tid="",key="",L=[],W=[],run=[],runEnd=[],act=-2,suppress=-2,curMode="flow";
+const E={sk:$("#sk"),tc:$("#tc"),td:$("#td"),lyr:$("#lyr"),sc:$("#sc"),sg:$("#sg"),sgrp:$("#sgrp"),sglow:$("#sglow"),glow:$("#glow"),cover:$("#cover")};
 let est=0,tEst=0,off=0,drag=false,lastArt="",artTok=0,lvRaw=0,lvAvg=0,lvS=0,beat=0,lvSeen=0,fN=0,lastSec=-1;
 const lead=()=>PD.settings().lyricLead??0.1;
 const ctl=(cmd,value)=>fetch(api+"ctl",{method:"POST",body:JSON.stringify({cmd,value})}).then(()=>setTimeout(poll,300));
@@ -106,16 +141,41 @@ $("#tog").innerHTML=ICON.lyrics+" Lyrics";
 $("#back").onclick=()=>go("/");$("#vd").onclick=()=>ctl("vol_down");$("#mu").onclick=()=>ctl("mute");$("#vu").onclick=()=>ctl("vol_up");
 $("#pv").onclick=()=>ctl("prev");$("#nx").onclick=()=>ctl("next");$("#pp").onclick=()=>ctl("toggle");
 $("#sbars").innerHTML="<i></i>".repeat(20);const bars=[...$("#sbars").children];
+// volume: slider or knob (tap the small ⇄ to switch); the three old buttons stay if the Volume feature isn't installed
+if(window.PDVolume){const h=$("#vbtn");h.innerHTML="";let sty="slider";try{sty=localStorage.pdvStyle==="knob"?"knob":"slider"}catch(e){}
+  PDVolume.mount(h,{style:sty,switchable:true,onStyle:s=>{try{localStorage.pdvStyle=s}catch(e){}}})}
 if(localStorage.lm==="1")app.classList.add("lm");
 const tl=()=>{app.classList.toggle("lm");localStorage.lm=app.classList.contains("lm")?"1":"0"};
 ["#tog","#cover","#peek"].forEach(s=>$(s).onclick=tl);
-$("#stage").onclick=()=>{suppress=runEnd[act]??act;setMode("flow")};          // tap the stage to go back until the next chorus
+// Leaving the full-screen stage sticks: Auto style stays in the normal view until the next chorus, Stage style for the rest of the song.
+function exitStage(){if(curMode==="flow")return;const s=PD.settings().lyricStyle||"auto",was=force;force=false;suppress=s==="auto"&&!was?(runEnd[act]??act):L.length;setMode("flow")}   // the top-bar button brings the stage back any time
+$("#stage").onclick=exitStage;
+const LOOKS=[["classic","Classic"],["minimal","Minimal"],["neon","Neon"],["poster","Poster"],["karaoke","Karaoke"],["spotify","Spotify"],["outline","Outline"],["album","Album"]];
+const FLOWS=[["classic","Classic"],["spotify","Spotify"],["focus","Focus"]];let force=false;
+function flowLook(n){let c="classic";try{c=localStorage.pdFlow||c;if(n){c=n;localStorage.pdFlow=n}}catch(e){}const f=FLOWS.find(x=>x[0]===c)||FLOWS[0];body.dataset.flow=f[0];$("#flook").textContent=f[1]}
+$("#flook").onclick=()=>{let c="classic";try{c=localStorage.pdFlow||c}catch(e){}flowLook(FLOWS[(FLOWS.findIndex(x=>x[0]===c)+1)%FLOWS.length][0])};flowLook();
+const sgoUpd=()=>$("#sgo").style.display=curMode==="flow"&&L.length?"flex":"none";
+$("#sgo").onclick=()=>{force=true;suppress=-2};
+function look(){const l=PD.settings().stageLook||"classic",n=LOOKS.find(x=>x[0]===l)||LOOKS[0];body.dataset.look=n[0];$("#slook").textContent=n[1];if(curMode!=="flow")fitStage()}
+$("#slook").onclick=e=>{e.stopPropagation();const l=PD.settings().stageLook||"classic",n=LOOKS[(LOOKS.findIndex(x=>x[0]===l)+1)%LOOKS.length][0];PD.save({stageLook:n});PD.settings().stageLook=n;look()};
+// shrink the line until the previous/current/next lines fit between the title and the bars
+function fitStage(){const sin=$("#sin"),c=sin.children;if(!c.length||curMode==="amb")return;sin.style.setProperty("--sf",1);
+  const h=()=>c[c.length-1].getBoundingClientRect().bottom-c[0].getBoundingClientRect().top+32;let f=1;
+  for(let i=0;i<8&&h()>sin.clientHeight&&f>.35;i++){f*=.88;sin.style.setProperty("--sf",f.toFixed(2))}}
+addEventListener("resize",()=>{if(curMode!=="flow")fitStage()});
+$("#sexit").onclick=e=>{e.stopPropagation();exitStage()};$("#sdeck").onclick=e=>{e.stopPropagation();go("/")};
+addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="Backspace")curMode==="flow"?go("/"):exitStage()});
 // ---- lyric style + per-song sync nudge (saved on the PC, so every device agrees)
-function syncUI(){const s=PD.settings();document.querySelectorAll("#sty button").forEach(b=>b.classList.toggle("on",b.dataset.s===(s.lyricStyle||"auto")));
-  off=(s.lyricOffsets||{})[key]||0;$("#ov").textContent=(off>=0?"+":"")+off.toFixed(1)+"s"}
-document.querySelectorAll("#sty button").forEach(b=>b.onclick=()=>{PD.save({lyricStyle:b.dataset.s});suppress=-1;syncUI()});
-const nudge=d=>{off=Math.round((off+d)*10)/10;PD.save({lyricOffsets:{[key]:off}});PD.settings().lyricOffsets[key]=off;syncUI()};
-$("#late").onclick=()=>nudge(.1);$("#early").onclick=()=>nudge(-.1);
+function syncUI(){const s=PD.settings();look();document.querySelectorAll("#sty button").forEach(b=>b.classList.toggle("on",b.dataset.s===(s.lyricStyle||"auto")));
+  off=(s.lyricOffsets||{})[key]||0;$("#ov").textContent=(off>=0?"+":"")+off.toFixed(2)+"s"}
+document.querySelectorAll("#sty button").forEach(b=>b.onclick=()=>{PD.save({lyricStyle:b.dataset.s});suppress=-2;syncUI()});
+const nudge=d=>{off=Math.round((off+d)*20)/20;PD.save({lyricOffsets:{[key]:off}});PD.settings().lyricOffsets[key]=off;syncUI()};
+// Early / Late: 0.05 s per tap, hold to repeat. Tap the number to make this song's fix the default for ALL songs (it is your headphones' delay, not the song's).
+function hold(el,d){let t1,t2;const go=()=>{nudge(d);t2=setInterval(()=>nudge(d),120)},stop=()=>{clearTimeout(t1);clearInterval(t2)};
+  el.addEventListener("pointerdown",()=>{nudge(d);t1=setTimeout(go,450)});["pointerup","pointerleave","pointercancel"].forEach(e=>el.addEventListener(e,stop))}
+hold($("#late"),.05);hold($("#early"),-.05);
+$("#ov").onclick=()=>{if(!off)return;const v=Math.round((lead()+off)*100)/100;PD.save({lyricLead:v,lyricOffsets:{[key]:0}});PD.settings().lyricOffsets[key]=0;PD.settings().lyricLead=v;syncUI();
+  toast("Timing saved for every song ("+(v>=0?"+":"")+v.toFixed(2)+"s)")}
 document.addEventListener("pdsettings",()=>{syncUI();if(artTok)accent()});
 // ---- artwork (only ever shows the image that belongs to THIS song)
 let artUrl="";
@@ -124,10 +184,15 @@ function accent(){if(!PD.settings().artAccent||!artUrl)return;const im=new Image
     const d=x.getImageData(0,0,16,16).data;let best=null,bs=40;
     for(let i=0;i<d.length;i+=4){const mx=Math.max(d[i],d[i+1],d[i+2]),s=mx>80?mx-Math.min(d[i],d[i+1],d[i+2]):0;if(s>bs){bs=s;best=[d[i],d[i+1],d[i+2]]}}
     if(best)setAccent("#"+best.map(v=>v.toString(16).padStart(2,"0")).join(""),true)};im.src=artUrl}
+// a 24px copy of the cover, stretched by the browser, is the blur: no per-frame GPU blur filter (that is what made a low-end phone drop frames)
+function soft(im){try{const k=document.createElement("canvas");k.width=k.height=24;const x=k.getContext("2d");if("filter"in x)x.filter="saturate(1.6)";x.drawImage(im,0,0,24,24);artColor(x.getImageData(0,0,24,24).data);return k.toDataURL("image/jpeg",.8)}catch(e){return""}}
+// the cover's main colour (vivid pixels count more), used by the Spotify / Album looks
+function artColor(d){let R=0,G=0,B=0,w=0;for(let i=0;i<d.length;i+=4){const mx=Math.max(d[i],d[i+1],d[i+2]),mn=Math.min(d[i],d[i+1],d[i+2]),s=.08+(mx-mn)/(mx||1)*mx/255;R+=d[i]*s;G+=d[i+1]*s;B+=d[i+2]*s;w+=s}
+  if(w)body.style.setProperty("--artc",`rgb(${R/w|0},${G/w|0},${B/w|0})`)}
 function setCover(s){const ak=s.art?s.id+":"+s.artv:"";if(ak===lastArt)return;lastArt=ak;const tok=++artTok,c=$("#cover");
   if(!ak){artUrl="";c.style.backgroundImage="none";c.classList.add("empty");$("#glow").style.backgroundImage="none";return}
   const u=`${api}art?k=${s.id}&v=${s.artv}`,im=new Image();
-  im.onload=()=>{if(tok!==artTok)return;artUrl=u;c.style.backgroundImage=`url(${u})`;$("#glow").style.backgroundImage=`url(${u})`;
+  im.onload=()=>{if(tok!==artTok)return;artUrl=u;const sf=soft(im)||u;body.style.setProperty("--art",`url(${sf})`);c.style.backgroundImage=`url(${u})`;$("#glow").style.backgroundImage=`url(${sf})`;
     c.classList.remove("empty","pop");void c.offsetWidth;c.classList.add("pop");accent()};im.src=u}
 // ---- lyrics model
 const norm=t=>t.toLowerCase().replace(/[^a-z0-9 ]+/g,"").replace(/\s+/g," ").trim();
@@ -140,8 +205,9 @@ function analyse(){const cnt={};L.forEach(l=>{const n=norm(l[1]);if(n.length>=6)
   $("#lyr").innerHTML=L.map((l,i)=>`<p data-i="${i}" class="${ch[i]?"ch":""}">${wordsHTML(l[1])}</p>`).join("")}
 const timing=k=>{const w=L[k][1].trim().split(/\s+/).filter(Boolean),wt=(w.length?w:["♪"]).map(x=>x.length+1),tot=wt.reduce((a,b)=>a+b,0);let c=0;return wt.map(x=>(c+=x)/tot)};
 function setProg(spans,k,te){const a=L[k][0],b=L[k+1]?L[k+1][0]:a+4,d=Math.min(Math.max(b-a-.2,.8),7),f=Math.min(1,Math.max(0,(te-a)/d)),c=W[k]||(W[k]=timing(k));
-  for(let j=0;j<spans.length&&j<c.length;j++){const lo=j?c[j-1]:0,s=Math.min(1,Math.max(0,(f-lo)/(c[j]-lo))).toFixed(2);if(spans[j]._v!==s){spans[j]._v=s;spans[j].style.setProperty("--p",s)}}}
-async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-1;$("#peek").innerHTML="";setMode("flow");
+  for(let j=0;j<spans.length&&j<c.length;j++){const lo=j?c[j-1]:0,s=Math.round(Math.min(1,Math.max(0,(f-lo)/(c[j]-lo)))*25)/25;   // 25 steps per word: smooth to the eye, 4x fewer text repaints
+    if(spans[j]._v!==s){spans[j]._v=s;spans[j].style.setProperty("--p",s)}}}
+async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=false;$("#peek").innerHTML="";setMode("flow");
   box.innerHTML='<p class="nl">Finding lyrics…</p>';const my=tid;
   try{const d=await(await fetch(api+"lyrics")).json();if(my!==tid)return;key=d.key||key;syncUI();
     if(d.synced&&d.synced.length){L=d.synced;analyse()}
@@ -150,35 +216,45 @@ async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-1;$("#peek
     if(d.approx&&L.length)$("#peek").innerHTML="<small>Lyrics may be a different version. Use Early / Late to line them up.</small>"}
   catch(e){box.innerHTML='<p class="nl">Lyrics unavailable</p>'}}
 // ---- the "director": decides how each part of the song is shown
-function modeFor(k,te){const s=PD.settings().lyricStyle||"auto";if(!L.length||s==="flow")return"flow";if(s==="stage")return k<0?"flow":"stage";
-  if(k<0)return te<L[0][0]-1.5?"amb":"flow";if(!L[k][1].trim())return"amb";if(k<=suppress)return"flow";return run[k]?"stage":"flow"}
-function setMode(m){if(m===curMode)return;curMode=m;body.dataset.m=m;if(m!=="flow")fillStage()}
-function fillStage(){const k=act,cur=L[k];$("#sp").textContent=L[k-1]?L[k-1][1]:"";$("#sn").textContent=L[k+1]?L[k+1][1]:"";
-  const sc=$("#sc");sc.innerHTML=cur?wordsHTML(cur[1]):"";sc.classList.remove("in");void sc.offsetWidth;sc.classList.add("in")}
-function lineChange(k){const box=$("#lyr"),ps=box.children,o=ps[act];if(o)for(const s of o.children){s.style.removeProperty("--p");s._v=null}
-  for(let i=0;i<ps.length;i++){const d=i-k,p=ps[i];p.style.opacity=d===0?1:d<0?.26:Math.max(.2,.6-d*.13);p.classList.toggle("on",d===0);p.classList.toggle("past",d<0)}
-  act=k;const cur=L[k],nx=L[k+1];
+function modeFor(k,te){const s=PD.settings().lyricStyle||"auto";if(!L.length)return"flow";if(force&&k>=0)return"stage";if(s==="flow"||k<=suppress)return"flow";if(s==="stage")return k<0?"flow":"stage";
+  if(k<0)return te<L[0][0]-1.5?"amb":"flow";if(!L[k][1].trim())return"amb";return run[k]?"stage":"flow"}
+function setMode(m){if(m===curMode)return;curMode=m;body.dataset.m=m;sgoUpd();if(m!=="flow")fillStage()}
+function fillStage(){const k=act,cur=L[k];E.sg.textContent=cur?(cur[1].trim()||"♪"):"";$("#sp").textContent=L[k-1]?L[k-1][1]:"";$("#sn").textContent=L[k+1]?L[k+1][1]:"";
+  const sc=$("#sc");sc.innerHTML=cur?wordsHTML(cur[1]):"";sc.classList.remove("in");void sc.offsetWidth;sc.classList.add("in");fitStage()}
+function lineChange(k){const box=E.lyr,ps=box.children,o=ps[act];if(o)for(const s of o.children){s.style.removeProperty("--p");s._v=null}
+  // only the lines near the current one change look; far lines keep their last state (a seek restyles everything once)
+  const far=act<0||Math.abs(k-act)>8,from=far?0:Math.max(0,Math.min(k,act)-2),to=far?ps.length:Math.min(ps.length,Math.max(k,act)+10);
+  for(let i=from;i<to;i++){const d=i-k,p=ps[i],op=d===0?1:d<0?.26:Math.max(.2,.6-d*.13);
+    if(p._o!==op){p._o=op;p.style.opacity=op}p.classList.toggle("on",d===0);p.classList.toggle("past",d<0)}
+  act=k;sgoUpd();const cur=L[k],nx=L[k+1];
   $("#peek").innerHTML=cur?`<span>${esc(cur[1]||"♪")}</span><small>${esc(nx?nx[1]:"")}</small>`:`<small>${esc(nx?nx[1]:"")}</small>`;
   if(curMode!=="flow")fillStage();
   const el=ps[Math.max(k,0)];if(el&&box.offsetParent)box.scrollTo({top:el.offsetTop-box.clientHeight*.34,behavior:"smooth"})}
 // ---- one animation loop drives the clock, lyrics and visuals
+let lastF=0,slow=0,lite=0,liteA=0;try{liteA=+localStorage.pdLite||0}catch(e){}
+const setLite=()=>{lite=liteA||(window.uiMode&&uiMode()==="minimal")?1:0;body.classList.toggle("lite",!!lite)};setLite();document.addEventListener("pduimode",setLite);
 function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN++;
-  const now=performance.now(),t=playing?est+(now-tEst)/1000:est,te=t+lead()+off;
-  if(!drag){const pc=st.dur?t/st.dur*100:0;$("#sk").value=pc*10;$("#sk").style.setProperty("--p",pc+"%")}
-  const sec=t|0;if(sec!==lastSec){lastSec=sec;$("#tc").textContent=mmss(t);$("#td").textContent=mmss(st.dur)}
+  const now=performance.now();
+  if(!lite&&lastF&&playing&&!document.hidden){const d=now-lastF;slow=d>45?Math.min(slow+1,90):Math.max(slow-1,0);if(slow>=60){liteA=1;setLite();try{localStorage.pdLite=1}catch(e){}}}lastF=now;
+  const t=playing?est+(now-tEst)/1000:est,te=t+lead()+off;
+  if(!drag){const pc=st.dur?t/st.dur*100:0;E.sk.value=pc*10;E.sk.style.setProperty("--p",pc+"%")}
+  const sec=t|0;if(sec!==lastSec){lastSec=sec;E.tc.textContent=mmss(t);E.td.textContent=mmss(st.dur)}
   if(L.length){let k=act<0?-1:act;while(k+1<L.length&&L[k+1][0]<=te)k++;while(k>=0&&L[k][0]>te)k--;
     if(k!==act)lineChange(k);
     const m=modeFor(k,te);if(m!==curMode)setMode(m);
-    if(k>=0){const el=curMode==="flow"?$("#lyr").children[k]:$("#sc");if(el)setProg(el.children,k,te)}}
+    if(k>=0){const el=curMode==="flow"?E.lyr.children[k]:E.sc;if(el)setProg(el.children,k,te)}}
   // music-reactive visuals (real loudness from the PC when available, a soft pulse otherwise)
   const live=now-lvSeen<3000;beat*=.92;lvS+=((live?Math.min(1,lvRaw*3.2):.22+.14*Math.sin(te*3.1))-lvS)*.3;
-  if(curMode!=="flow"||fN%3===0){rs.setProperty("--lv",lvS.toFixed(3));rs.setProperty("--beat",beat.toFixed(3))}
-  if(curMode!=="flow")bars.forEach((b,i)=>b.style.transform="scaleY("+(.06+lvS*(.55+.45*Math.sin(te*5+i*.9))*(curMode==="amb"?1.6:1)).toFixed(3)+")")}
-setInterval(async()=>{if(document.hidden||!playing)return;try{const j=await(await fetch(api+"level")).json();lvRaw=j.v||0;
-  if(lvRaw>0)lvSeen=performance.now();lvAvg=lvAvg*.94+lvRaw*.06;if(lvRaw>lvAvg*1.35&&lvRaw>.03)beat=1}catch(e){}},100);
+  if(fN%(lite?4:2)===0){   // visuals at 30fps, written straight to the few layers that use them (no page-wide CSS variable changes)
+    E.glow.style.opacity=(.32+lvS*.45).toFixed(2);
+    if(curMode==="flow"&&!lite)E.cover.style.transform="scale("+(1+beat*.018).toFixed(3)+")";
+    else{E.sglow.style.opacity=(.16+lvS*.7+beat*.18).toFixed(3);E.sg.style.opacity=(.3+lvS*.55).toFixed(3);E.sgrp.style.transform="scale("+(1+beat*.05).toFixed(3)+")";
+      if(!lite){const m=curMode==="amb"?1.6:1;bars.forEach((b,i)=>b.style.transform="scaleY("+(.06+lvS*(.55+.45*Math.sin(te*5+i*.9))*m).toFixed(3)+")")}}}}
+let lvTick=0;setInterval(async()=>{if(document.hidden||!playing||((lite||curMode==='flow')&&(lvTick++&1)))return;try{const j=await(await fetch(api+"level")).json();lvRaw=j.v||0;
+  if(lvRaw>0)lvSeen=performance.now();lvAvg=lvAvg*.94+lvRaw*.06;if(lvRaw>lvAvg*1.35&&lvRaw>.03)beat=1}catch(e){}},130);
 // ---- polling: the PC clock is blended in smoothly, so lyrics never jump or lag
 async function poll(){
-  try{const s=await(await fetch(api+"now")).json(),now=performance.now();
+  try{const t0=performance.now(),s=await(await fetch(api+"now")).json(),now=performance.now();if(s.pos!=null&&s.playing)s.pos+=(now-t0)/2000;   // the PC clock was read about half a round-trip ago
     if(s.error){$("#ti").textContent="Setup needed";$("#ar").textContent=s.error;st=s;return}
     if(!s.active){st=s;$("#ti").textContent="Nothing playing";$("#ar").textContent="Start YT Music on the PC";return}
     const was=playing,cur=est+(was?(now-tEst)/1000:0);

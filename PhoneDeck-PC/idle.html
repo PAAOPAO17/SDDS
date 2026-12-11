@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Idle</title><script src="/theme.js"></script><style>
+<title>Idle</title><script src="/theme.js"></script><script src="/x/volume.js"></script><style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{height:100%;margin:0;overflow:hidden}
 body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center}
@@ -9,8 +9,14 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
 .s{grid-column:span 1}.m{grid-column:span 2}.l{grid-column:span 4}
 @media (orientation:portrait){.l{grid-column:span 2}}
 .wd{background:var(--s1);border-radius:26px;padding:18px}
+#w.free{display:block;position:relative;width:937px;height:411px;flex:none;gap:0}
+.fx{position:absolute;transform-origin:0 0}
+#w.free .big{font-size:110px}#w.free .sub{font-size:30px!important}#w.free .tw{font-size:22px}
+#w.free .ring b{font-size:20px}#w.free .pill b{font-size:36px}#w.free .ms-big .cv{width:150px;height:150px}
 .clock,.date{background:none;text-align:center;padding:0}
-.big{font-size:clamp(64px,19vw,180px);font-weight:200;letter-spacing:-.03em;line-height:1}
+.big{font-size:clamp(64px,19vw,180px);font-weight:200;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.big.bold{font-weight:800}.big.mono{font-weight:300;font-family:ui-monospace,Consolas,monospace;letter-spacing:-.06em}
+.big .ap{font-size:.2em;font-weight:600;letter-spacing:.04em;margin-left:.3em;color:var(--muted);vertical-align:.9em}
 .sub{font-size:clamp(16px,3vw,26px);color:var(--muted)}
 .s .big{font-size:clamp(34px,9vw,70px)}
 .bar{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13px;color:var(--muted)}
@@ -19,6 +25,25 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
 .mw{display:flex;gap:14px;align-items:center}.cv{width:74px;height:74px;border-radius:16px;background:var(--s2) center/cover;flex:none}
 .mw b{display:block;font-size:17px}.mw small{color:var(--muted)}.pb{height:5px;background:var(--s2);border-radius:3px;margin-top:10px;overflow:hidden}.pb i{display:block;height:100%;background:var(--accent)}
 .tw{font-size:20px;line-height:1.4;text-align:center}
+/* PC stats styles */
+.rings{display:flex;justify-content:space-around;gap:10px}.ring{position:relative;flex:1;max-width:120px;text-align:center}
+.ring svg{width:100%;display:block;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:4;stroke-linecap:round}
+.ring .rb{stroke:var(--s2)}.ring .rf{stroke:var(--accent);stroke-dasharray:113.1;stroke-dashoffset:113.1;transition:stroke-dashoffset .8s}
+.ring b{position:absolute;left:0;right:0;top:34%;font-size:clamp(15px,3.4vw,24px);font-weight:700}.ring small,.pill small,.sp small{color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.06em}
+.pills{display:flex;justify-content:space-around;gap:8px;text-align:center}.pill b{display:block;font-size:clamp(26px,6vw,46px);font-weight:300;font-variant-numeric:tabular-nums}
+.sp{display:flex;align-items:center;gap:10px;margin:7px 0}.sp small{width:42px}.sp svg{flex:1;height:26px;overflow:visible}
+.sp polyline{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}.sp em{width:40px;text-align:right;font-style:normal;font-size:13px;color:var(--muted)}
+.upl{font-size:13px;margin-top:8px;color:var(--muted)}
+/* music widget styles */
+.ms-compact .cv{width:44px;height:44px;border-radius:12px}.ms-compact .mw b{font-size:15px}
+.ms-big .mw{flex-direction:column;text-align:center}.ms-big .cv{width:min(46vmin,200px);height:min(46vmin,200px);border-radius:22px}
+.ms-big .mw b{font-size:20px}.ms-big .mw>div:last-child{width:100%}
+.volume{display:flex;justify-content:center;padding:10px}
+/* song-change notification */
+#nt{position:fixed;top:max(env(safe-area-inset-top),16px);left:50%;transform:translate(-50%,-140%);z-index:15;display:flex;gap:12px;align-items:center;max-width:min(92vw,460px);
+ background:var(--s2);border-radius:20px;padding:10px 16px 10px 10px;box-shadow:0 10px 36px #0008;transition:transform .5s cubic-bezier(.2,.9,.3,1.1)}
+#nt.on{transform:translate(-50%,0)}#nt .cv{width:52px;height:52px;border-radius:12px}#nt small{display:block;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+#nt b,#nt span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}#nt span{color:var(--muted);font-size:14px}
 #ed{position:fixed;inset:0;background:var(--bg);display:none;overflow:auto;padding:14px;z-index:20}
 #ed .r{display:flex;gap:6px;align-items:center;background:var(--s1);border-radius:14px;padding:8px;margin-bottom:8px;flex-wrap:wrap}
 #ed button,#ed select,#ed input{border:0;border-radius:10px;background:var(--s2);color:var(--text);padding:9px 11px;font-size:14px}
@@ -27,53 +52,93 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
 #ed{animation:edIn .3s ease-out}@keyframes edIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
 </style></head><body>
 <div id=w></div><div id=ed></div>
+<div id=nt><div class=cv></div><div><small>Now playing</small><b></b><span></span></div></div>
 <script>
 const $=s=>document.querySelector(s);let W=null,n=0,editing=false,lp=false,tm;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
-const NAMES={clock:"Clock",date:"Date",stats:"PC stats",music:"Now playing",text:"Text"};
+const NAMES={clock:"Clock",date:"Date",stats:"PC stats",music:"Now playing",text:"Text",volume:"Volume"};
 const pad=x=>String(x).padStart(2,"0");
+const STAT={cpu:"CPU",ram:"RAM",disk:"Disk",bat:"Battery"};
 const B={
- clock(w,e){const o=w.opts||{};e.innerHTML="<div class=big></div>";e.tick=()=>{const d=new Date();let h=d.getHours();h=o.h12?(h%12||12):pad(h);
-   e.firstChild.textContent=h+":"+pad(d.getMinutes())+(o.sec?":"+pad(d.getSeconds()):"")}},
- date(w,e){e.innerHTML="<div class=sub style='font-size:clamp(18px,4vw,34px)'></div>";e.tick=()=>e.firstChild.textContent=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"})},
+ clock(w,e){const o=w.opts||{};e.innerHTML=`<div class="big ${o.style||"thin"}"></div>`;let last="";
+   e.tick=()=>{const d=new Date();let h=d.getHours();const ap=h<12?"AM":"PM";h=o.h12?(h%12||12):pad(h);
+     const s=h+":"+pad(d.getMinutes())+(o.sec?":"+pad(d.getSeconds()):"")+(o.h12&&o.ampm!==false?"|"+ap:"");
+     if(s===last)return;last=s;const[tm,a]=s.split("|");e.firstChild.innerHTML=esc(tm)+(a?`<span class=ap>${a}</span>`:"")}},
+ date(w,e){const f={long:{weekday:"long",day:"numeric",month:"long"},short:{weekday:"short",day:"numeric",month:"short"},numeric:{day:"2-digit",month:"2-digit",year:"numeric"}}[(w.opts||{}).fmt]||{weekday:"long",day:"numeric",month:"long"};
+   e.innerHTML="<div class=sub style='font-size:clamp(18px,4vw,34px)'></div>";e.tick=()=>e.firstChild.textContent=new Date().toLocaleDateString(undefined,f)},
  text(w,e){e.innerHTML="<div class=tw>"+esc((w.opts||{}).text||"Your text here")+"</div>"},
- stats(w,e){e.innerHTML=["CPU","RAM","Disk"].map(k=>`<div class=bar><b>${k}</b><span><i></i></span><em>–</em></div>`).join("")+"<div class=sub style='font-size:13px;margin-top:6px'></div>";
-   e.tick=async c=>{if(c%2)return;try{const s=await(await fetch("/api/stats")).json();if(s.error)return;
-     [s.cpu,s.ram,s.disk].forEach((v,i)=>{const r=e.children[i];r.querySelector("i").style.width=v+"%";r.querySelector("em").textContent=Math.round(v)+"%"});
-     const u=s.uptime;e.lastChild.textContent="Up "+(u/3600|0)+"h "+(u/60%60|0)+"m"+(s.battery?" · 🔋 "+s.battery.pct+"%"+(s.battery.plugged?" ⚡":""):"")}catch(x){}}},
- music(w,e){e.innerHTML="<div class=mw><div class=cv></div><div style='flex:1;min-width:0'><b>Nothing playing</b><small></small><div class=pb><i></i></div></div></div>";let id="";
+ volume(w,e){e.className+=" volume";if(!window.PDVolume){e.innerHTML="<div class=sub style='font-size:14px;text-align:center'>Install the Volume control feature to use this.</div>";return}
+   PDVolume.mount(e,{style:(w.opts||{}).style==="knob"?"knob":"slider",size:{s:1.2,m:1.7,l:2.3}[w.size]||1.7})},
+ stats(w,e){const o=w.opts||{},st=o.style||"bars",keys=["cpu","ram","disk","bat"].filter(k=>k==="bat"?o.bat===true:o[k]!==false),H={};keys.forEach(k=>H[k]=[]);
+   const R=k=>k==="bat"?`${STAT[k]}`:STAT[k];
+   if(st==="rings")e.innerHTML="<div class=rings>"+keys.map(k=>`<div class=ring data-k=${k}><svg viewBox="0 0 44 44"><circle class=rb cx=22 cy=22 r=18 /><circle class=rf cx=22 cy=22 r=18 /></svg><b>–</b><small>${R(k)}</small></div>`).join("")+"</div>";
+   else if(st==="compact")e.innerHTML="<div class=pills>"+keys.map(k=>`<div class=pill data-k=${k}><b>–</b><small>${R(k)}</small></div>`).join("")+"</div>";
+   else if(st==="spark")e.innerHTML=keys.map(k=>`<div class=sp data-k=${k}><small>${R(k)}</small><svg viewBox="0 0 100 26" preserveAspectRatio="none"><polyline points=""/></svg><em>–</em></div>`).join("");
+   else e.innerHTML=keys.map(k=>`<div class=bar data-k=${k}><b>${R(k)}</b><span><i></i></span><em>–</em></div>`).join("");
+   e.insertAdjacentHTML("beforeend","<div class=upl></div>");
+   e.tick=async c=>{if(c%2)return;try{const s=await(await fetch("/api/stats")).json();if(s.error)return;const V={cpu:s.cpu,ram:s.ram,disk:s.disk,bat:s.battery?s.battery.pct:null};
+     keys.forEach(k=>{const v=V[k],r=e.querySelector(`[data-k=${k}]`);if(v==null){r.style.display="none";return}r.style.display="";const h=H[k];h.push(v);if(h.length>40)h.shift();const n=Math.round(v);
+       if(st==="rings"){r.querySelector(".rf").style.strokeDashoffset=113.1*(1-v/100);r.querySelector("b").textContent=n+"%"}
+       else if(st==="compact")r.querySelector("b").textContent=n+"%";
+       else if(st==="spark"){r.querySelector("em").textContent=n+"%";const m=Math.max(h.length-1,1);r.querySelector("polyline").setAttribute("points",h.map((x,i)=>(i/(Math.max(h.length,2)-1)*100).toFixed(1)+","+(24-x/100*22).toFixed(1)).join(" "))}
+       else{r.querySelector("i").style.width=v+"%";r.querySelector("em").textContent=n+"%"}});
+     const u=s.uptime;e.lastChild.textContent="Up "+(u/3600|0)+"h "+(u/60%60|0)+"m"+(s.battery&&!keys.includes("bat")?" · 🔋 "+s.battery.pct+"%"+(s.battery.plugged?" ⚡":""):"")}catch(x){}}},
+ music(w,e){e.classList.add("ms-"+((w.opts||{}).style||"card"));e.innerHTML="<div class=mw><div class=cv></div><div style='flex:1;min-width:0'><b>Nothing playing</b><small></small><div class=pb><i></i></div></div></div>";let id="";
    e.tick=async()=>{try{const s=await(await fetch("/api/music/now")).json();const t=e.querySelector("b");
      if(!s.active){t.textContent="Nothing playing";return}t.textContent=s.title;e.querySelector("small").textContent=s.artist;
      e.querySelector(".pb i").style.width=(s.dur?s.pos/s.dur*100:0)+"%";
      const ak=s.art?s.id+":"+s.artv:"";if(ak!==id){id=ak;e.querySelector(".cv").style.backgroundImage=ak?`url(/api/music/art?k=${s.id}&v=${s.artv})`:"none"}}catch(x){}}}
 };
-function render(){const g=$("#w");g.innerHTML="";W.widgets.filter(w=>w.on).forEach((w,i)=>{const e=document.createElement("div");e.style.setProperty("--i",i);
-  e.className="wd "+w.type+" "+w.size;B[w.type](w,e);g.append(e);if(e.tick)e.tick(0)})}
+// free layout (set in Studio > Idle screen): a 937x411 (Infinix Hot 20S landscape) stage; each widget has fx,fy (position) and fk (scale)
+const BASE={clock:520,date:520,stats:400,music:400,volume:320,text:400};let dx=0,dy=0;
+const free=()=>W&&W.free&&innerWidth>innerHeight;
+function put(){const g=$("#w"),f=g.classList.contains("free");g.style.transform=`translate(${dx}px,${dy}px)`+(f?` scale(${Math.min(innerWidth/937,innerHeight/411)})`:"")}
+function render(){const g=$("#w"),f=free();g.innerHTML="";g.classList.toggle("free",f);W.widgets.filter(w=>w.on).forEach((w,i)=>{const e=document.createElement("div");e.style.setProperty("--i",i);
+  e.className="wd "+w.type+" "+w.size;B[w.type](w,e);
+  if(f){const b=document.createElement("div");b.className="fx";b.style.cssText=`left:${w.fx??(937-BASE[w.type])/2}px;top:${w.fy??12+i*100}px;width:${BASE[w.type]}px;transform:scale(${w.fk||1})`;b.append(e);g.append(b)}else g.append(e);
+  if(e.tick)e.tick(0)});put()}
+addEventListener("resize",()=>{if(W&&!editing)render()});
 setInterval(()=>{n++;document.querySelectorAll(".wd").forEach(e=>e.tick&&e.tick(n))},1000);
-setInterval(()=>{if(W&&W.drift&&!editing)$("#w").style.transform=`translate(${Math.random()*24-12}px,${Math.random()*24-12}px)`},60000);
-function edit(){editing=true;const d=$("#ed");d.style.display="block";
-  const draw=()=>{d.innerHTML=`<div class=r><b>Customize idle screen</b><button id=add>＋ Text</button><button id=done style="background:var(--accent);color:var(--on)">Done</button></div>
-  <div class=r>Idle after <input id=is type=number min=0 style="width:80px" value="${W.idle_seconds}"> sec (0 = never) <label><input id=dr type=checkbox ${W.drift?"checked":""}> anti burn-in drift</label></div>`;
+setInterval(()=>{if(W&&W.drift&&!editing){dx=Math.random()*24-12;dy=Math.random()*24-12;put()}},60000);
+const FIELDS={
+ clock:[["sel","h12","Hour format",[["0","24-hour"],["1","12-hour"]],"b"],["chk","ampm","AM/PM",1],["chk","sec","Seconds"],["sel","style","Style",[["thin","Thin"],["bold","Bold"],["mono","Mono"]]]],
+ date:[["sel","fmt","Format",[["long","Friday, 11 December"],["short","Fri 11 Dec"],["numeric","11/12/2026"]]]],
+ stats:[["sel","style","Style",[["bars","Bars"],["rings","Rings"],["compact","Numbers"],["spark","Graphs"]]],["chk","cpu","CPU",1],["chk","ram","RAM",1],["chk","disk","Disk",1],["chk","bat","Battery"]],
+ music:[["sel","style","Style",[["card","Card"],["compact","Compact"],["big","Big cover"]]]],
+ volume:[["sel","style","Control",[["slider","Slider"],["knob","Knob"]]]]};
+function edit(){editing=true;const d=$("#ed");d.style.display="block";const nf=W.notify||(W.notify={on:false,secs:5});
+  const draw=()=>{d.innerHTML=`<div class=r><b>Customize idle screen</b><button id=add>＋ Text</button><button id=addv>＋ Volume</button><button id=done style="background:var(--accent);color:var(--on)">Done</button></div>
+  <div class=r>Idle after <input id=is type=number min=0 style="width:80px" value="${W.idle_seconds}"> sec (0 = never) <label><input id=dr type=checkbox ${W.drift?"checked":""}> anti burn-in drift</label></div>
+  <div class=r><label><input id=nton type=checkbox ${nf.on?"checked":""}> 🔔 Song-change notification</label> show for <input id=nts type=number min=2 max=30 style="width:64px" value="${nf.secs||5}"> sec</div>`;
    W.widgets.forEach((w,i)=>{const r=document.createElement("div");r.className="r";const o=w.opts||(w.opts={});
-     r.innerHTML=`<label><input type=checkbox ${w.on?"checked":""}> </label><b>${NAMES[w.type]}</b>
-      <select>${["s","m","l"].map(z=>`<option ${z===w.size?"selected":""}>${z}</option>`).join("")}</select>
-      ${w.type==="clock"?`<label><input type=checkbox class=h ${o.h12?"checked":""}>12h</label><label><input type=checkbox class=sc ${o.sec?"checked":""}>sec</label>`:""}
+     const fld=(FIELDS[w.type]||[]).map(([k,key,lab,opt,ty])=>k==="sel"
+       ?`<label>${lab} <select data-k=${key} data-t=${ty||""}>${opt.map(([v,l])=>`<option value="${v}" ${String(ty==="b"?(o[key]?1:0):(o[key]??opt[0][0]))===v?"selected":""}>${l}</option>`).join("")}</select></label>`
+       :`<label><input type=checkbox data-k=${key} ${(o[key]??!!opt)?"checked":""}> ${lab}</label>`).join("");
+     r.innerHTML=`<label><input type=checkbox class=on ${w.on?"checked":""}> </label><b>${NAMES[w.type]}</b>
+      <select class=sz>${["s","m","l"].map(z=>`<option ${z===w.size?"selected":""}>${z}</option>`).join("")}</select>${fld}
       ${w.type==="text"?`<input class=tx value="${esc(o.text||"")}" placeholder="Text">`:""}
-      <button class=u>▲</button><button class=dn>▼</button>${w.type==="text"?"<button class=x>🗑</button>":""}`;
+      <button class=u>▲</button><button class=dn>▼</button>${w.type==="text"||w.type==="volume"?"<button class=x>🗑</button>":""}`;
      const q=s=>r.querySelector(s);
-     q("input").onchange=e=>w.on=e.target.checked;q("select").onchange=e=>w.size=e.target.value;
-     if(q(".h"))q(".h").onchange=e=>o.h12=e.target.checked;if(q(".sc"))q(".sc").onchange=e=>o.sec=e.target.checked;
+     q(".on").onchange=e=>w.on=e.target.checked;q(".sz").onchange=e=>w.size=e.target.value;
+     r.querySelectorAll("[data-k]").forEach(c=>c.onchange=()=>{o[c.dataset.k]=c.type==="checkbox"?c.checked:c.dataset.t==="b"?c.value==="1":c.value});
      if(q(".tx"))q(".tx").oninput=e=>o.text=e.target.value;
      q(".u").onclick=()=>{if(i){[W.widgets[i-1],W.widgets[i]]=[W.widgets[i],W.widgets[i-1]];draw()}};
      q(".dn").onclick=()=>{if(i<W.widgets.length-1){[W.widgets[i+1],W.widgets[i]]=[W.widgets[i],W.widgets[i+1]];draw()}};
      if(q(".x"))q(".x").onclick=()=>{W.widgets.splice(i,1);draw()};d.append(r)});
    $("#add").onclick=()=>{W.widgets.push({id:"t"+Date.now(),type:"text",size:"m",on:true,opts:{text:"Hello 👋"}});draw()};
-   $("#done").onclick=async()=>{W.idle_seconds=+$("#is").value||0;W.drift=$("#dr").checked;
+   $("#addv").onclick=()=>{W.widgets.push({id:"v"+Date.now(),type:"volume",size:"m",on:true,opts:{style:"slider"}});draw()};
+   $("#done").onclick=async()=>{W.idle_seconds=+$("#is").value||0;W.drift=$("#dr").checked;W.notify={on:$("#nton").checked,secs:Math.max(2,Math.min(30,+$("#nts").value||5))};
      await fetch("/api/widgets/save",{method:"POST",body:JSON.stringify(W)});d.style.display="none";editing=false;render()}};draw()}
-const down=()=>{tm=setTimeout(()=>{lp=true;edit()},700)},up=()=>{clearTimeout(tm);setTimeout(()=>lp=false,400)};
-["touchstart","mousedown"].forEach(e=>document.addEventListener(e,ev=>{if(!editing)down()}));
+// song-change notification (settings: ＋ long-press the idle screen > Song-change notification)
+let nTrack=null,nTimer;
+setInterval(async()=>{if(!W||!W.notify||!W.notify.on||editing)return;try{const s=await(await fetch("/api/music/now")).json();if(!s.active)return;
+  if(nTrack!==null&&s.id!==nTrack){const n=$("#nt");n.querySelector("b").textContent=s.title;n.querySelector("span").textContent=s.artist;
+    n.querySelector(".cv").style.backgroundImage=s.art?`url(/api/music/art?k=${s.id}&v=${s.artv})`:"none";n.classList.add("on");clearTimeout(nTimer);nTimer=setTimeout(()=>n.classList.remove("on"),(W.notify.secs||5)*1000)}
+  nTrack=s.id}catch(x){}},2000);
+const own=ev=>ev.target.closest&&ev.target.closest(".pdv,#nt"),down=ev=>{if(own(ev))return;tm=setTimeout(()=>{lp=true;edit()},700)},up=()=>{clearTimeout(tm);setTimeout(()=>lp=false,400)};
+["touchstart","mousedown"].forEach(e=>document.addEventListener(e,ev=>{if(!editing)down(ev)}));
 ["touchend","mouseup","touchmove"].forEach(e=>document.addEventListener(e,up));
-document.addEventListener("click",()=>{if(editing||lp)return;go("/")});
+document.addEventListener("click",ev=>{if(editing||lp||own(ev))return;go("/")});
 const loadW=()=>fetch("/api/widgets").then(r=>r.json()).then(j=>{W=j;render()});loadW();document.addEventListener("pdsync",()=>{if(!editing)loadW()});
 try{navigator.wakeLock.request("screen")}catch(e){}
 </script></body></html>

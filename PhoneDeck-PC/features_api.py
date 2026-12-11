@@ -1,6 +1,6 @@
 """Drag-and-drop features. Install a dropped file (plugin .py, page .html, package .zip, phone .apk, or a core-file update),
 keep a registry (features.json) so features can be switched on/off or removed. Shared by the server and PhoneDeck Studio."""
-import ast, json, os, re, shutil, time, zipfile
+import ast, json, os, re, shutil, sys, time, zipfile
 from pathlib import Path
 from paths import ROOT
 import sync_api
@@ -99,6 +99,7 @@ def _page(p):
 def _zip(p):
     with zipfile.ZipFile(p) as z:
         mf = next((n for n in z.namelist() if n.endswith("feature.json")), None)
+        if not mf and any(n.endswith("tray.py") for n in z.namelist()): return _app_update(z)
         if not mf: return f"{p.name}: a feature package needs a feature.json."
         man, base = json.loads(z.read(mf)), mf[:-len("feature.json")]
         name = _slug(man.get("name") or p.stem); fid = "pkg:" + name; files = []
@@ -116,6 +117,24 @@ def _zip(p):
         _button({"id": "pkg-" + name, "page": man.get("deck_page", "Apps"), "label": label, "icon": icon,
                  "color": man.get("color", "#0ea5e9"), "feature": fid, "action": act})
     return f"Feature “{label}” installed ({len(files)} file(s)) - it is on the deck now."
+
+KEEP = {"buttons.json", "settings.json", "widgets.json", "features.json", "icons", "wallpapers", "cache", "tv", "backup", "plugins", "dist", "build", "phonedeck.log", ".git", "__pycache__"}
+NOTE = " Restart PhoneDeck to apply the Python changes (Studio offers a Restart button)." + (
+    "\nThis is the .exe build, which cannot load updated .py files: close PhoneDeck and run install.bat once to switch to the restart-only version." if getattr(sys, "frozen", False) else "")
+
+def _core_py(p):
+    _write(p.name, p.read_bytes()); return f"Updated {p.name}." + NOTE
+
+def _app_update(z):
+    """A whole PhoneDeck-PC.zip dropped on Studio: overwrite the program files, never your own data."""
+    names = [n for n in z.namelist() if not n.endswith("/")]; base = next(n for n in names if n.endswith("tray.py"))[:-len("tray.py")]
+    n = py = 0
+    for name in names:
+        rel = name[len(base):] if name.startswith(base) else None
+        if not rel or ".." in rel or rel.split("/")[0] in KEEP or rel.endswith((".bak", ".pyc", ".exe", ".apk")) or rel.startswith("."): continue
+        if (ROOT / rel).is_file() and (ROOT / rel).read_bytes() == z.read(name): continue
+        _write(rel, z.read(name)); n += 1; py += rel.endswith(".py")
+    return f"PhoneDeck updated: {n} file(s) changed, your layout, settings and pictures untouched." + (NOTE if py else " The phone reloads by itself.")
 
 def _core(p):
     _write(p.name, p.read_bytes()); return f"Updated {p.name}. The phone reloads by itself (old version saved in /backup)."
@@ -139,7 +158,7 @@ def install(path):
     try:
         if ext == ".zip": return _zip(p)
         if ext == ".apk": return _apk(p)
-        if ext == ".py": return _plugin(p)
+        if ext == ".py": return _core_py(p) if (ROOT / p.name).is_file() else _plugin(p)
         if p.name in CORE: return _core(p)
         if ext == ".html": return _page(p)
         if p.name == "buttons.json": return _layout(p)

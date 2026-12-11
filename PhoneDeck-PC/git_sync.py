@@ -7,7 +7,7 @@ import features_api, sync_api
 
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 FILES = ("index.html", "files.html", "music.html", "idle.html", "tv.html", "edit.html", "theme.js", "palettes.json", "buttons.json", "features.json")
-DIRS = ("pages", "plugins", "ext")
+DIRS = ("pages", "plugins", "ext", "icons")
 START, END = "<!-- FEATURES:START -->", "<!-- FEATURES:END -->"
 _lock = threading.Lock()
 
