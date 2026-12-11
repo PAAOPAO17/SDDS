@@ -45,9 +45,10 @@ def _start(b):
     size = b.get("size") if b.get("size") in ("1920x1080", "1280x720", "640x480") else "1280x720"
     fps = int(b.get("fps") or 30) if str(b.get("fps") or 30) in ("15", "30", "60") else 30
     rot = b.get("rot") if str(b.get("rot")) in ("0", "90", "180", "270") else "0"
-    ori = ("flip" if b.get("mirror") else "") + str(rot)
+    ori = str(rot)   # no flip here: cameras crash on flipped capture, so mirror in OBS instead
     cmd = [exe, "--video-source=camera", f"--camera-facing={facing}", f"--camera-size={size}", f"--camera-fps={fps}", "--no-control", f"--window-title={TITLE}",
            "--audio-source=mic" if b.get("mic") else "--no-audio"]
+    if b.get("compat"): cmd.append("--render-driver=software")   # helps OBS when its window capture shows black
     LOG.parent.mkdir(exist_ok=True)
     flags = ["--capture-orientation", "--display-orientation", "--orientation"]   # name differs between scrcpy versions
     if _admin():   # an elevated scrcpy window is invisible to a normal OBS, so start it with normal rights, hidden, through a tiny script
@@ -72,7 +73,12 @@ def _start(b):
 def _act(act, q, b):
     if act == "start": return _start(b)
     if act == "stop":
-        subprocess.run(["taskkill", "/IM", "scrcpy.exe", "/F"], capture_output=True, creationflags=NOWIN); return {"ok": True}
+        subprocess.run(["taskkill", "/IM", "scrcpy.exe", "/F"], capture_output=True, creationflags=NOWIN)
+        import time
+        for _ in range(10):
+            if not _running(): break
+            time.sleep(0.3)
+        return {"ok": True}
     if act == "obs":
         o = _obs()
         if not o: return {"error": "OBS Studio is not installed. Tap Install on step 2."}
