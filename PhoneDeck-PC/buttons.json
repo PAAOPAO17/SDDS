@@ -79,20 +79,6 @@
       }
     },
     {
-      "id": "mute",
-      "page": "Controls",
-      "label": "Mute",
-      "icon": "🔇",
-      "color": "#7c3aed",
-      "action": {
-        "type": "plugin",
-        "name": "media_key",
-        "args": {
-          "key": "volumemute"
-        }
-      }
-    },
-    {
       "id": "play",
       "page": "Controls",
       "label": "Play/Pause",
