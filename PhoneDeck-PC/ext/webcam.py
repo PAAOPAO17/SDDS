@@ -28,6 +28,15 @@ def _running():
     try: return "scrcpy.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq scrcpy.exe"], capture_output=True, text=True, creationflags=NOWIN).stdout
     except Exception: return False
 
+def _admin():
+    try:
+        import ctypes; return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception: return False
+
+def _log():
+    try: return (LOG.read_text(errors="replace").strip().splitlines() or [""])[-1][:200]
+    except Exception: return ""
+
 def _start(b):
     exe = _scrcpy()
     if not exe: return {"error": "scrcpy is not installed. Tap Install on step 1."}
@@ -40,10 +49,15 @@ def _start(b):
     cmd = [exe, "--video-source=camera", f"--camera-facing={facing}", f"--camera-size={size}", f"--camera-fps={fps}", "--no-control", f"--window-title={TITLE}",
            "--audio-source=mic" if b.get("mic") else "--no-audio"]
     LOG.parent.mkdir(exist_ok=True)
-    flags = ["--capture-orientation", "--display-orientation", "--orientation"] if ori != "0" else [None]   # name differs between scrcpy versions
+    flags = ["--capture-orientation", "--display-orientation", "--orientation"]   # name differs between scrcpy versions
+    if _admin():   # an elevated scrcpy window is invisible to a normal OBS, so start it with normal rights
+        inner = subprocess.list2cmdline(cmd + [f"--capture-orientation=@{ori}"]).replace('"', '\\"')
+        subprocess.Popen(f'runas /trustlevel:0x20000 "{inner}"', creationflags=NOWIN)
+        import time; time.sleep(3)
+        return {"ok": True} if _running() else {"error": "scrcpy did not start. Is the phone plugged in with USB debugging on?"}
     for fl in flags:
         with open(LOG, "wb") as lf:
-            pr = subprocess.Popen(cmd + ([f"{fl}={ori}"] if fl else []), stdout=lf, stderr=subprocess.STDOUT, creationflags=NOWIN, env={**os.environ})
+            pr = subprocess.Popen(cmd + ([f"{fl}={'@' if fl == '--capture-orientation' else ''}{ori}"] if fl else []), stdout=lf, stderr=subprocess.STDOUT, creationflags=NOWIN, env={**os.environ})
             try: pr.wait(3)        # still running after 3 s = started
             except subprocess.TimeoutExpired: return {"ok": True}
         if fl and "orientation" not in LOG.read_text(errors="replace").lower(): break   # a real failure, not just an unknown option
@@ -61,7 +75,7 @@ def _act(act, q, b):
         i = IDS.get(q.get("id", [""])[0])
         if not i: return {"error": "unknown"}
         subprocess.Popen(["cmd", "/c", "start", "cmd", "/k", "winget", "install", "-e", "--id", i]); return {"ok": True}
-    return {"scrcpy": bool(_scrcpy()), "obs": bool(_obs()), "running": _running()}
+    return {"scrcpy": bool(_scrcpy()), "obs": bool(_obs()), "running": _running(), "log": _log(), "admin": _admin()}
 
 def handle(h, method):
     q = urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query)

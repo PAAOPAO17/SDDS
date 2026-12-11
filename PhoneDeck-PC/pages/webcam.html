@@ -31,10 +31,10 @@ details{margin-top:14px;color:var(--muted);font-size:13.5px;line-height:1.55}sum
 <div class="r"><b>Phone microphone<small>Also send the phone's mic to the PC</small></b><button class="sw" id="mic"></button></div></div>
 <button class="go" id="go">Start camera</button>
 <button class="sec" id="obs">Open OBS + start virtual camera</button>
-<div id="msg"></div>
+<div id="msg"></div><div id="lg" style="font-size:12px;color:var(--muted);text-align:center;word-break:break-word"></div>
 <details><summary>How to finish setup in OBS (first time only)</summary><ol>
 <li>Tap <b>Start camera</b>. A window called "PhoneDeck webcam" opens on the PC.</li>
-<li>In OBS: Sources &gt; <b>+</b> &gt; <b>Window Capture</b> (not Video Capture Device) &gt; pick "[scrcpy.exe] PhoneDeck webcam".</li>
+<li>Do this <b>after</b> the camera is on (OBS only lists windows that are open when you open the dialog; close and reopen it if "PhoneDeck webcam" is missing). In OBS: Sources &gt; <b>+</b> &gt; <b>Window Capture</b> (not Video Capture Device) &gt; pick "[scrcpy.exe] PhoneDeck webcam".</li>
 <li>In OBS click <b>Start Virtual Camera</b> (or use the button above).</li>
 <li>In Zoom / Discord / Meet choose the camera <b>OBS Virtual Camera</b>.</li></ol>
 Needs Android 12 or newer on the phone, USB cable plugged in, and USB debugging on. Close any app using the phone camera first.</details>
@@ -46,11 +46,12 @@ const api=async(q,b)=>{try{const r=await fetch(A+q,b?{method:"POST",body:JSON.st
 function draw(){document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===String(P[g.dataset.k]))));
  $("#mic").classList.toggle("on",!!P.mic);$("#mir").classList.toggle("on",!!P.mirror);
  [["1","scrcpy"],["2","obs"]].forEach(([n,k])=>{const t=$("#t"+n),i=$("#i"+n);t.textContent=S[k]?"Installed":S[k]===false?"Missing":"…";t.classList.toggle("g",!!S[k]);i.hidden=S[k]!==false});
- const g=$("#go");g.textContent=S.running?"Stop camera":"Start camera";g.classList.toggle("stop",!!S.running)}
+ $("#lg").textContent=!S.running&&S.log?"Last scrcpy message: "+S.log:"";const g=$("#go");g.textContent=S.running?"Stop camera":"Start camera";g.classList.toggle("stop",!!S.running)}
 async function load(){const s=await api("");if(!s.error){S=s;draw()}}
-document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{P[b.parentNode.dataset.k]=b.dataset.v;localStorage.pdCam=JSON.stringify(P);draw()});
-$("#mir").onclick=()=>{P.mirror=!P.mirror;localStorage.pdCam=JSON.stringify(P);draw()};
-$("#mic").onclick=()=>{P.mic=!P.mic;localStorage.pdCam=JSON.stringify(P);draw()};
+let rt;const chg=()=>{localStorage.pdCam=JSON.stringify(P);draw();if(!S.running)return;clearTimeout(rt);rt=setTimeout(async()=>{busy=true;say("Applying…");await api("?act=stop",{});const r=await api("?act=start",P);busy=false;say(r.error||"Applied",!!r.error);load()},500)};   // a running camera restarts by itself
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{P[b.parentNode.dataset.k]=b.dataset.v;chg()});
+$("#mir").onclick=()=>{P.mirror=!P.mirror;chg()};
+$("#mic").onclick=()=>{P.mic=!P.mic;chg()};
 $("#go").onclick=async()=>{if(busy)return;busy=true;say(S.running?"Stopping…":"Starting…");const r=S.running?await api("?act=stop",{}):await api("?act=start",P);busy=false;say(r.error||(S.running?"Stopped":"Camera is on. Add it in OBS (see below)."),!!r.error);load()};
 $("#obs").onclick=async()=>{const r=await api("?act=obs",{});say(r.error||"OBS is starting. If it was already open, press Start Virtual Camera in OBS.",!!r.error)};
 [1,2].forEach(n=>$("#i"+n).onclick=async()=>{const r=await api("?act=install&id="+(n==1?"scrcpy":"obs"),{});say(r.error||"An install window opened on the PC. Accept it, then tap Refresh here after it finishes.",!!r.error)});
