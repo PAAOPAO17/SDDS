@@ -1,0 +1,8 @@
+pyautogui
+pillow
+winsdk
+psutil
+androidtvremote2
+pystray
+pyaudiowpatch
+tkinterdnd2

@@ -1,0 +1,133 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Files</title><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
+header{position:sticky;top:0;background:var(--bg);padding:8px;z-index:5}
+.row{display:flex;gap:6px;align-items:center;margin-bottom:6px;overflow-x:auto}
+button,select,input{border:0;border-radius:10px;background:var(--s2);color:var(--text);padding:9px 12px;font-size:14px;white-space:nowrap}
+button.on{background:var(--accent);color:var(--on)}.it.sel{outline:3px solid var(--accent)}
+#bar{position:fixed;left:0;right:60px;bottom:0;background:var(--s1);padding:10px;display:none;gap:6px;align-items:center;z-index:8;overflow-x:auto}
+#ta{align-self:stretch;flex:1;background:var(--s1);color:var(--text);border:0;padding:14px;font:15px/1.6 ui-monospace,monospace;resize:none}
+#crumb{font-size:13px;color:var(--muted);flex:1}
+#list{display:grid;gap:8px;padding:8px}
+[data-v=tiles]{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+[data-v=boxes]{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+[data-v=list]{grid-template-columns:1fr}
+.it{background:var(--s1);border-radius:12px;overflow:hidden;position:relative}
+.th{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:34px;background:var(--s2);overflow:hidden}
+.th img{width:100%;height:100%;object-fit:cover}
+.nm{padding:6px 8px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt{padding:0 8px 6px;font-size:11px;color:var(--muted)}.tg{color:var(--accent)}
+[data-v=tiles] .mt{display:none}
+[data-v=boxes] .th{aspect-ratio:4/3;font-size:56px}
+[data-v=list] .it{display:flex;align-items:center}
+[data-v=list] .th{width:52px;height:52px;aspect-ratio:auto;font-size:24px;flex:none}
+[data-v=list] .nm{flex:1;font-size:14px}[data-v=list] .mt{padding:0 8px}
+.more{position:absolute;top:2px;right:2px;padding:2px 8px;background:#000a}
+[data-v=list] .more{position:static;margin-right:6px;background:var(--s2)}
+#ov{position:fixed;inset:0;background:#000e;display:none;flex-direction:column;z-index:9}
+#ovb{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+#ovb img,#ovb video{max-width:100%;max-height:100%}
+#sheet{position:fixed;left:0;right:0;bottom:0;background:var(--s1);padding:12px;display:none;flex-wrap:wrap;gap:8px;z-index:10;border-radius:16px 16px 0 0}
+#toast{position:fixed;top:10px;left:50%;transform:translateX(-50%);background:var(--accent);padding:8px 14px;border-radius:10px;display:none;z-index:20}
+#sheet{animation:shUp .28s cubic-bezier(.2,.9,.3,1)}@keyframes shUp{from{transform:translateY(100%)}to{transform:none}}
+#ov{animation:fadeIn .25s}@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.it{animation:fadeIn .35s both}
+</style><script src="/theme.js"></script></head><body>
+<header>
+<div class=row><button onclick="go('/')">← Deck</button><span id=crumb></span><span id=free style="font-size:12px;color:var(--muted)"></span></div>
+<div class=row>
+<button data-vm=tiles onclick="setView('tiles')">▦ Tiles</button><button data-vm=boxes onclick="setView('boxes')">⬜ Boxes</button><button data-vm=list onclick="setView('list')">☰ List</button>
+<select id=srt onchange="sortBy=this.value;draw()"><option value=name>Name</option><option value=date>Newest</option><option value=size>Largest</option></select>
+<input id=srch placeholder="Search" oninput="qs=this.value.toLowerCase();draw()"></div>
+<div class=row><button id=up>⬆ Up</button><button id=mk>＋ Folder</button><button id=org>✨ Organize</button><button id=upl>⬇ Add file</button><button id=sel>☑ Select</button><button id=note>📝 Note</button><button id=trash>🗑 Trash</button><button id=empty style="display:none">🔥 Empty</button><input id=file type=file multiple hidden></div>
+<div class=row id=chips></div>
+</header>
+<div id=list></div>
+<div id=ov><div class=row style="padding:8px"><button id=pv>‹</button><span id=ovt style="flex:1;font-size:13px"></span><button id=nx>›</button><button id=sv style="display:none">💾 Save</button><button onclick="closeOv()">✕</button></div><div id=ovb></div></div>
+<div id=bar><span id=cnt></span><button id=bres>↩ Restore</button><button id=bmv>📂 Move</button><button id=btg>🏷 Tag</button><button id=bpdf>→ PDF</button><button id=bdel>🗑</button></div><div id=sheet></div><div id=toast></div>
+<script>
+const $=s=>document.querySelector(s),api="/api/files/",enc=encodeURIComponent;
+let path="",items=[],view=localStorage.v||"tiles",filter="All",sortBy="name",qs="",photos=[],cur=0,selMode=false,sel=new Set();
+const ICON={Folder:"📁",Photos:"🖼️",Documents:"📄",Videos:"🎬",Audio:"🎵",Archives:"🗜️",Other:"📦"};
+const rel=n=>(path?path+"/":"")+n;
+const esc=s=>s.replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const fmt=n=>n>1e9?(n/1e9).toFixed(1)+" GB":n>1e6?(n/1e6).toFixed(1)+" MB":Math.max(1,Math.round(n/1e3))+" KB";
+function toast(t,ms=2500){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(e.t);if(ms)e.t=setTimeout(()=>e.style.display="none",ms)}
+async function post(b){const j=await(await fetch(api+"op",{method:"POST",body:JSON.stringify(b)})).json();if(j.error)toast("⚠ "+j.error,5000);return j}
+async function load(p=path){toast("Loading…",0);
+  const j=await(await fetch(api+"list?path="+enc(p))).json();$("#toast").style.display="none";
+  if(j.error)return toast(j.error,5000);
+  path=j.path;items=j.items;sel.clear();bar();$("#free").textContent=j.free+" free";draw()}
+function setView(v){view=localStorage.v=v;draw()}
+function draw(){
+  $("#crumb").textContent="/ "+path.split("/").filter(Boolean).join(" / ");$("#up").style.display=path?"":"none";
+  const tg=[...new Set(items.flatMap(i=>i.tags))];
+  $("#chips").innerHTML="";
+  ["All",...new Set(items.filter(i=>!i.dir).map(i=>i.cat)),...tg.map(t=>"#"+t)].forEach(c=>{
+    const b=document.createElement("button");b.textContent=c;b.className=c===filter?"on":"";
+    b.onclick=()=>{filter=c;draw()};$("#chips").append(b)});
+  let v=items.filter(i=>i.dir||filter==="All"||i.cat===filter||i.tags.map(t=>"#"+t).includes(filter));
+  v=v.filter(i=>i.name.toLowerCase().includes(qs));
+  v.sort((a,b)=>b.dir-a.dir||(sortBy==="name"?a.name.localeCompare(b.name,undefined,{numeric:true}):sortBy==="date"?b.mtime.localeCompare(a.mtime):b.size-a.size));
+  photos=v.filter(i=>i.cat==="Photos");
+  const g=$("#list");g.dataset.v=view;g.innerHTML="";
+  v.forEach(i=>{const e=document.createElement("div");e.className="it";
+    const th=i.cat==="Photos"?`<img loading=lazy src="${api}thumb?path=${enc(rel(i.name))}&m=${enc(i.mtime+i.size)}" onerror="this.replaceWith('🖼️')">`:ICON[i.cat];
+    e.innerHTML=`<div class=th>${th}</div><div class=nm>${esc(inTrash()?i.name.replace(/^\d+_/,""):i.name)}</div><div class=mt>${i.dir?"Folder":fmt(i.size)} · ${i.mtime.slice(0,10)} <span class=tg>${esc(i.tags.map(t=>"#"+t).join(" "))}</span></div><button class=more>⋮</button>`;
+    if(sel.has(i.name))e.classList.add("sel");e.onclick=()=>selMode?toggleSel(i,e):openItem(i);e.querySelector(".more").onclick=ev=>{ev.stopPropagation();menu(i)};
+    g.append(e)});
+  document.querySelectorAll("[data-vm]").forEach(b=>b.className=b.dataset.vm===view?"on":"");
+}
+function showOv(h,nav){$("#sv").style.display="none";$("#ovb").innerHTML=h;$("#ov").style.display="flex";$("#pv").style.display=$("#nx").style.display=nav?"":"none"}
+function closeOv(){$("#ov").style.display="none";$("#ovb").innerHTML=""}
+function showPhoto(k){cur=(k+photos.length)%photos.length;const i=photos[cur];
+  showOv(`<img src="${api}raw?path=${enc(rel(i.name))}">`,true);$("#ovt").textContent=`${i.name} (${cur+1}/${photos.length})`}
+$("#pv").onclick=()=>showPhoto(cur-1);$("#nx").onclick=()=>showPhoto(cur+1);
+function openItem(i){
+  if(i.dir)return load(rel(i.name));
+  const u=api+"raw?path="+enc(rel(i.name));
+  if(i.cat==="Photos")return showPhoto(photos.indexOf(i));
+  if(i.cat==="Videos"||i.cat==="Audio"){const t=i.cat==="Videos"?"video":"audio";$("#ovt").textContent=i.name;return showOv(`<${t} src="${u}" controls autoplay></${t}>`)}
+  if(/\.(txt|md|json|csv|log)$/i.test(i.name))return edit(i);window.open(u,"_blank");
+}
+function menu(i){const s=$("#sheet");s.innerHTML="";s.style.display="flex";
+  const add=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=async()=>{s.style.display="none";await f()};s.append(b)};
+  if(inTrash()){add("↩ Restore",async()=>{await post({op:"restore",path:rel(i.name)});load()});add("🔥 Delete forever",async()=>{if(confirm("Delete forever?")){await post({op:"purge",path:rel(i.name)});load()}});add("Cancel",()=>{});return}
+  const ext=i.name.split(".").pop().toLowerCase();
+  const to=i.cat==="Photos"?["pdf","png","jpg"]:i.cat==="Documents"?(ext==="pdf"?["docx"]:["pdf"]):[];
+  to.filter(x=>x!==ext).forEach(t=>add("→ "+t.toUpperCase(),()=>conv(i,t)));
+  add("✏️ Rename",async()=>{const n=prompt("New name",i.name);if(n){await post({op:"rename",path:rel(i.name),name:n});load()}});
+  add("📂 Move",async()=>{const d=prompt("Move to folder (e.g. Work/2026, blank = top)","");if(d!==null){await post({op:"move",path:rel(i.name),to:d});load()}});
+  add("🏷 Tag",async()=>{const t=prompt("Tag to add/remove (e.g. work)");if(t){await post({op:"tag",path:rel(i.name),tag:t.trim().toLowerCase()});load()}});
+  add("🗑 Delete",async()=>{if(confirm("Move to trash?")){await post({op:"delete",path:rel(i.name)});load()}});
+  add("Cancel",()=>{});
+}
+async function conv(i,t){toast("Converting…",0);const j=await post({op:"convert",path:rel(i.name),to:t});await load();if(j.name)toast("✅ Saved "+j.name)}
+$("#mk").onclick=async()=>{const n=prompt("Folder name");if(n){await post({op:"mkdir",path,name:n});load()}};
+$("#org").onclick=async()=>{if(confirm("Sort files here into Photos / Documents / Videos… folders?")){toast("Organizing…",0);await post({op:"organize",path});load()}};
+$("#up").onclick=()=>load(path.split("/").slice(0,-1).join("/"));
+$("#upl").onclick=()=>$("#file").click();
+$("#file").onchange=async e=>{for(const f of e.target.files){toast("Uploading "+f.name,0);await fetch(api+"upload?path="+enc(path)+"&name="+enc(f.name),{method:"POST",body:f})}load()};
+const inTrash=()=>path===".Trash";
+function toggleSel(i,e){sel.has(i.name)?sel.delete(i.name):sel.add(i.name);e.classList.toggle("sel");bar()}
+function bar(){$("#bar").style.display=selMode?"flex":"none";$("#cnt").textContent=sel.size+" selected";
+  $("#bres").style.display=inTrash()?"":"none";["bmv","btg","bpdf"].forEach(k=>$("#"+k).style.display=inTrash()?"none":"");
+  $("#trash").textContent=inTrash()?"⬅ Vault":"🗑 Trash";$("#empty").style.display=inTrash()?"":"none"}
+async function bulk(f){const l=items.filter(i=>sel.has(i.name));if(!l.length)return;toast("Working…",0);
+  for(const i of l)await f(i);selMode=false;$("#sel").className="";await load();toast("Done ✅")}
+$("#sel").onclick=()=>{selMode=!selMode;sel.clear();$("#sel").className=selMode?"on":"";bar();draw()};
+$("#bres").onclick=()=>bulk(i=>post({op:"restore",path:rel(i.name)}));
+$("#bmv").onclick=()=>{const d=prompt("Move to folder","");if(d!==null)bulk(i=>post({op:"move",path:rel(i.name),to:d}))};
+$("#btg").onclick=()=>{const t=prompt("Tag to add/remove");if(t)bulk(i=>post({op:"tag",path:rel(i.name),tag:t.trim().toLowerCase()}))};
+$("#bpdf").onclick=()=>bulk(i=>["Photos","Documents"].includes(i.cat)&&!/\.pdf$/i.test(i.name)?post({op:"convert",path:rel(i.name),to:"pdf"}):0);
+$("#bdel").onclick=()=>confirm("Delete selected?")&&bulk(i=>post({op:inTrash()?"purge":"delete",path:rel(i.name)}));
+$("#trash").onclick=()=>load(inTrash()?"":".Trash");
+$("#empty").onclick=async()=>{if(confirm("Permanently empty trash?")){await post({op:"emptytrash"});load()}};
+async function edit(i,isNew){const n=i.name;const txt=isNew?"":await(await fetch(api+"raw?path="+enc(rel(n)))).text();
+  showOv('<textarea id=ta spellcheck=false></textarea>');$("#ta").value=txt;$("#ovt").textContent=n;$("#sv").style.display="";
+  $("#sv").onclick=async()=>{await post({op:"save",path:rel(n),text:$("#ta").value});toast("Saved ✅")}}
+$("#note").onclick=()=>{let n=prompt("Note name");if(n){if(!/\.\w+$/.test(n))n+=".md";edit({name:n},true)}};
+load();
+</script></body></html>

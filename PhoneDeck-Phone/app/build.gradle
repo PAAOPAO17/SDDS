@@ -1,0 +1,31 @@
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.phonedeck.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.phonedeck.app'
+        minSdk 24
+        targetSdk 34
+        versionCode 5
+        versionName '5.0'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+// After "Build APK", copy the result to the project folder as PhoneDeck-Phone.apk.
+// Plain task with no declared inputs/outputs, so Gradle never scans the project folder (that caused file-lock errors).
+tasks.register('exportApk') {
+    doLast {
+        def dir = layout.buildDirectory.dir('outputs/apk/debug').get().asFile
+        def apk = dir.listFiles()?.find { it.name.endsWith('.apk') }
+        if (apk != null) {
+            Files.copy(apk.toPath(), new File(rootProject.projectDir, 'PhoneDeck-Phone.apk').toPath(),
+                       StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+}
+tasks.configureEach { t -> if (t.name == 'assembleDebug') t.finalizedBy('exportApk') }

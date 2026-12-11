@@ -1,0 +1,93 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>TV</title><script src="/theme.js"></script><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;touch-action:manipulation}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden;
+ padding:max(env(safe-area-inset-top),10px) max(env(safe-area-inset-right),16px) max(env(safe-area-inset-bottom),10px) max(env(safe-area-inset-left),16px)}
+button,input{border:0;color:var(--text);background:var(--s2);font:600 15px system-ui}
+button{display:flex;align-items:center;justify-content:center;transition:transform .12s,filter .12s}button:active{transform:scale(.92);filter:brightness(1.3)}
+svg{width:1.1em;height:1.1em}
+#top{display:flex;align-items:center;gap:10px;flex:none;height:42px}
+#top #back{width:40px;height:40px;border-radius:50%;font-size:22px;background:none}#top b{font-size:17px}
+#pill{margin-left:auto;font-size:12px;color:var(--muted);max-width:55%;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pill:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:7px}
+#pill.ok:before{background:#4ade80;box-shadow:0 0 8px #4ade80}
+/* remote: portrait = stacked, landscape = three balanced columns + apps strip */
+#remote{flex:1;min-height:0;display:grid;gap:14px;margin-top:6px;overflow-y:auto;scrollbar-width:none;
+ grid-template-columns:1fr 1fr;grid-template-areas:"c c" "l r" "a a";align-content:start}
+#cC{grid-area:c;display:flex;justify-content:center}#cL{grid-area:l}#cR{grid-area:r}#apps{grid-area:a}
+#dpad{--d:min(82vw,40vh);position:relative;width:var(--d);height:var(--d);border-radius:50%;background:var(--s1);box-shadow:inset 0 0 0 1px #ffffff10,0 14px 40px #0004}
+#dpad button{position:absolute;width:31%;height:31%;border-radius:50%;font-size:calc(var(--d)*.1)}
+#dpad .u{top:5%;left:34.5%}#dpad .d{bottom:5%;left:34.5%}#dpad .l{left:5%;top:34.5%}#dpad .r{right:5%;top:34.5%}
+#dpad .ok{left:34.5%;top:34.5%;width:31%;height:31%;background:var(--accent);color:var(--on);font-size:calc(var(--d)*.07);font-weight:800;box-shadow:0 8px 24px #0005}
+.rock{display:flex;flex-direction:column;border-radius:999px;background:var(--s1);overflow:hidden;height:min(40vh,230px);min-height:170px}
+.rock button{flex:1;background:none;border-radius:0;font-size:24px}.rock button+button{border-top:1px solid #ffffff10}.rock small{font-size:11px;color:var(--muted);font-weight:700}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair button{height:52px;border-radius:16px;font-size:20px;background:var(--s1)}
+.media{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}.media button{height:52px;border-radius:16px;font-size:22px;background:var(--s1)}
+#cL,#cR{display:flex;flex-direction:column;justify-content:center;gap:10px}
+#cL .row2{display:flex;gap:10px;justify-content:center}#cL .rock{flex:1;max-width:92px}
+#apps{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+#apps button{flex:none;height:46px;padding:0 18px;border-radius:999px;background:var(--s1);white-space:nowrap}
+#typed{display:none;gap:8px;margin-top:8px;flex:none}#typed.on{display:flex}#typed input{flex:1;border-radius:14px;padding:12px;background:var(--s1)}
+#typed button{padding:0 18px;border-radius:14px;background:var(--accent);color:var(--on)}
+#pair{display:none;flex-direction:column;gap:10px;max-width:420px;margin:12px auto;background:var(--s1);border-radius:22px;padding:18px;overflow-y:auto}
+#pair input{background:var(--s2);border-radius:12px;padding:12px}#pair button{padding:12px;border-radius:12px}
+@media (orientation:landscape){
+ #remote{grid-template-columns:minmax(90px,1fr) auto minmax(150px,1fr);grid-template-rows:1fr auto;align-items:center;align-content:stretch;
+  grid-template-areas:"l c r" "a a a";gap:10px 22px;overflow:hidden}
+ #dpad{--d:min(76vh,36vw)}
+ #cL .rock{height:min(62vh,250px);min-height:0}#cL .row2{gap:14px}
+ #cR .pair button,#cR .media button{height:min(13vh,52px)}
+ #apps button{height:min(12vh,42px)}
+}
+</style></head><body>
+<div id="top"><button id="back"></button><b>📺 TV</b><span id="pill">…</span></div>
+<div id="pair"><b>Pair your Google TV</b>
+ <small style="color:var(--muted)">TV: Settings → Network → note the IP. Tap Send code; a code appears on the TV.</small>
+ <input id="ip" placeholder="TV IP, e.g. 192.168.1.50"><button onclick="ps()">Send code</button>
+ <input id="cd" placeholder="Code shown on TV"><button onclick="pf()" style="background:var(--accent);color:var(--on)">Pair</button></div>
+<div id="remote">
+ <section id="cL"><div class="row2">
+   <div class="rock"><button class="rp" data-k="VOLUME_UP"></button><button data-k="MUTE"><small>VOL</small></button><button class="rp" data-k="VOLUME_DOWN"></button></div>
+   <div class="rock"><button class="rp" data-k="CHANNEL_UP"></button><button data-k="GUIDE"><small>CH</small></button><button class="rp" data-k="CHANNEL_DOWN"></button></div></div></section>
+ <section id="cC"><div id="dpad"><button class="rp u" data-k="DPAD_UP"></button><button class="rp l" data-k="DPAD_LEFT"></button>
+   <button class="ok" data-k="DPAD_CENTER">OK</button><button class="rp r" data-k="DPAD_RIGHT"></button><button class="rp d" data-k="DPAD_DOWN"></button></div></section>
+ <section id="cR"><div class="pair"><button data-k="POWER" id="ipw"></button><button data-k="HOME" id="ihm"></button><button data-k="BACK" id="ibk"></button><button data-k="SETTINGS" id="ist"></button></div>
+   <div class="media"><button data-k="MEDIA_PREVIOUS" id="ipv"></button><button data-k="MEDIA_PLAY_PAUSE" id="ipp"></button><button data-k="MEDIA_NEXT" id="inx"></button></div></section>
+ <section id="apps"></section>
+</div>
+<div id="typed"><input id="tx" placeholder="Type on the TV…"><button onclick="tt()">Send</button></div>
+<script>
+const api="/api/tv/",$=s=>document.querySelector(s);
+const A=d=>`<svg viewBox="0 0 24 24" fill="currentColor">${d}</svg>`;
+$("#back").innerHTML=ICON.back;$("#back").onclick=()=>go("/");
+const set=(s,h)=>document.querySelector(s).innerHTML=h;
+[['[data-k=DPAD_UP]','<path d="M12 7l7 9H5z"/>'],['[data-k=DPAD_DOWN]','<path d="M12 17l7-9H5z"/>'],['[data-k=DPAD_LEFT]','<path d="M7 12l9-7v14z"/>'],['[data-k=DPAD_RIGHT]','<path d="M17 12L8 5v14z"/>'],
+ ['[data-k=VOLUME_UP]','<path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/>'],['[data-k=VOLUME_DOWN]','<path d="M5 11h14v2H5z"/>'],
+ ['[data-k=CHANNEL_UP]','<path d="M12 6l8 10H4z"/>'],['[data-k=CHANNEL_DOWN]','<path d="M12 18L4 8h16z"/>'],
+ ['#ipw','<path d="M11 3h2v9h-2zM7.1 6.1l1.4 1.4a6 6 0 1 0 7 0l1.4-1.4a8 8 0 1 1-9.8 0z"/>'],['#ihm','<path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/>'],
+ ['#ibk','<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'],
+ ['#ist','<path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8 5v-2l-2-.6-.5-1.2 1-1.8-1.4-1.4-1.8 1-1.2-.5L13 3h-2l-.6 2-1.2.5-1.8-1-1.4 1.4 1 1.8L6 9l-2 .6v2l2 .6.5 1.2-1 1.8 1.4 1.4 1.8-1 1.2.5L11 21h2l.6-2 1.2-.5 1.8 1 1.4-1.4-1-1.8.5-1.2z"/>'],
+ ['#ipv','<path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/>'],['#ipp','<path d="M5 5l9 7-9 7zM16 5h3v14h-3z"/>'],['#inx','<path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>']
+].forEach(([s,d])=>set(s,A(d)));
+const post=async(p,b)=>{const j=await(await fetch(api+p,{method:"POST",body:JSON.stringify(b)})).json();if(j.error)$("#pill").textContent="⚠ "+j.error;return j};
+const key=k=>post("ctl",{cmd:"key",key:k});
+document.addEventListener("pointerdown",e=>{const b=e.target.closest("[data-k]");if(!b)return;key(b.dataset.k);
+  if(b.classList.contains("rp")){const t=setTimeout(()=>b.iv=setInterval(()=>{buzz(8);key(b.dataset.k)},170),420);
+    b.onpointerup=b.onpointerleave=b.onpointercancel=()=>{clearTimeout(t);clearInterval(b.iv)}}});
+const ps=async()=>{const j=await post("pair_start",{host:$("#ip").value});if(j.ok)$("#pill").textContent="Enter the code from the TV"};
+const pf=async()=>{const j=await post("pair_finish",{code:$("#cd").value});if(j.ok)poll()};
+const tt=()=>{post("ctl",{cmd:"text",text:$("#tx").value});$("#tx").value=""};
+let built=false;
+async function poll(){try{const s=await(await fetch(api+"status")).json();
+  $("#pair").style.display=s.paired?"none":"flex";$("#remote").style.display=s.paired?"":"none";
+  if(!$("#ip").value)$("#ip").value=s.host||"";
+  $("#pill").className=s.connected?"ok":"";
+  $("#pill").textContent=!s.paired?"Not paired":s.connected?(s.is_on===false?"TV standby":"Connected"):(s.error||"Offline");
+  if(!built&&s.apps){built=true;const box=$("#apps");box.innerHTML="";
+    s.apps.forEach(([n,l])=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>post("ctl",{cmd:"app",app:l});box.append(b)});
+    const kb=document.createElement("button");kb.textContent="⌨ Type";kb.onclick=()=>$("#typed").classList.toggle("on");box.append(kb)}
+}catch(e){$("#pill").textContent="PC offline"}}
+poll();setInterval(poll,4000);
+</script></body></html>

@@ -1,0 +1,79 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Idle</title><script src="/theme.js"></script><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center}
+#w{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;width:min(96vw,980px);transition:transform 2s}
+@media (orientation:portrait){#w{grid-template-columns:repeat(2,1fr)}.m{grid-column:span 2!important}}
+.s{grid-column:span 1}.m{grid-column:span 2}.l{grid-column:span 4}
+@media (orientation:portrait){.l{grid-column:span 2}}
+.wd{background:var(--s1);border-radius:26px;padding:18px}
+.clock,.date{background:none;text-align:center;padding:0}
+.big{font-size:clamp(64px,19vw,180px);font-weight:200;letter-spacing:-.03em;line-height:1}
+.sub{font-size:clamp(16px,3vw,26px);color:var(--muted)}
+.s .big{font-size:clamp(34px,9vw,70px)}
+.bar{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13px;color:var(--muted)}
+.bar b{width:42px;font-weight:600}.bar span{flex:1;height:10px;background:var(--s2);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:6px;transition:width .8s}.bar em{width:40px;text-align:right;font-style:normal}
+.mw{display:flex;gap:14px;align-items:center}.cv{width:74px;height:74px;border-radius:16px;background:var(--s2) center/cover;flex:none}
+.mw b{display:block;font-size:17px}.mw small{color:var(--muted)}.pb{height:5px;background:var(--s2);border-radius:3px;margin-top:10px;overflow:hidden}.pb i{display:block;height:100%;background:var(--accent)}
+.tw{font-size:20px;line-height:1.4;text-align:center}
+#ed{position:fixed;inset:0;background:var(--bg);display:none;overflow:auto;padding:14px;z-index:20}
+#ed .r{display:flex;gap:6px;align-items:center;background:var(--s1);border-radius:14px;padding:8px;margin-bottom:8px;flex-wrap:wrap}
+#ed button,#ed select,#ed input{border:0;border-radius:10px;background:var(--s2);color:var(--text);padding:9px 11px;font-size:14px}
+#ed .r b{flex:1;min-width:90px}
+.wd{animation:wIn .8s cubic-bezier(.2,.9,.3,1) both;animation-delay:calc(var(--i,0)*100ms + 250ms)}@keyframes wIn{from{opacity:0;transform:translateY(26px) scale(.93)}to{opacity:1;transform:none}}
+#ed{animation:edIn .3s ease-out}@keyframes edIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+</style></head><body>
+<div id=w></div><div id=ed></div>
+<script>
+const $=s=>document.querySelector(s);let W=null,n=0,editing=false,lp=false,tm;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const NAMES={clock:"Clock",date:"Date",stats:"PC stats",music:"Now playing",text:"Text"};
+const pad=x=>String(x).padStart(2,"0");
+const B={
+ clock(w,e){const o=w.opts||{};e.innerHTML="<div class=big></div>";e.tick=()=>{const d=new Date();let h=d.getHours();h=o.h12?(h%12||12):pad(h);
+   e.firstChild.textContent=h+":"+pad(d.getMinutes())+(o.sec?":"+pad(d.getSeconds()):"")}},
+ date(w,e){e.innerHTML="<div class=sub style='font-size:clamp(18px,4vw,34px)'></div>";e.tick=()=>e.firstChild.textContent=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"})},
+ text(w,e){e.innerHTML="<div class=tw>"+esc((w.opts||{}).text||"Your text here")+"</div>"},
+ stats(w,e){e.innerHTML=["CPU","RAM","Disk"].map(k=>`<div class=bar><b>${k}</b><span><i></i></span><em>–</em></div>`).join("")+"<div class=sub style='font-size:13px;margin-top:6px'></div>";
+   e.tick=async c=>{if(c%2)return;try{const s=await(await fetch("/api/stats")).json();if(s.error)return;
+     [s.cpu,s.ram,s.disk].forEach((v,i)=>{const r=e.children[i];r.querySelector("i").style.width=v+"%";r.querySelector("em").textContent=Math.round(v)+"%"});
+     const u=s.uptime;e.lastChild.textContent="Up "+(u/3600|0)+"h "+(u/60%60|0)+"m"+(s.battery?" · 🔋 "+s.battery.pct+"%"+(s.battery.plugged?" ⚡":""):"")}catch(x){}}},
+ music(w,e){e.innerHTML="<div class=mw><div class=cv></div><div style='flex:1;min-width:0'><b>Nothing playing</b><small></small><div class=pb><i></i></div></div></div>";let id="";
+   e.tick=async()=>{try{const s=await(await fetch("/api/music/now")).json();const t=e.querySelector("b");
+     if(!s.active){t.textContent="Nothing playing";return}t.textContent=s.title;e.querySelector("small").textContent=s.artist;
+     e.querySelector(".pb i").style.width=(s.dur?s.pos/s.dur*100:0)+"%";
+     const ak=s.art?s.id+":"+s.artv:"";if(ak!==id){id=ak;e.querySelector(".cv").style.backgroundImage=ak?`url(/api/music/art?k=${s.id}&v=${s.artv})`:"none"}}catch(x){}}}
+};
+function render(){const g=$("#w");g.innerHTML="";W.widgets.filter(w=>w.on).forEach((w,i)=>{const e=document.createElement("div");e.style.setProperty("--i",i);
+  e.className="wd "+w.type+" "+w.size;B[w.type](w,e);g.append(e);if(e.tick)e.tick(0)})}
+setInterval(()=>{n++;document.querySelectorAll(".wd").forEach(e=>e.tick&&e.tick(n))},1000);
+setInterval(()=>{if(W&&W.drift&&!editing)$("#w").style.transform=`translate(${Math.random()*24-12}px,${Math.random()*24-12}px)`},60000);
+function edit(){editing=true;const d=$("#ed");d.style.display="block";
+  const draw=()=>{d.innerHTML=`<div class=r><b>Customize idle screen</b><button id=add>＋ Text</button><button id=done style="background:var(--accent);color:var(--on)">Done</button></div>
+  <div class=r>Idle after <input id=is type=number min=0 style="width:80px" value="${W.idle_seconds}"> sec (0 = never) <label><input id=dr type=checkbox ${W.drift?"checked":""}> anti burn-in drift</label></div>`;
+   W.widgets.forEach((w,i)=>{const r=document.createElement("div");r.className="r";const o=w.opts||(w.opts={});
+     r.innerHTML=`<label><input type=checkbox ${w.on?"checked":""}> </label><b>${NAMES[w.type]}</b>
+      <select>${["s","m","l"].map(z=>`<option ${z===w.size?"selected":""}>${z}</option>`).join("")}</select>
+      ${w.type==="clock"?`<label><input type=checkbox class=h ${o.h12?"checked":""}>12h</label><label><input type=checkbox class=sc ${o.sec?"checked":""}>sec</label>`:""}
+      ${w.type==="text"?`<input class=tx value="${esc(o.text||"")}" placeholder="Text">`:""}
+      <button class=u>▲</button><button class=dn>▼</button>${w.type==="text"?"<button class=x>🗑</button>":""}`;
+     const q=s=>r.querySelector(s);
+     q("input").onchange=e=>w.on=e.target.checked;q("select").onchange=e=>w.size=e.target.value;
+     if(q(".h"))q(".h").onchange=e=>o.h12=e.target.checked;if(q(".sc"))q(".sc").onchange=e=>o.sec=e.target.checked;
+     if(q(".tx"))q(".tx").oninput=e=>o.text=e.target.value;
+     q(".u").onclick=()=>{if(i){[W.widgets[i-1],W.widgets[i]]=[W.widgets[i],W.widgets[i-1]];draw()}};
+     q(".dn").onclick=()=>{if(i<W.widgets.length-1){[W.widgets[i+1],W.widgets[i]]=[W.widgets[i],W.widgets[i+1]];draw()}};
+     if(q(".x"))q(".x").onclick=()=>{W.widgets.splice(i,1);draw()};d.append(r)});
+   $("#add").onclick=()=>{W.widgets.push({id:"t"+Date.now(),type:"text",size:"m",on:true,opts:{text:"Hello 👋"}});draw()};
+   $("#done").onclick=async()=>{W.idle_seconds=+$("#is").value||0;W.drift=$("#dr").checked;
+     await fetch("/api/widgets/save",{method:"POST",body:JSON.stringify(W)});d.style.display="none";editing=false;render()}};draw()}
+const down=()=>{tm=setTimeout(()=>{lp=true;edit()},700)},up=()=>{clearTimeout(tm);setTimeout(()=>lp=false,400)};
+["touchstart","mousedown"].forEach(e=>document.addEventListener(e,ev=>{if(!editing)down()}));
+["touchend","mouseup","touchmove"].forEach(e=>document.addEventListener(e,up));
+document.addEventListener("click",()=>{if(editing||lp)return;go("/")});
+const loadW=()=>fetch("/api/widgets").then(r=>r.json()).then(j=>{W=j;render()});loadW();document.addEventListener("pdsync",()=>{if(!editing)loadW()});
+try{navigator.wakeLock.request("screen")}catch(e){}
+</script></body></html>

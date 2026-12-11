@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Stopwatch</title>
+<meta name="pd:label" content="Stopwatch"><meta name="pd:icon" content="⏱️"><meta name="pd:color" content="#f97316">
+<style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:var(--bg);color:var(--text);font-family:system-ui}
+#t{font-size:clamp(56px,16vw,120px);font-weight:200;font-variant-numeric:tabular-nums}
+button{border:0;border-radius:999px;padding:16px 34px;font:700 18px system-ui;background:var(--s2);color:var(--text)}#go{background:var(--accent);color:var(--on)}</style></head>
+<body><div id="t">0:00.0</div><div><button id="go">Start</button> <button id="rs">Reset</button> <button onclick="go2('/')">Back</button></div>
+<script>const go2=u=>window.go?go(u):location.href=u;let run=0,acc=0,t0=0;
+const f=ms=>{const s=ms/1000;return(s/60|0)+":"+(s%60).toFixed(1).padStart(4,"0")};
+setInterval(()=>{if(run)document.getElementById("t").textContent=f(acc+Date.now()-t0)},50);
+document.getElementById("go").onclick=e=>{if(run){acc+=Date.now()-t0;run=0;e.target.textContent="Start"}else{t0=Date.now();run=1;e.target.textContent="Stop"}};
+document.getElementById("rs").onclick=()=>{run=0;acc=0;document.getElementById("t").textContent="0:00.0";document.getElementById("go").textContent="Start"};</script></body></html>

@@ -1,0 +1,66 @@
+"""PhoneDeck desktop app: runs the server in the background with a tray icon."""
+import os, sys, threading
+import pystray
+from paths import ROOT
+from make_icon import icon_img
+import server
+
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+CMD = f'"{sys.executable}"' if getattr(sys, "frozen", False) else f'"{sys.executable.replace("python.exe", "pythonw.exe")}" "{os.path.abspath(__file__)}"'
+
+def get_auto():
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            winreg.QueryValueEx(k, "PhoneDeck"); return True
+    except OSError:
+        return False
+
+def set_auto(on):
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+        if on: winreg.SetValueEx(k, "PhoneDeck", 0, winreg.REG_SZ, CMD)
+        else:
+            try: winreg.DeleteValue(k, "PhoneDeck")
+            except OSError: pass
+
+def open_studio():
+    import subprocess
+    if getattr(sys, "frozen", False): cmd = [sys.executable, "--studio"]
+    else: cmd = [sys.executable.replace("python.exe", "pythonw.exe"), os.path.abspath(__file__), "--studio"]
+    subprocess.Popen(cmd)
+
+def msg(text):
+    import ctypes
+    ctypes.windll.user32.MessageBoxW(0, text, "PhoneDeck", 0x40)
+
+def main():
+    try:
+        server.start(block=False)
+    except OSError:
+        msg("PhoneDeck is already running (look for its icon near the clock, click the ^ arrow).\n"
+            "If it is stuck, end PhoneDeck / python / pythonw in Task Manager and start it again.")
+        return
+    flag = ROOT / ".first_run_done"
+    if not flag.exists():            # start with Windows by default
+        set_auto(True); flag.write_text("1")
+    menu = pystray.Menu(
+        pystray.MenuItem("Open on phone", lambda i, it: threading.Thread(target=server.launch_phone, daemon=True).start()),
+        pystray.MenuItem("Open Studio (layout && files)", lambda i, it: open_studio()),
+        pystray.MenuItem("Open PhoneDeck folder", lambda i, it: os.startfile(ROOT)),
+        pystray.MenuItem("Start with Windows", lambda i, it: set_auto(not get_auto()), checked=lambda it: get_auto()),
+        pystray.MenuItem("Quit (sleep phone)", lambda i, it: (server.sleep_phone(), i.stop())))
+    pystray.Icon("PhoneDeck", icon_img(64), "PhoneDeck", menu).run()
+
+if __name__ == "__main__":
+    if "--studio" in sys.argv:
+        import studio
+        studio.main()
+        sys.exit(0)
+    try:
+        main()
+    except Exception:
+        import traceback
+        log = traceback.format_exc()
+        (ROOT / "phonedeck.log").write_text(log, encoding="utf-8")
+        msg("PhoneDeck crashed. Details saved to phonedeck.log in its folder:\n\n" + log[-600:])

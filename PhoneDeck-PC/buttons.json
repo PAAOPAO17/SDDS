@@ -1,0 +1,146 @@
+{
+  "columns": 4,
+  "buttons": [
+    {
+      "id": "tv",
+      "page": "Apps",
+      "label": "TV",
+      "icon": "📺",
+      "color": "#0ea5e9",
+      "action": {
+        "type": "open",
+        "target": "/tv"
+      }
+    },
+    {
+      "id": "music",
+      "page": "Apps",
+      "label": "Music",
+      "icon": "🎵",
+      "color": "#ef4444",
+      "action": {
+        "type": "open",
+        "target": "/music"
+      }
+    },
+    {
+      "id": "vault",
+      "page": "Apps",
+      "label": "Files",
+      "icon": "🗂️",
+      "color": "#0ea5e9",
+      "action": {
+        "type": "open",
+        "target": "/files"
+      }
+    },
+    {
+      "id": "chrome",
+      "page": "Apps",
+      "label": "Chrome",
+      "icon": "🌐",
+      "color": "#2563eb",
+      "action": {
+        "type": "launch",
+        "target": "chrome"
+      }
+    },
+    {
+      "id": "yt",
+      "page": "Apps",
+      "label": "YouTube",
+      "icon": "▶️",
+      "color": "#dc2626",
+      "action": {
+        "type": "url",
+        "target": "https://youtube.com"
+      }
+    },
+    {
+      "id": "notepad",
+      "page": "Apps",
+      "label": "Notepad",
+      "icon": "📝",
+      "color": "#16a34a",
+      "action": {
+        "type": "cmd",
+        "target": "notepad"
+      }
+    },
+    {
+      "id": "files",
+      "page": "Apps",
+      "label": "Files",
+      "icon": "📁",
+      "color": "#d97706",
+      "action": {
+        "type": "cmd",
+        "target": "explorer"
+      }
+    },
+    {
+      "id": "mute",
+      "page": "Controls",
+      "label": "Mute",
+      "icon": "🔇",
+      "color": "#7c3aed",
+      "action": {
+        "type": "plugin",
+        "name": "media_key",
+        "args": {
+          "key": "volumemute"
+        }
+      }
+    },
+    {
+      "id": "play",
+      "page": "Controls",
+      "label": "Play/Pause",
+      "icon": "⏯️",
+      "color": "#0891b2",
+      "action": {
+        "type": "plugin",
+        "name": "media_key",
+        "args": {
+          "key": "playpause"
+        }
+      }
+    },
+    {
+      "id": "shot",
+      "page": "Controls",
+      "label": "Screenshot",
+      "icon": "📸",
+      "color": "#db2777",
+      "action": {
+        "type": "hotkey",
+        "keys": [
+          "win",
+          "shift",
+          "s"
+        ]
+      }
+    },
+    {
+      "id": "lock",
+      "page": "Controls",
+      "label": "Lock PC",
+      "icon": "🔒",
+      "color": "#475569",
+      "action": {
+        "type": "cmd",
+        "target": "rundll32.exe user32.dll,LockWorkStation"
+      }
+    },
+    {
+      "id": "phoneaudio",
+      "page": "Controls",
+      "label": "Phone audio",
+      "icon": "🔊",
+      "color": "#0891b2",
+      "action": {
+        "type": "audio"
+      }
+    }
+  ]
+}

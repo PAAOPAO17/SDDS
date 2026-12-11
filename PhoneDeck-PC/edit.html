@@ -1,0 +1,56 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Edit deck</title><script src="/theme.js"></script><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;padding:12px 12px 80px}
+button,input,select{border:0;border-radius:12px;background:var(--s2);color:var(--text);padding:10px 12px;font-size:15px}
+.top{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}.top b{flex:1}
+.r{display:flex;gap:6px;align-items:center;background:var(--s1);border-radius:16px;padding:8px;margin-bottom:8px}
+.ic{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+.m{flex:1;min-width:0}.m small{display:block;color:var(--muted);font-size:12px}
+#fm{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:30;padding:12px}
+#fm>div{background:var(--s1);border-radius:20px;padding:16px;width:min(420px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:8px}
+#toast{position:fixed;top:10px;left:50%;transform:translateX(-50%);background:var(--accent);color:var(--on);padding:8px 14px;border-radius:10px;display:none;z-index:40}
+#fm{animation:fadeIn .2s}#fm>div{animation:pm .3s cubic-bezier(.2,.9,.3,1.2)}@keyframes fadeIn{from{opacity:0}to{opacity:1}}@keyframes pm{from{opacity:0;transform:scale(.9) translateY(16px)}to{opacity:1;transform:none}}
+.r{animation:fadeIn .3s both}
+</style></head><body>
+<div class=top><button onclick="go('/')">← Deck</button><b>Edit deck</b>Columns <select id=cols onchange="cfg.columns=+this.value;save()"><option>3</option><option>4</option><option>5</option><option>6</option></select><button id=add style="background:var(--accent);color:var(--on)">＋ Button</button></div>
+<div id=list></div>
+<div id=fm><div><b id=ft>Button</b>
+<input id=lb placeholder="Label"><input id=ic placeholder="Icon (emoji)"><input id=pg list=pgs placeholder="Page (tab name)"><datalist id=pgs></datalist>
+<label>Color <input id=co type=color value="#2563eb"></label>
+<select id=ty><option>launch</option><option>url</option><option>cmd</option><option>hotkey</option><option>plugin</option><option>open</option><option>audio</option></select>
+<input id=tg><input id=ex placeholder='Plugin args JSON, e.g. {"key":"volumemute"}'>
+<div style="display:flex;gap:8px"><button id=cn style="flex:1">Cancel</button><button id=sv style="flex:1;background:var(--accent);color:var(--on)">Save</button></div></div></div>
+<div id=toast></div>
+<script>
+const $=s=>document.querySelector(s);let cfg=null,idx=-1,tmr;
+const HINT={launch:"App name or path (e.g. chrome)",url:"https://…",cmd:"Command to run",hotkey:"Keys, comma separated: ctrl,shift,esc",plugin:"Plugin file name (no .py)",open:"Deck page path, e.g. /music",audio:"(nothing needed)"};
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(e.t);e.t=setTimeout(()=>e.style.display="none",1600)}
+function save(){clearTimeout(tmr);tmr=setTimeout(async()=>{const r=await fetch("/api/widgets/config",{method:"POST",body:JSON.stringify(cfg)});toast(r.ok?"Saved ✅":"Save failed")},250)}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+function draw(){$("#cols").value=cfg.columns||4;const L=$("#list");L.innerHTML="";
+  $("#pgs").innerHTML=[...new Set(cfg.buttons.map(b=>b.page||"Main"))].map(p=>`<option value="${esc(p)}">`).join("");
+  cfg.buttons.forEach((b,i)=>{const r=document.createElement("div");r.className="r";
+    r.innerHTML=`<div class=ic style="background:${b.color||"#374151"}">${esc(b.icon||"⬛")}</div><div class=m><b>${esc(b.label)}</b><small>${esc(b.page||"Main")} · ${b.action.type}</small></div><button>▲</button><button>▼</button><button>✏️</button><button>🗑</button>`;
+    const q=r.querySelectorAll("button");
+    q[0].onclick=()=>{if(i){[cfg.buttons[i-1],cfg.buttons[i]]=[cfg.buttons[i],cfg.buttons[i-1]];draw();save()}};
+    q[1].onclick=()=>{if(i<cfg.buttons.length-1){[cfg.buttons[i+1],cfg.buttons[i]]=[cfg.buttons[i],cfg.buttons[i+1]];draw();save()}};
+    q[2].onclick=()=>form(i);q[3].onclick=()=>{if(confirm("Delete "+b.label+"?")){cfg.buttons.splice(i,1);draw();save()}};L.append(r)})}
+function hint(){const t=$("#ty").value;$("#tg").placeholder=HINT[t];$("#ex").style.display=t==="plugin"?"":"none"}
+$("#ty").onchange=hint;
+function form(i){idx=i;const b=i>=0?cfg.buttons[i]:{label:"",icon:"⭐",page:"Apps",color:"#2563eb",action:{type:"launch",target:""}},a=b.action;
+  $("#ft").textContent=i>=0?"Edit button":"New button";$("#lb").value=b.label;$("#ic").value=b.icon||"";$("#pg").value=b.page||"Main";
+  $("#co").value=/^#[0-9a-f]{6}$/i.test(b.color||"")?b.color:"#2563eb";$("#ty").value=a.type;
+  $("#tg").value=a.type==="hotkey"?(a.keys||[]).join(","):a.type==="plugin"?a.name||"":a.target||"";
+  $("#ex").value=a.args?JSON.stringify(a.args):"";hint();$("#fm").style.display="flex"}
+$("#add").onclick=()=>form(-1);$("#cn").onclick=()=>$("#fm").style.display="none";
+$("#sv").onclick=()=>{const t=$("#ty").value,v=$("#tg").value.trim(),a={type:t};
+  if(t==="hotkey")a.keys=v.split(",").map(s=>s.trim()).filter(Boolean);
+  else if(t==="plugin"){a.name=v;try{a.args=JSON.parse($("#ex").value||"{}")}catch(e){return toast("Args must be valid JSON")}}
+  else a.target=v;
+  const lab=$("#lb").value.trim()||"Button",old=idx>=0?cfg.buttons[idx]:null;
+  const b={id:old?old.id:lab.toLowerCase().replace(/\W+/g,"-")+(Date.now()%1e5),page:$("#pg").value.trim()||"Main",label:lab,icon:$("#ic").value,color:$("#co").value,action:a};
+  idx>=0?cfg.buttons[idx]=b:cfg.buttons.push(b);$("#fm").style.display="none";draw();save()};
+fetch("/api/config").then(r=>r.json()).then(j=>{cfg=j;draw()});
+</script></body></html>

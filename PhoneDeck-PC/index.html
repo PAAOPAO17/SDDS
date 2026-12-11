@@ -1,0 +1,76 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>PhoneDeck</title><script src="/theme.js"></script><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;touch-action:manipulation}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-direction:column;
+ padding:max(env(safe-area-inset-top),14px) max(env(safe-area-inset-right),16px) max(env(safe-area-inset-bottom),14px) max(env(safe-area-inset-left),16px)}
+#top{display:flex;align-items:center;gap:12px;min-height:40px;margin-bottom:12px;flex:none}
+#tabs{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+#tabs button{border:0;background:none;color:var(--muted);font:600 15px system-ui;padding:8px 16px;border-radius:999px;white-space:nowrap}
+#tabs button.on{background:var(--s2);color:var(--text)}
+#clock{color:var(--muted);font:600 15px system-ui;font-variant-numeric:tabular-nums}
+#grid{flex:1;min-height:0;display:grid;gap:12px;grid-auto-rows:minmax(84px,1fr);overflow-y:auto;scrollbar-width:none}
+.key{border:0;border-radius:24px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;
+ box-shadow:inset 0 1px 0 #ffffff1c,0 8px 20px #0004;transition:transform .12s,filter .12s}
+.key:active{transform:scale(.94);filter:brightness(1.25)}
+.ic{font-size:clamp(30px,8vmin,48px);line-height:1}
+.lb{font:600 13px system-ui;max-width:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 3px #0006}
+@media (orientation:portrait){#grid{grid-auto-rows:auto;align-content:start}.key{aspect-ratio:1}}
+#mini{display:none;align-items:center;gap:12px;background:var(--s1);border-radius:22px;padding:10px 12px;margin-top:12px;flex:none}
+#mini.on{display:flex}@media (orientation:landscape){#mini.on{display:none}}
+#mc{width:48px;height:48px;border-radius:12px;background:var(--s2) center/cover;flex:none}
+#mtx{flex:1;min-width:0}#mtx b,#mtx small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mtx small{color:var(--muted);margin-top:2px}
+#mini button{border:0;background:none;color:var(--text);font-size:28px;padding:6px;display:flex}
+#off{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000a;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);z-index:40}
+#off span{background:var(--s2);padding:12px 22px;border-radius:999px;font-weight:600}
+.key{animation:keyIn .5s cubic-bezier(.2,.9,.3,1.2) both;animation-delay:calc(var(--i,0)*30ms)}@keyframes keyIn{from{opacity:0;transform:translateY(18px) scale(.88)}to{opacity:1;transform:none}}
+#tabs button{transition:background .25s,color .25s}#mini.on{animation:keyIn .5s .2s both}
+</style></head><body>
+<div id="top"><div id="tabs"></div><div id="clock"></div></div>
+<div id="grid"></div>
+<div id="mini"><div id="mc"></div><div id="mtx"><b id="mti"></b><small id="mar"></small></div>
+<button data-c="prev"></button><button data-c="toggle"></button><button data-c="next"></button></div>
+<div id="off"><span>PC offline</span></div>
+<script>
+const $=s=>document.querySelector(s);
+let cfg=null,last="",page=null;
+async function poll(){try{const t=await(await fetch("/api/config")).text();$("#off").style.display="none";
+  if(t!==last){last=t;cfg=JSON.parse(t);render()}}catch(e){$("#off").style.display="flex"}}
+const FMAP={"/music":"music","/files":"files","/tv":"tv","/idle":"idle"};
+function visible(b){const a=b.action||{};if(b.feature&&!featureOn(b.feature))return false;
+  if(a.type==="open"&&FMAP[a.target]&&!featureOn(FMAP[a.target]))return false;
+  return !(a.type==="audio"&&!featureOn("audio"))}
+function render(){
+  const pages=[...new Set(cfg.buttons.filter(visible).map(b=>b.page||"Main"))];if(!pages.includes(page))page=pages[0];
+  const tabs=$("#tabs");tabs.innerHTML="";
+  if(pages.length>1)pages.forEach(p=>{const b=document.createElement("button");b.textContent=p;b.className=p===page?"on":"";b.onclick=()=>{page=p;render()};tabs.append(b)});
+  const g=$("#grid"),cols=innerWidth<innerHeight?Math.min(cfg.columns||4,4):(cfg.columns||4);
+  g.style.gridTemplateColumns=`repeat(${cols},1fr)`;g.innerHTML="";
+  cfg.buttons.filter(b=>visible(b)&&(b.page||"Main")===page).forEach((b,i)=>{
+    const k=document.createElement("button");k.className="key";k.style.setProperty("--i",i);const c=b.color||"#374151";
+    k.style.background=c;
+    k.style.background=`linear-gradient(160deg,color-mix(in srgb,${c} 75%,#fff 10%),color-mix(in srgb,${c} 50%,var(--bg)))`;
+    k.innerHTML=`<span class="ic">${b.icon||"⬛"}</span><span class="lb"></span>`;k.querySelector(".lb").textContent=b.label+(b.action.type==="audio"&&phoneAudioOn()?" · on":"");
+    k.onclick=()=>{if(b.action.type==="audio")return togglePhoneAudio();if(b.action.type==="open")return go(b.action.target);
+      fetch("/api/press",{method:"POST",body:JSON.stringify({id:b.id})})};
+    g.append(k)});
+}
+addEventListener("resize",()=>cfg&&render());document.addEventListener("phoneaudio",()=>cfg&&render());document.addEventListener("pdsync",()=>poll());document.addEventListener("pdfeatures",()=>cfg&&render());document.addEventListener("pdsettings",()=>cfg&&render());
+const tickClock=()=>$("#clock").textContent=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+tickClock();setInterval(tickClock,1000);
+// mini player (portrait)
+const mc=c=>fetch("/api/music/ctl",{method:"POST",body:JSON.stringify({cmd:c})}).then(()=>setTimeout(mpoll,350));
+document.querySelectorAll("[data-c]").forEach(b=>{b.innerHTML=ICON[b.dataset.c==="toggle"?"play":b.dataset.c];b.onclick=e=>{e.stopPropagation();mc(b.dataset.c)}});
+$("#mini").onclick=()=>go("/music");
+let mid="";
+async function mpoll(){try{const s=await(await fetch("/api/music/now")).json(),m=$("#mini");
+  if(!s.active||s.error||!featureOn("music")){m.classList.remove("on");return}m.classList.add("on");
+  $("#mti").textContent=s.title;$("#mar").textContent=s.artist;
+  document.querySelector('[data-c=toggle]').innerHTML=s.playing?ICON.pause:ICON.play;
+  const ak=s.art?s.id+":"+s.artv:"";if(ak!==mid){mid=ak;$("#mc").style.backgroundImage=ak?`url(/api/music/art?k=${s.id}&v=${s.artv})`:"none"}}catch(e){}}
+fetch("/api/widgets").then(r=>r.json()).then(w=>{const s=w.idle_seconds|0;if(!s)return;let t;const rs=()=>{clearTimeout(t);t=setTimeout(()=>{if(featureOn("idle"))go("/idle");else rs()},s*1000)};["touchstart","click"].forEach(e=>addEventListener(e,rs));rs()}).catch(()=>{});
+poll();setInterval(poll,2000);mpoll();setInterval(mpoll,2500);
+try{navigator.wakeLock.request("screen")}catch(e){}
+</script></body></html>
