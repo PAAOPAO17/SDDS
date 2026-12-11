@@ -45,30 +45,35 @@ def _start(b):
     size = b.get("size") if b.get("size") in ("1920x1080", "1280x720", "640x480") else "1280x720"
     fps = int(b.get("fps") or 30) if str(b.get("fps") or 30) in ("15", "30", "60") else 30
     rot = b.get("rot") if str(b.get("rot")) in ("0", "90", "180", "270") else "0"
-    ori = str(rot)   # no flip here: cameras crash on flipped capture, so mirror in OBS instead
+    ori = ("flip" if b.get("mirror") else "") + str(rot)   # rotate/mirror in the scrcpy window (client side): safe, the camera itself is never flipped
     cmd = [exe, "--video-source=camera", f"--camera-facing={facing}", f"--camera-size={size}", f"--camera-fps={fps}", "--no-control", f"--window-title={TITLE}",
            "--audio-source=mic" if b.get("mic") else "--no-audio"]
     if b.get("compat"): cmd.append("--render-driver=software")   # helps OBS when its window capture shows black
     LOG.parent.mkdir(exist_ok=True)
-    flags = ["--capture-orientation", "--display-orientation", "--orientation"]   # name differs between scrcpy versions
-    if _admin():   # an elevated scrcpy window is invisible to a normal OBS, so start it with normal rights, hidden, through a tiny script
-        full = 'cmd /c "' + subprocess.list2cmdline(cmd + [f"--capture-orientation=@{ori}"]) + f' > "{LOG}" 2>&1"'
-        vbs = ROOT / "cache" / "webcam_run.vbs"
-        vbs.write_text('CreateObject("WScript.Shell").Run "' + full.replace('"', '""') + '", 0, False\r\n', encoding="ascii", errors="replace")
-        subprocess.Popen(f'runas /trustlevel:0x20000 "wscript.exe //B \\"{vbs}\\""', creationflags=NOWIN)
-        import time
-        for _ in range(20):
-            time.sleep(0.5)
-            if _running(): break
-        time.sleep(2)
-        return {"ok": True} if _running() else {"error": _log() or "scrcpy did not start"}
-    for fl in flags:
-        with open(LOG, "wb") as lf:
-            pr = subprocess.Popen(cmd + ([f"{fl}={'@' if fl == '--capture-orientation' else ''}{ori}"] if fl else []), stdout=lf, stderr=subprocess.STDOUT, creationflags=NOWIN, env={**os.environ})
-            try: pr.wait(3)        # still running after 3 s = started
-            except subprocess.TimeoutExpired: return {"ok": True}
-        if fl and "orientation" not in LOG.read_text(errors="replace").lower(): break   # a real failure, not just an unknown option
-    return {"error": (LOG.read_text(errors="replace").strip().splitlines() or ["scrcpy stopped"])[-1][:200]}
+    # option names differ between scrcpy versions: try the newest first, last try has no orientation at all
+    tries = [[f"--display-orientation={ori}"], [f"--orientation={ori}"], []] if ori != "0" else [[]]
+    for extra in tries:
+        a = cmd + extra
+        if _admin():   # a window started with admin rights is invisible to a normal OBS: start it through a limited-rights task, hidden
+            full = 'cmd /c "' + subprocess.list2cmdline(a) + f' > "{LOG}" 2>&1"'
+            vbs = ROOT / "cache" / "webcam_run.vbs"
+            vbs.write_text('CreateObject("WScript.Shell").Run "' + full.replace('"', '""') + '", 0, False\r\n', encoding="ascii", errors="replace")
+            nw = dict(capture_output=True, creationflags=NOWIN)
+            subprocess.run(f'schtasks /create /tn PhoneDeckWebcam /tr "wscript.exe //B \\"{vbs}\\"" /sc once /st 23:59 /rl limited /f', **nw)
+            subprocess.run("schtasks /run /tn PhoneDeckWebcam", **nw)
+            import time
+            for _ in range(24):
+                time.sleep(0.5)
+                if _running(): break
+            time.sleep(2)
+            if _running(): return {"ok": True}
+        else:
+            with open(LOG, "wb") as lf:
+                pr = subprocess.Popen(a, stdout=lf, stderr=subprocess.STDOUT, creationflags=NOWIN, env={**os.environ})
+                try: pr.wait(3)        # still running after 3 s = started
+                except subprocess.TimeoutExpired: return {"ok": True}
+        if "orientation" not in _log().lower() and "unknown" not in _log().lower(): break   # a real failure, not just an unknown option
+    return {"error": _log() or "scrcpy did not start"}
 
 def _act(act, q, b):
     if act == "start": return _start(b)

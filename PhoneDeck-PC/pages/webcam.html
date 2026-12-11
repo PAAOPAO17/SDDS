@@ -27,6 +27,7 @@ details{margin-top:14px;color:var(--muted);font-size:13.5px;line-height:1.55}sum
 <div class="r"><b>Quality</b><div class="seg" data-k="size"><button data-v="640x480">480p</button><button data-v="1280x720">720p</button><button data-v="1920x1080">1080p</button></div></div>
 <div class="r"><b>Frame rate</b><div class="seg" data-k="fps"><button data-v="15">15</button><button data-v="30">30</button><button data-v="60">60</button></div></div>
 <div class="r"><b>Rotate<small>Phone upside down? Pick 180°</small></b><div class="seg" data-k="rot"><button data-v="0">0°</button><button data-v="90">90°</button><button data-v="180">180°</button><button data-v="270">270°</button></div></div>
+<div class="r"><b>Mirror<small>Flip left and right</small></b><button class="sw" id="mir"></button></div>
 <div class="r"><b>Capture-friendly mode<small>Turn on if OBS shows a black picture</small></b><button class="sw" id="cmp"></button></div>
 <div class="r"><b>Phone microphone<small>Also send the phone's mic to the PC</small></b><button class="sw" id="mic"></button></div></div>
 <button class="go" id="go">Start camera</button>
@@ -35,22 +36,23 @@ details{margin-top:14px;color:var(--muted);font-size:13.5px;line-height:1.55}sum
 <details><summary>How to finish setup in OBS (first time only)</summary><ol>
 <li>Tap <b>Start camera</b>. A window called "PhoneDeck webcam" opens on the PC.</li>
 <li>Do this <b>after</b> the camera is on (OBS only lists windows that are open when you open the dialog; close and reopen it if "PhoneDeck webcam" is missing). In OBS: Sources &gt; <b>+</b> &gt; <b>Window Capture</b> (not Video Capture Device) &gt; pick "[scrcpy.exe] PhoneDeck webcam".</li>
-<li>Black picture in OBS? In the source's properties set <b>Capture Method</b> to "Windows 10 (1903 and up)", or turn on Capture-friendly mode here. Keep the scrcpy window open (not minimized). To mirror, right-click the source in OBS &gt; Transform &gt; Flip Horizontal.</li>
+<li>Black picture in OBS? In the source's properties set <b>Capture Method</b> to "Windows 10 (1903 and up)", or turn on Capture-friendly mode here. Keep the scrcpy window open (not minimized).</li>
 <li>In OBS click <b>Start Virtual Camera</b> (or use the button above).</li>
 <li>In Zoom / Discord / Meet choose the camera <b>OBS Virtual Camera</b>.</li></ol>
 Needs Android 12 or newer on the phone, USB cable plugged in, and USB debugging on. Close any app using the phone camera first.</details>
 </div><script>
-const A="/api/x/webcam",$=s=>document.querySelector(s);let P={facing:"back",size:"1280x720",fps:"30",rot:"0",compat:false,mic:false},S={},busy=false;
+const A="/api/x/webcam",$=s=>document.querySelector(s);let P={facing:"back",size:"1280x720",fps:"30",rot:"0",mirror:false,compat:false,mic:false},S={},busy=false;
 try{Object.assign(P,JSON.parse(localStorage.pdCam||"{}"))}catch(e){}
 const say=(t,e)=>{$("#msg").textContent=t||"";$("#msg").className=e?"e":""};
 const api=async(q,b)=>{try{const r=await fetch(A+q,b?{method:"POST",body:JSON.stringify(b)}:{});return await r.json()}catch(e){return{error:"Can't reach the PC"}}};
 function draw(){document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===String(P[g.dataset.k]))));
- $("#mic").classList.toggle("on",!!P.mic);$("#cmp").classList.toggle("on",!!P.compat);
+ $("#mic").classList.toggle("on",!!P.mic);$("#cmp").classList.toggle("on",!!P.compat);$("#mir").classList.toggle("on",!!P.mirror);
  [["1","scrcpy"],["2","obs"]].forEach(([n,k])=>{const t=$("#t"+n),i=$("#i"+n);t.textContent=S[k]?"Installed":S[k]===false?"Missing":"…";t.classList.toggle("g",!!S[k]);i.hidden=S[k]!==false});
  $("#lg").textContent=!S.running&&S.log?"Last scrcpy message: "+S.log:"";const g=$("#go");g.textContent=S.running?"Stop camera":"Start camera";g.classList.toggle("stop",!!S.running)}
 async function load(){const s=await api("");if(!s.error){S=s;draw()}}
 let rt;const chg=()=>{localStorage.pdCam=JSON.stringify(P);draw();if(!S.running)return;clearTimeout(rt);rt=setTimeout(async()=>{busy=true;say("Applying…");await api("?act=stop",{});const r=await api("?act=start",P);busy=false;say(r.error||"Applied",!!r.error);load()},500)};   // a running camera restarts by itself
 document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{P[b.parentNode.dataset.k]=b.dataset.v;chg()});
+$("#mir").onclick=()=>{P.mirror=!P.mirror;chg()};
 $("#cmp").onclick=()=>{P.compat=!P.compat;chg()};
 $("#mic").onclick=()=>{P.mic=!P.mic;chg()};
 $("#go").onclick=async()=>{if(busy)return;busy=true;say(S.running?"Stopping…":"Starting…");const r=S.running?await api("?act=stop",{}):await api("?act=start",P);busy=false;say(r.error||(S.running?"Stopped":"Camera is on. Add it in OBS (see below)."),!!r.error);load()};
