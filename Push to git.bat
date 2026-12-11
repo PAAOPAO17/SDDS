@@ -16,7 +16,6 @@ robocopy "%~dp0PhoneDeck-Phone" "%WORK%\PhoneDeck-Phone" /E /XD build .gradle >n
 robocopy "%~dp0features" "%WORK%\features" /E >nul
 if exist "%~dp0.github" robocopy "%~dp0.github" "%WORK%\.github" /E >nul
 copy /y "%~dp0README.md" "%WORK%\" >nul
-copy /y "%~dp0GITHUB-AUTO-README.txt" "%WORK%\" >nul
 copy /y "%~dp0Push to git.bat" "%WORK%\" >nul
 if exist "%~dp0PhoneDeckapp.apk" copy /y "%~dp0PhoneDeckapp.apk" "%WORK%\PhoneDeck-PC\" >nul
 pushd "%WORK%"
