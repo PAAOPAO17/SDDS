@@ -35,13 +35,18 @@ def _start(b):
     facing = b.get("facing") if b.get("facing") in ("back", "front") else "back"
     size = b.get("size") if b.get("size") in ("1920x1080", "1280x720", "640x480") else "1280x720"
     fps = int(b.get("fps") or 30) if str(b.get("fps") or 30) in ("15", "30", "60") else 30
+    rot = b.get("rot") if str(b.get("rot")) in ("0", "90", "180", "270") else "0"
+    ori = ("flip" if b.get("mirror") else "") + str(rot)
     cmd = [exe, "--video-source=camera", f"--camera-facing={facing}", f"--camera-size={size}", f"--camera-fps={fps}", "--no-control", f"--window-title={TITLE}",
            "--audio-source=mic" if b.get("mic") else "--no-audio"]
     LOG.parent.mkdir(exist_ok=True)
-    with open(LOG, "wb") as lf:
-        pr = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, creationflags=NOWIN, env={**os.environ})
-        try: pr.wait(3)        # still running after 3 s = started
-        except subprocess.TimeoutExpired: return {"ok": True}
+    flags = ["--capture-orientation", "--display-orientation", "--orientation"] if ori != "0" else [None]   # name differs between scrcpy versions
+    for fl in flags:
+        with open(LOG, "wb") as lf:
+            pr = subprocess.Popen(cmd + ([f"{fl}={ori}"] if fl else []), stdout=lf, stderr=subprocess.STDOUT, creationflags=NOWIN, env={**os.environ})
+            try: pr.wait(3)        # still running after 3 s = started
+            except subprocess.TimeoutExpired: return {"ok": True}
+        if fl and "orientation" not in LOG.read_text(errors="replace").lower(): break   # a real failure, not just an unknown option
     return {"error": (LOG.read_text(errors="replace").strip().splitlines() or ["scrcpy stopped"])[-1][:200]}
 
 def _act(act, q, b):

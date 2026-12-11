@@ -26,27 +26,30 @@ details{margin-top:14px;color:var(--muted);font-size:13.5px;line-height:1.55}sum
 <div class="r"><b>Camera</b><div class="seg" data-k="facing"><button data-v="back">Back</button><button data-v="front">Front</button></div></div>
 <div class="r"><b>Quality</b><div class="seg" data-k="size"><button data-v="640x480">480p</button><button data-v="1280x720">720p</button><button data-v="1920x1080">1080p</button></div></div>
 <div class="r"><b>Frame rate</b><div class="seg" data-k="fps"><button data-v="15">15</button><button data-v="30">30</button><button data-v="60">60</button></div></div>
+<div class="r"><b>Rotate<small>Phone upside down? Pick 180°</small></b><div class="seg" data-k="rot"><button data-v="0">0°</button><button data-v="90">90°</button><button data-v="180">180°</button><button data-v="270">270°</button></div></div>
+<div class="r"><b>Mirror<small>Flip left and right</small></b><button class="sw" id="mir"></button></div>
 <div class="r"><b>Phone microphone<small>Also send the phone's mic to the PC</small></b><button class="sw" id="mic"></button></div></div>
 <button class="go" id="go">Start camera</button>
 <button class="sec" id="obs">Open OBS + start virtual camera</button>
 <div id="msg"></div>
 <details><summary>How to finish setup in OBS (first time only)</summary><ol>
 <li>Tap <b>Start camera</b>. A window called "PhoneDeck webcam" opens on the PC.</li>
-<li>In OBS: Sources &gt; <b>+</b> &gt; <b>Window Capture</b> &gt; pick "[scrcpy.exe] PhoneDeck webcam".</li>
+<li>In OBS: Sources &gt; <b>+</b> &gt; <b>Window Capture</b> (not Video Capture Device) &gt; pick "[scrcpy.exe] PhoneDeck webcam".</li>
 <li>In OBS click <b>Start Virtual Camera</b> (or use the button above).</li>
 <li>In Zoom / Discord / Meet choose the camera <b>OBS Virtual Camera</b>.</li></ol>
 Needs Android 12 or newer on the phone, USB cable plugged in, and USB debugging on. Close any app using the phone camera first.</details>
 </div><script>
-const A="/api/x/webcam",$=s=>document.querySelector(s);let P={facing:"back",size:"1280x720",fps:"30",mic:false},S={},busy=false;
+const A="/api/x/webcam",$=s=>document.querySelector(s);let P={facing:"back",size:"1280x720",fps:"30",rot:"0",mirror:false,mic:false},S={},busy=false;
 try{Object.assign(P,JSON.parse(localStorage.pdCam||"{}"))}catch(e){}
 const say=(t,e)=>{$("#msg").textContent=t||"";$("#msg").className=e?"e":""};
 const api=async(q,b)=>{try{const r=await fetch(A+q,b?{method:"POST",body:JSON.stringify(b)}:{});return await r.json()}catch(e){return{error:"Can't reach the PC"}}};
 function draw(){document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===String(P[g.dataset.k]))));
- $("#mic").classList.toggle("on",!!P.mic);
+ $("#mic").classList.toggle("on",!!P.mic);$("#mir").classList.toggle("on",!!P.mirror);
  [["1","scrcpy"],["2","obs"]].forEach(([n,k])=>{const t=$("#t"+n),i=$("#i"+n);t.textContent=S[k]?"Installed":S[k]===false?"Missing":"…";t.classList.toggle("g",!!S[k]);i.hidden=S[k]!==false});
  const g=$("#go");g.textContent=S.running?"Stop camera":"Start camera";g.classList.toggle("stop",!!S.running)}
 async function load(){const s=await api("");if(!s.error){S=s;draw()}}
 document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{P[b.parentNode.dataset.k]=b.dataset.v;localStorage.pdCam=JSON.stringify(P);draw()});
+$("#mir").onclick=()=>{P.mirror=!P.mirror;localStorage.pdCam=JSON.stringify(P);draw()};
 $("#mic").onclick=()=>{P.mic=!P.mic;localStorage.pdCam=JSON.stringify(P);draw()};
 $("#go").onclick=async()=>{if(busy)return;busy=true;say(S.running?"Stopping…":"Starting…");const r=S.running?await api("?act=stop",{}):await api("?act=start",P);busy=false;say(r.error||(S.running?"Stopped":"Camera is on. Add it in OBS (see below)."),!!r.error);load()};
 $("#obs").onclick=async()=>{const r=await api("?act=obs",{});say(r.error||"OBS is starting. If it was already open, press Start Virtual Camera in OBS.",!!r.error)};
