@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Interface</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/theme.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;min-height:100vh}
+.w{max-width:760px;margin:auto;padding:calc(env(safe-area-inset-top,0px) + 12px) max(env(safe-area-inset-right),14px) 20px max(env(safe-area-inset-left),14px)}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:12px}.top h1{flex:1;margin:0;font:700 19px system-ui}
+.pill{border:0;border-radius:999px;padding:9px 16px;font:600 14px system-ui;background:var(--s2);color:var(--text)}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:560px) and (orientation:portrait){.g{grid-template-columns:1fr}}
+.w{max-width:860px}
+.c{border:2px solid transparent;border-radius:22px;background:var(--s1);color:var(--text);padding:14px;text-align:left;font-family:inherit;display:block;width:100%}
+.c.on{border-color:var(--accent)}
+.pv{height:104px;border-radius:14px;background:var(--bg);padding:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.pv i{border-radius:10px;display:block}
+.o i{box-shadow:inset 0 1px 0 #ffffff30,0 4px 8px #0005}.o i:nth-child(4n+1){background:linear-gradient(160deg,#6366f1,#3730a3)}.o i:nth-child(4n+2){background:linear-gradient(160deg,#ec4899,#9d174d)}.o i:nth-child(4n+3){background:linear-gradient(160deg,#10b981,#065f46)}.o i:nth-child(4n){background:linear-gradient(160deg,#f59e0b,#92400e)}
+.m i{background:var(--s1);border-bottom:3px solid var(--k)}.m i:nth-child(4n+1){--k:#6366f1}.m i:nth-child(4n+2){--k:#ec4899}.m i:nth-child(4n+3){--k:#10b981}.m i:nth-child(4n){--k:#f59e0b}
+.gt i{border-radius:0;background:linear-gradient(160deg,#21252c,#0c0e11);border-top:3px solid #f5c518;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.al i{border-radius:0;background:radial-gradient(circle at 50% 30%,#18381c,#060c06 75%);box-shadow:inset 0 0 0 2px #6dff3a,inset 0 0 12px #6dff3a40;clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px)}
+.gt{background:#08090b}.al{background:#040704}
+.nm{font:700 17px system-ui;display:flex;align-items:center;gap:8px}.tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--accent);color:var(--on);display:none}.on .tag{display:inline-block}
+.sb{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.4}
+.n{margin:14px 4px 0;font-size:13px;color:var(--muted);line-height:1.5}
+</style></head><body><div class="w">
+<div class="top"><h1>◐ Interface</h1><button class="pill" id="back">Back</button></div>
+<div class="g">
+ <button class="c" data-m="classic"><div class="pv o"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="nm">Original <span class="tag">Active</span></div><div class="sb">The full look: colourful tiles, glow, blur and animations.</div></button>
+ <button class="c" data-m="minimal"><div class="pv m"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="nm">Minimal <span class="tag">Active</span></div><div class="sb">Flat, quiet and lighter on the phone: no blur, glow or animations, and one tile style everywhere.</div></button>
+ <button class="c" data-m="gotham"><div class="pv gt"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="nm">Gotham <span class="tag">Active</span></div><div class="sb">Dark and angular: cut-corner tiles, yellow edges, bold capitals.</div></button>
+ <button class="c" data-m="alienhero"><div class="pv al"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="nm">Alien Hero <span class="tag">Active</span></div><div class="sb">Neon green tech: glowing octagon tiles on a honeycomb background.</div></button>
+</div>
+<div class="n">Switching is instant and keeps what you are doing (music keeps playing). Gotham and Alien Hero also set the colours; going back to Original restores your earlier theme.</div>
+</div>
+<script>
+const SK=["gotham","alienhero"],th=()=>PD.settings().theme;
+const cur=()=>uiMode()==="minimal"?"minimal":SK.includes(th())?th():"classic";
+const mark=()=>document.querySelectorAll(".c").forEach(b=>b.classList.toggle("on",b.dataset.m===cur()));
+function pick(m){const was=cur();if(m===was)return;window.buzz&&buzz();
+  if(!SK.includes(th())){try{localStorage.pdPrevTheme=th()}catch(e){}}
+  if(SK.includes(m)){setUiMode("classic");setTheme(m)}
+  else{if(SK.includes(th())){let p="midnight";try{p=localStorage.pdPrevTheme||p}catch(e){}if(SK.includes(p))p="midnight";setTheme(p)}setUiMode(m)}
+  mark()}
+document.querySelectorAll(".c").forEach(b=>b.onclick=()=>pick(b.dataset.m));
+document.addEventListener("pduimode",mark);document.addEventListener("pdsettings",mark);mark();
+document.getElementById("back").onclick=()=>go("/");
+</script></body></html>

@@ -1,0 +1,73 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Voicemod</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/theme.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui;min-height:100vh}
+.w{display:flex;flex-direction:column;min-height:100vh;padding:calc(env(safe-area-inset-top,0px) + 12px) max(env(safe-area-inset-right),14px) 16px max(env(safe-area-inset-left),14px)}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:12px}.top h1{flex:1;margin:0;font:700 19px system-ui;white-space:nowrap}
+.pill{border:0;border-radius:999px;padding:9px 16px;font:600 14px system-ui;background:var(--s2);color:var(--text);white-space:nowrap}.pill.p{background:var(--accent);color:var(--on)}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#tabs button{border:0;background:none;color:var(--muted);font:600 15px system-ui;padding:8px 14px;border-radius:999px;white-space:nowrap}#tabs button.on{background:var(--s2);color:var(--text)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:12px;align-content:start}
+.key{border:0;border-radius:24px;aspect-ratio:1;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;padding:6px;
+ background:hsl(var(--h) 45% 30%);box-shadow:inset 0 1px 0 #ffffff1c,0 8px 20px #0004;transition:transform .12s,filter .12s,box-shadow .2s}
+.key:active{transform:scale(.94);filter:brightness(1.25)}
+.key.on{background:hsl(var(--h) 60% 40%);box-shadow:inset 0 1px 0 #ffffff30,0 0 0 3px var(--accent),0 8px 24px #0006}
+.key .ic{font-size:clamp(28px,8vw,40px);line-height:1}.key .lb{font:600 12px system-ui;max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 3px #0006}
+.key.off{--h:215}.hd{grid-column:1/-1;margin:6px 4px 0;font:700 12px system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.star{position:absolute;top:0;right:0;width:40px;height:40px;display:grid;place-items:center;font-size:17px;line-height:1;opacity:.45;text-shadow:0 1px 3px #0008}.star.on{opacity:1}.key{position:relative}
+.n{grid-column:1/-1;color:var(--muted);font-size:14px;line-height:1.55;text-align:center;padding:26px 6px}
+.setup{display:flex;flex-direction:column;gap:10px;align-items:center;grid-column:1/-1}.setup input{width:min(92vw,380px);border:0;border-radius:14px;background:var(--s2);color:var(--text);padding:13px;font-size:15px}
+.setup ol{color:var(--muted);font-size:13.5px;line-height:1.6;text-align:left;max-width:380px;margin:0;padding-left:20px}
+@media (orientation:landscape){#grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}}
+</style></head><body><div class="w">
+<div class="top"><h1>🎙️ Voicemod</h1><button class="pill" id="app">Open app</button><button class="pill" id="back">Back</button></div>
+<div id="tabs"></div><div id="grid"></div></div>
+<script>
+const A="/api/x/voicemod",$=s=>document.querySelector(s),g=$("#grid");let S={},tab="f",sounds=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const api=async(q,body)=>{const r=await fetch(A+"?act="+q,body?{method:"POST",body:JSON.stringify(body)}:{});const j=await r.json();if(!r.ok)throw j.error||"error";return j};
+const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h};
+const EM=[[/robot|cyber|machine/i,"🤖"],[/baby|kid|child/i,"👶"],[/woman|female|girl|lady/i,"👩"],[/\bman\b|male|boy|deep|giant/i,"🧔"],[/alien|space|martian/i,"👽"],[/demon|devil|evil|dark/i,"😈"],[/ghost|spirit/i,"👻"],[/cave|orc|troll|monster/i,"👹"],[/radio|phone|walkie/i,"📻"],[/echo|reverb|hall|stadium/i,"🏟️"],[/helium|chipmunk|squirrel|mouse/i,"🐿️"],[/clown|funny|crazy/i,"🤡"],[/pirate/i,"🏴‍☠️"],[/cat|kitty/i,"🐱"],[/dog/i,"🐶"],[/horn/i,"📣"],[/clap|applause|cheer/i,"👏"],[/laugh|haha/i,"😂"],[/drum|rimshot/i,"🥁"],[/boo/i,"👎"],[/sad|cry/i,"😢"],[/fart|toot/i,"💨"],[/bell|ding/i,"🔔"],[/scream|shout|yell/i,"😱"],[/wow|oh/i,"😮"],[/bruh|vine|meme/i,"🗿"],[/fail|wrong|buzz/i,"❌"],[/win|tada|success/i,"🎉"]];
+const emoji=(n,d)=>(EM.find(e=>e[0].test(n))||[0,d])[1];
+const fav=(kind,id)=>((S.favs||{})[kind]||[]).includes(id);
+function flip(kind,id,btn){const f=S.favs||(S.favs={voices:[],sounds:[]});const on=!fav(kind,id);f[kind]=on?[...f[kind],id]:f[kind].filter(x=>x!==id);
+  api("favs",f).catch(e=>say(e));window.buzz&&buzz();
+  if(!on&&tab==="f"){btn.parentElement.remove();return}      // leave the list where it is: update just this tile
+  btn.textContent=on?"⭐":"☆";btn.classList.toggle("on",on)}
+const key=(label,ic,h,on,fn,off,star)=>{const b=document.createElement("button");b.className="key"+(on?" on":"")+(off?" off":"");b.style.setProperty("--h",h);
+  b.innerHTML=`<span class=ic>${ic}</span><span class=lb>${esc(label)}</span>`;
+  b.onclick=()=>{window.buzz&&buzz();fn()};
+  if(star){const s=document.createElement("span"),f=fav(star[0],star[1]);s.className="star"+(f?" on":"");s.textContent=f?"⭐":"☆";s.setAttribute("role","button");s.setAttribute("aria-label","Favorite");
+    s.onclick=e=>{e.stopPropagation();flip(star[0],star[1],s)};b.append(s);
+    let lp;b.addEventListener("touchstart",()=>{lp=setTimeout(()=>{lp=null;flip(star[0],star[1],s)},650)},{passive:true});      // long-press also stars
+    ["touchend","touchmove","touchcancel"].forEach(ev=>b.addEventListener(ev,()=>{if(lp){clearTimeout(lp)}else if(ev==="touchend"){b.dataset.nc=1;setTimeout(()=>delete b.dataset.nc,300)}}));
+    const oc=b.onclick;b.onclick=e=>{if(b.dataset.nc)return;oc(e)}}
+  g.append(b)};
+const head=t=>{const d=document.createElement("div");d.className="hd";d.textContent=t;g.append(d)};
+const vkey=v=>key(v.name,emoji(v.name,"🎭"),hue(v.name),v.id===S.current,()=>act("loadVoice",{voiceID:v.id}),false,["voices",v.id]);
+const skey=s=>key(s.name,emoji(s.name,"🔊"),hue(s.name),false,()=>act("playMeme",{FileName:s.file}),false,["sounds",s.file]);
+const act=(a,p)=>api("do",{a,p}).then(()=>load(true)).catch(e=>say(e));
+function say(m,extra){g.innerHTML=`<div class=n>${esc(m)}</div>${extra||""}`}
+function setup(why){g.innerHTML=`<div class=setup><div class=n style="padding-bottom:0">${esc(why)}</div><ol><li>Open the <b>Voicemod</b> app and sign in.</li><li>Go to Voicemod's developer page (Control API) and request a free <b>client key</b>.</li><li>Paste it here once.</li></ol><input id=k placeholder="Voicemod client key" autocomplete=off><button class="pill p" id=sv>Save and connect</button></div>`;
+  $("#sv").onclick=async()=>{await api("key",{key:$("#k").value});load()}}
+function offline(m){say(m);const b=document.createElement("button");b.className="pill p";b.textContent="Open Voicemod";b.style.cssText="grid-column:1/-1;justify-self:center";b.onclick=openApp;g.append(b)}
+async function openApp(){say("Opening Voicemod…");try{const j=await api("open");
+  if(!j.ok){g.innerHTML=`<div class=setup><div class=n>${esc(j.error)}</div><input id=pth placeholder="C:\\Program Files\\Voicemod Desktop\\VoicemodDesktop.exe"><button class="pill p" id=sp>Save and open</button></div>`;
+    $("#sp").onclick=async()=>{const r=await api("path",{path:$("#pth").value});if(r.ok)openApp();else say(r.error)};return}
+  setTimeout(()=>load(),j.how==="started"?4500:600)}catch(e){say("PhoneDeck PC not reachable")}}
+function draw(){
+  $("#tabs").innerHTML=[["f","⭐ Favorites"],["v","Voices"],["s","Soundboard"],["c","Controls"]].map(([k,l])=>`<button data-t=${k} class="${tab===k?"on":""}">${l}</button>`).join("");
+  $("#tabs").querySelectorAll("button[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;draw()});g.innerHTML="";
+  if(tab==="f"){const vs=(S.voices||[]).filter(v=>fav("voices",v.id)),ss=(sounds||[]).filter(s=>fav("sounds",s.file));
+    if(!sounds)api("sounds").then(j=>{sounds=j.sounds||[];if(tab==="f")draw()}).catch(()=>{sounds=[]});
+    if(vs.length){head("Voices");vs.forEach(vkey)}if(ss.length){head("Sounds");ss.forEach(skey)}
+    if(!vs.length&&!ss.length)say("No favorites yet. Tap the ☆ in the corner of any voice or sound (or hold it) to add it here.")}
+  else if(tab==="v"){(S.voices||[]).filter(v=>v.on!==false).forEach(vkey);if(!(S.voices||[]).length)say("No voices found yet.")}
+  else if(tab==="s"){if(!sounds){say("Loading the soundboard…");api("sounds").then(j=>{sounds=j.sounds||[];draw()}).catch(e=>say(e));return}
+    key("Stop all","⏹️",0,false,()=>act("stopAllMemeSounds"));sounds.forEach(skey);if(!sounds.length)say("No sounds in your Voicemod soundboard.")}
+  else{key("Voice changer","🎚️",280,S.changer,()=>act("toggleVoiceChanger"));key("Mute mic","🎤",0,S.mute,()=>act("toggleMuteMic"));key("Hear myself","🎧",190,S.hear,()=>act("toggleHearMyVoice"));
+    key("Background","🌫️",150,S.bg,()=>act("toggleBackground"));key("Random voice","🎲",40,false,()=>act("selectRandomVoice"));key("Stop sounds","⏹️",0,false,()=>act("stopAllMemeSounds"))}}
+function load(quiet){api("state").then(j=>{S=j;draw()}).catch(e=>{if(quiet&&S.voices)return;if(e==="need-key")setup("Voicemod needs a client key for apps like this one.");else if(e==="bad-key")setup("Voicemod rejected that key.");else offline(String(e))})}
+$("#back").onclick=()=>go("/");$("#app").onclick=openApp;load();
+</script></body></html>

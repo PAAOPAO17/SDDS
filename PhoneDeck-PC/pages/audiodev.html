@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Sound devices</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/theme.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui;min-height:100vh}
+.w{max-width:640px;margin:auto;padding:calc(env(safe-area-inset-top,0px) + 12px) max(env(safe-area-inset-right),14px) 24px max(env(safe-area-inset-left),14px)}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:12px}.top h1{flex:1;margin:0;font:700 19px system-ui}
+.pill{border:0;border-radius:999px;padding:9px 16px;font:600 14px system-ui;background:var(--s2);color:var(--text)}
+h2{margin:18px 4px 8px;font:700 13px system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.card{background:var(--s1);border-radius:22px;overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;width:100%;border:0;background:none;color:var(--text);text-align:left;padding:15px 18px;font-family:inherit;border-top:1px solid #ffffff0d}
+.row:first-child{border-top:0}.row:active{background:var(--s2)}
+.rd{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--muted);display:grid;place-items:center}
+.row.on .rd{border-color:var(--accent)}.row.on .rd::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.nm{font:600 15px system-ui}.sb{font-size:12.5px;color:var(--muted);margin-top:2px}.df{font-size:12.5px;color:var(--accent);margin-top:2px;font-weight:600}
+.n{color:var(--muted);font-size:14px;line-height:1.5;text-align:center;padding:30px 10px}.busy{opacity:.5;pointer-events:none}
+</style></head><body><div class="w">
+<div class="top"><h1>🔈 Sound devices</h1><button class="pill" id="re">Refresh</button><button class="pill" id="back">Back</button></div>
+<div id="c"><div class="n">Loading…</div></div></div>
+<script>
+const A="/api/x/audiodev",c=document.getElementById("c"),esc=s=>String(s).replace(/[&<>"']/g,x=>"&#"+x.charCodeAt(0)+";");let D=null;
+const api=async(q,b)=>(await fetch(A+"?act="+q,b?{method:"POST",body:JSON.stringify(b)}:{})).json();
+function sec(title,flow,list){return `<h2>${title}</h2><div class=card>${list.length?list.map((d,i)=>`<button class="row ${d.default?"on":""}" data-f=${flow} data-i=${i}><span class=rd></span><span><div class=nm>${esc(d.name)}</div>${d.sub?`<div class=sb>${esc(d.sub)}</div>`:""}${d.default?`<div class=df>Default device</div>`:""}</span></button>`).join(""):`<div class=n>None found</div>`}</div>`}
+function draw(){c.innerHTML=sec("Output - where sound plays","out",D.out)+sec("Input - microphone","in",D.in);
+  c.querySelectorAll(".row").forEach(b=>b.onclick=()=>pick(b.dataset.f,D[b.dataset.f][+b.dataset.i]))}
+async function pick(flow,d){if(d.default)return;window.buzz&&buzz();c.classList.add("busy");
+  try{const j=await api("set",{flow,id:d.id});if(!j.ok)throw j.error;D=j;draw()}catch(e){toast(String(e))}c.classList.remove("busy")}
+function toast(m){const e=document.createElement("div");e.textContent=m;e.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--accent);color:var(--on);padding:11px 18px;border-radius:999px;font:600 14px system-ui;max-width:92vw;text-align:center;z-index:9";document.body.append(e);setTimeout(()=>e.remove(),4000)}
+async function load(){try{const j=await api("list");if(!j.ok){c.innerHTML=`<div class=n>${esc(j.error||"Could not read the sound devices.")}</div>`;return}D=j;draw()}catch(e){c.innerHTML=`<div class=n>PhoneDeck PC not reachable</div>`}}
+document.getElementById("back").onclick=()=>go("/");document.getElementById("re").onclick=load;load();
+</script></body></html>

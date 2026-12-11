@@ -1,0 +1,56 @@
+[
+ {
+  "id": "pkg:monitor",
+  "kind": "package",
+  "label": "Second monitor",
+  "icon": "🖥️",
+  "path": "/x/monitor",
+  "files": [
+   "pages/monitor.html",
+   "ext/monitor.py"
+  ]
+ },
+ {
+  "id": "pkg:voicemod",
+  "kind": "package",
+  "label": "Voicemod",
+  "icon": "🎙️",
+  "path": "/x/voicemod",
+  "files": [
+   "pages/voicemod.html",
+   "ext/voicemod.py"
+  ]
+ },
+ {
+  "id": "pkg:volume",
+  "kind": "package",
+  "label": "Volume control",
+  "icon": "🔊",
+  "path": "",
+  "files": [
+   "ext/volume.py",
+   "pages/volume.js"
+  ]
+ },
+ {
+  "id": "pkg:uimode",
+  "kind": "package",
+  "label": "Interface",
+  "icon": "◐",
+  "path": "/x/uimode",
+  "files": [
+   "pages/uimode.html"
+  ]
+ },
+ {
+  "id": "pkg:audiodev",
+  "kind": "package",
+  "label": "Sound devices",
+  "icon": "🔈",
+  "path": "/x/audiodev",
+  "files": [
+   "pages/audiodev.html",
+   "ext/audiodev.py"
+  ]
+ }
+]

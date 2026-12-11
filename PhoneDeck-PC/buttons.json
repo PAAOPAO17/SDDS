@@ -141,6 +141,42 @@
       "action": {
         "type": "audio"
       }
+    },
+    {
+      "id": "pkg-voicemod",
+      "page": "Apps",
+      "label": "Voicemod",
+      "icon": "🎙️",
+      "color": "#a855f7",
+      "feature": "pkg:voicemod",
+      "action": {
+        "type": "open",
+        "target": "/x/voicemod"
+      }
+    },
+    {
+      "id": "pkg-uimode",
+      "page": "Controls",
+      "label": "Interface",
+      "icon": "◐",
+      "color": "#64748b",
+      "feature": "pkg:uimode",
+      "action": {
+        "type": "open",
+        "target": "/x/uimode"
+      }
+    },
+    {
+      "id": "pkg-audiodev",
+      "page": "Controls",
+      "label": "Sound devices",
+      "icon": "🔈",
+      "color": "#0ea5e9",
+      "feature": "pkg:audiodev",
+      "action": {
+        "type": "open",
+        "target": "/x/audiodev"
+      }
     }
   ]
 }

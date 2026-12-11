@@ -101,3 +101,20 @@ Drop one of these into Studio > Features:
 - **Phone shows nothing:** check `adb devices` lists the phone as `device`, USB debugging is on, and PhoneDeck is running (tray icon).
 - **Phone app does not install:** `PhoneDeckapp.apk` must be inside `PhoneDeck-PC`.
 - **Wi-Fi / Bluetooth lists empty:** Windows must be in English; Bluetooth single-device control needs step 5.
+
+<!-- FEATURES:START -->
+## Features
+
+| | Feature | Type | Status |
+|---|---|---|---|
+| 🎵 | Music & lyrics | Built-in | On |
+| 🗂️ | Phone files | Built-in | On |
+| 📺 | TV remote | Built-in | On |
+| 🌙 | Idle screen | Built-in | On |
+| 🔊 | Phone speaker audio | Built-in | On |
+| 🖥️ | Second monitor | package | On |
+| 🎙️ | Voicemod | package | On |
+| 🔊 | Volume control | package | On |
+| ◐ | Interface | package | On |
+| 🔈 | Sound devices | package | On |
+<!-- FEATURES:END -->
