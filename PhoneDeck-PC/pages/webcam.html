@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Phone webcam</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/theme.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui;min-height:100vh}
+.w{max-width:680px;margin:auto;padding:calc(env(safe-area-inset-top,0px) + 12px) max(env(safe-area-inset-right),14px) 24px max(env(safe-area-inset-left),14px)}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:12px}.top h1{flex:1;margin:0;font:700 19px system-ui}
+button{font-family:inherit}.pill{border:0;border-radius:999px;padding:9px 16px;font:600 14px system-ui;background:var(--s2);color:var(--text)}
+h2{margin:16px 4px 8px;font:700 12px system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.card{background:var(--s1);border-radius:20px;padding:6px 16px}
+.r{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #ffffff0d;min-height:54px}.r:first-child{border-top:0}
+.r>b{font:600 15px system-ui;flex:1}.r small{display:block;color:var(--muted);font:12.5px system-ui;margin-top:2px}
+.seg{display:flex;gap:4px;background:var(--s2);border-radius:999px;padding:3px}.seg button{border:0;background:none;color:var(--muted);border-radius:999px;padding:7px 13px;font:600 13px system-ui}.seg .on{background:var(--accent);color:var(--on)}
+.sw{flex:none;width:46px;height:28px;border-radius:999px;background:var(--s2);position:relative;border:0}.sw:after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--text);transition:transform .2s}.sw.on{background:var(--accent)}.sw.on:after{transform:translateX(18px);background:var(--on)}
+.tag{font:700 12px system-ui;border-radius:999px;padding:4px 11px;background:var(--s2);color:var(--muted)}.tag.g{background:var(--accent);color:var(--on)}
+.go{display:block;width:100%;border:0;border-radius:18px;padding:17px;margin-top:14px;font:700 17px system-ui;background:var(--accent);color:var(--on)}.go.stop{background:#e5484d;color:#fff}
+.sec{display:block;width:100%;border:0;border-radius:16px;padding:13px;margin-top:10px;font:600 14px system-ui;background:var(--s1);color:var(--text)}
+#msg{min-height:20px;margin:10px 4px 0;font-size:13.5px;color:var(--muted);text-align:center}#msg.e{color:#ff8a8a}
+details{margin-top:14px;color:var(--muted);font-size:13.5px;line-height:1.55}summary{font-weight:700;color:var(--text);padding:6px 4px}details ol{padding-left:22px;margin:6px 0}
+</style></head><body><div class="w">
+<div class="top"><h1>📷 Phone webcam</h1><button class="pill" id="back">Back</button></div>
+<h2>Setup (once)</h2><div class="card">
+<div class="r"><b>1. scrcpy<small>Sends the phone camera to the PC</small></b><span class="tag" id="t1">…</span><button class="pill" id="i1" hidden>Install</button></div>
+<div class="r"><b>2. OBS Studio<small>Turns the picture into a webcam for Zoom, Discord, Meet…</small></b><span class="tag" id="t2">…</span><button class="pill" id="i2" hidden>Install</button></div></div>
+<h2>Camera</h2><div class="card">
+<div class="r"><b>Camera</b><div class="seg" data-k="facing"><button data-v="back">Back</button><button data-v="front">Front</button></div></div>
+<div class="r"><b>Quality</b><div class="seg" data-k="size"><button data-v="640x480">480p</button><button data-v="1280x720">720p</button><button data-v="1920x1080">1080p</button></div></div>
+<div class="r"><b>Frame rate</b><div class="seg" data-k="fps"><button data-v="15">15</button><button data-v="30">30</button><button data-v="60">60</button></div></div>
+<div class="r"><b>Phone microphone<small>Also send the phone's mic to the PC</small></b><button class="sw" id="mic"></button></div></div>
+<button class="go" id="go">Start camera</button>
+<button class="sec" id="obs">Open OBS + start virtual camera</button>
+<div id="msg"></div>
+<details><summary>How to finish setup in OBS (first time only)</summary><ol>
+<li>Tap <b>Start camera</b>. A window called "PhoneDeck webcam" opens on the PC.</li>
+<li>In OBS: Sources &gt; <b>+</b> &gt; <b>Window Capture</b> &gt; pick "[scrcpy.exe] PhoneDeck webcam".</li>
+<li>In OBS click <b>Start Virtual Camera</b> (or use the button above).</li>
+<li>In Zoom / Discord / Meet choose the camera <b>OBS Virtual Camera</b>.</li></ol>
+Needs Android 12 or newer on the phone, USB cable plugged in, and USB debugging on. Close any app using the phone camera first.</details>
+</div><script>
+const A="/api/x/webcam",$=s=>document.querySelector(s);let P={facing:"back",size:"1280x720",fps:"30",mic:false},S={},busy=false;
+try{Object.assign(P,JSON.parse(localStorage.pdCam||"{}"))}catch(e){}
+const say=(t,e)=>{$("#msg").textContent=t||"";$("#msg").className=e?"e":""};
+const api=async(q,b)=>{try{const r=await fetch(A+q,b?{method:"POST",body:JSON.stringify(b)}:{});return await r.json()}catch(e){return{error:"Can't reach the PC"}}};
+function draw(){document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===String(P[g.dataset.k]))));
+ $("#mic").classList.toggle("on",!!P.mic);
+ [["1","scrcpy"],["2","obs"]].forEach(([n,k])=>{const t=$("#t"+n),i=$("#i"+n);t.textContent=S[k]?"Installed":S[k]===false?"Missing":"…";t.classList.toggle("g",!!S[k]);i.hidden=S[k]!==false});
+ const g=$("#go");g.textContent=S.running?"Stop camera":"Start camera";g.classList.toggle("stop",!!S.running)}
+async function load(){const s=await api("");if(!s.error){S=s;draw()}}
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{P[b.parentNode.dataset.k]=b.dataset.v;localStorage.pdCam=JSON.stringify(P);draw()});
+$("#mic").onclick=()=>{P.mic=!P.mic;localStorage.pdCam=JSON.stringify(P);draw()};
+$("#go").onclick=async()=>{if(busy)return;busy=true;say(S.running?"Stopping…":"Starting…");const r=S.running?await api("?act=stop",{}):await api("?act=start",P);busy=false;say(r.error||(S.running?"Stopped":"Camera is on. Add it in OBS (see below)."),!!r.error);load()};
+$("#obs").onclick=async()=>{const r=await api("?act=obs",{});say(r.error||"OBS is starting. If it was already open, press Start Virtual Camera in OBS.",!!r.error)};
+[1,2].forEach(n=>$("#i"+n).onclick=async()=>{const r=await api("?act=install&id="+(n==1?"scrcpy":"obs"),{});say(r.error||"An install window opened on the PC. Accept it, then tap Refresh here after it finishes.",!!r.error)});
+$("#back").onclick=()=>go("/");load();setInterval(()=>{if(!document.hidden&&!busy)load()},4000);
+</script></body></html>

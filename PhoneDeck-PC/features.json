@@ -52,5 +52,16 @@
    "pages/audiodev.html",
    "ext/audiodev.py"
   ]
+ },
+ {
+  "id": "pkg:webcam",
+  "kind": "package",
+  "label": "Phone webcam",
+  "icon": "📷",
+  "path": "/x/webcam",
+  "files": [
+   "pages/webcam.html",
+   "ext/webcam.py"
+  ]
  }
 ]

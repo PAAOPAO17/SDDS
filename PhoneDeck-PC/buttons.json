@@ -177,6 +177,18 @@
         "type": "open",
         "target": "/x/audiodev"
       }
+    },
+    {
+      "id": "pkg-webcam",
+      "page": "Controls",
+      "label": "Phone webcam",
+      "icon": "📷",
+      "color": "#f43f5e",
+      "feature": "pkg:webcam",
+      "action": {
+        "type": "open",
+        "target": "/x/webcam"
+      }
     }
   ]
 }

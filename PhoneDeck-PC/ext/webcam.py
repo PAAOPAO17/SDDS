@@ -1,0 +1,70 @@
+"""Phone as a PC webcam. Uses scrcpy's camera mode (Android 12+) and OBS Virtual Camera, so no phone app update is needed.
+GET  /api/x/webcam                   -> {scrcpy, obs, running, log}
+POST /api/x/webcam?act=start         {facing:back|front, size:"1920x1080", fps:30, mic:bool}
+POST /api/x/webcam?act=stop | obs | install&id=scrcpy|obs"""
+import glob, json, os, shutil, subprocess, urllib.parse
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LOG = ROOT / "cache" / "webcam.log"
+NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+TITLE = "PhoneDeck webcam"
+IDS = {"scrcpy": "Genymobile.scrcpy", "obs": "OBSProject.OBSStudio"}
+
+def _scrcpy():
+    p = shutil.which("scrcpy")
+    if p: return p
+    la, pf = os.environ.get("LOCALAPPDATA", ""), os.environ.get("ProgramFiles", "")
+    for pat in (str(ROOT / "scrcpy" / "scrcpy.exe"), la + r"\Microsoft\WinGet\Links\scrcpy.exe", la + r"\Microsoft\WinGet\Packages\Genymobile.scrcpy*\**\scrcpy.exe", pf + r"\scrcpy*\scrcpy.exe"):
+        f = glob.glob(pat, recursive=True)
+        if f: return f[0]
+
+def _obs():
+    for d in (os.environ.get("ProgramFiles", ""), os.environ.get("ProgramFiles(x86)", "")):
+        p = Path(d) / "obs-studio" / "bin" / "64bit" / "obs64.exe"
+        if p.exists(): return str(p)
+
+def _running():
+    try: return "scrcpy.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq scrcpy.exe"], capture_output=True, text=True, creationflags=NOWIN).stdout
+    except Exception: return False
+
+def _start(b):
+    exe = _scrcpy()
+    if not exe: return {"error": "scrcpy is not installed. Tap Install on step 1."}
+    if _running(): return {"error": "Already running. Stop it first."}
+    facing = b.get("facing") if b.get("facing") in ("back", "front") else "back"
+    size = b.get("size") if b.get("size") in ("1920x1080", "1280x720", "640x480") else "1280x720"
+    fps = int(b.get("fps") or 30) if str(b.get("fps") or 30) in ("15", "30", "60") else 30
+    cmd = [exe, "--video-source=camera", f"--camera-facing={facing}", f"--camera-size={size}", f"--camera-fps={fps}", "--no-control", f"--window-title={TITLE}",
+           "--audio-source=mic" if b.get("mic") else "--no-audio"]
+    LOG.parent.mkdir(exist_ok=True)
+    with open(LOG, "wb") as lf:
+        pr = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, creationflags=NOWIN, env={**os.environ})
+        try: pr.wait(3)        # still running after 3 s = started
+        except subprocess.TimeoutExpired: return {"ok": True}
+    return {"error": (LOG.read_text(errors="replace").strip().splitlines() or ["scrcpy stopped"])[-1][:200]}
+
+def _act(act, q, b):
+    if act == "start": return _start(b)
+    if act == "stop":
+        subprocess.run(["taskkill", "/IM", "scrcpy.exe", "/F"], capture_output=True, creationflags=NOWIN); return {"ok": True}
+    if act == "obs":
+        o = _obs()
+        if not o: return {"error": "OBS Studio is not installed. Tap Install on step 2."}
+        subprocess.Popen([o, "--startvirtualcam"], cwd=str(Path(o).parent)); return {"ok": True}
+    if act == "install":
+        i = IDS.get(q.get("id", [""])[0])
+        if not i: return {"error": "unknown"}
+        subprocess.Popen(["cmd", "/c", "start", "cmd", "/k", "winget", "install", "-e", "--id", i]); return {"ok": True}
+    return {"scrcpy": bool(_scrcpy()), "obs": bool(_obs()), "running": _running()}
+
+def handle(h, method):
+    q = urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query)
+    try:
+        b = {}
+        if method == "POST":
+            n = int(h.headers.get("Content-Length") or 0)
+            b = json.loads(h.rfile.read(n) or b"{}") if n else {}
+        h.send(json.dumps(_act(q.get("act", [""])[0], q, b)))
+    except Exception as e:
+        h.send(json.dumps({"error": str(e)}), code=500)

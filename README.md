@@ -117,4 +117,5 @@ Drop one of these into Studio > Features:
 | 🔊 | Volume control | package | On |
 | ◐ | Interface | package | On |
 | 🔈 | Sound devices | package | On |
+| 📷 | Phone webcam | package | On |
 <!-- FEATURES:END -->
