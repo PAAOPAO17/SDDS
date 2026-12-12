@@ -5,7 +5,9 @@ import json, re, time, urllib.parse, urllib.request
 from pathlib import Path
 
 CACHE = Path(__file__).resolve().parent.parent / "cache" / "crypto.json"
-TTL = 180
+LIVE = CACHE.with_name("crypto_live.json")
+TTL, LIVE_TTL = 180, 3      # chart + signal: 3 min · live price: shared by every phone, fetched at most once per 3 s
+SYM = {"bitcoin": "BTC", "ethereum": "ETH", "solana": "SOL", "binancecoin": "BNB", "ripple": "XRP", "dogecoin": "DOGE"}
 
 def _get(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "PhoneDeck", "Accept": "application/json"}), timeout=10) as r:
@@ -52,6 +54,28 @@ def shape(coin, cur, prices):
             "hi30": hi, "lo30": lo, "hi90": max(p), "lo90": min(p), "pos": pos, "rsi": r, "sma20": sma, "vs": vs, "signal": sig, "why": why,
             "spark7": step(s7, 56), "spark30": step(last30, 60), "at": int(time.time())}
 
+def live_price(coin, cur):
+    """Real-time spot price: Coinbase (updates every second, no key); CoinGecko's lighter price call if Coinbase doesn't have the pair."""
+    if coin in SYM:
+        try: return float(_get(f"https://api.coinbase.com/v2/prices/{SYM[coin]}-{cur.upper()}/spot")["data"]["amount"]), "coinbase"
+        except Exception: pass
+    return float(_get(f"https://api.coingecko.com/api/v3/simple/price?ids={coin}&vs_currencies={cur}")[coin][cur]), "coingecko"
+
+def live(coin, cur):
+    key = f"{coin}|{cur}"
+    try: cache = json.loads(LIVE.read_text(encoding="utf-8"))
+    except Exception: cache = {}
+    hit = cache.get(key)
+    if hit and time.time() - hit["at"] < LIVE_TTL: return hit
+    try:
+        price, src = live_price(coin, cur)
+        cache[key] = hit = {"price": price, "src": src, "at": time.time()}
+        LIVE.parent.mkdir(exist_ok=True); LIVE.write_text(json.dumps(cache), encoding="utf-8")
+        return hit
+    except Exception:
+        if hit and time.time() - hit["at"] < 120: return hit      # brief hiccup: the widget shows the age
+        raise
+
 def fetch(coin, cur):
     u = f"https://api.coingecko.com/api/v3/coins/{coin}/market_chart?vs_currency={cur}&days=90"
     return shape(coin, cur, _get(u)["prices"])
@@ -60,6 +84,9 @@ def handle(h, method):
     q = urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query)
     coin = re.sub(r"[^a-z0-9-]", "", q.get("coin", ["bitcoin"])[0].lower())[:30] or "bitcoin"
     cur = re.sub(r"[^a-z]", "", q.get("cur", ["usd"])[0].lower())[:4] or "usd"
+    if q.get("live"):
+        try: return h.send(json.dumps(live(coin, cur)))
+        except Exception as e: return h.send(json.dumps({"error": str(e)[:120]}), code=500)
     key = f"{coin}|{cur}"
     try: cache = json.loads(CACHE.read_text(encoding="utf-8"))
     except Exception: cache = {}
@@ -84,4 +111,16 @@ if __name__ == "__main__":   # self-check on made-up prices (no network)
     assert up["signal"] == "hot" and up["rsi"] > 70, up
     assert flat["signal"] in ("wait", "accumulate", "buy", "hot") and len(flat["spark7"]) == 56 and len(flat["spark30"]) == 60
     assert abs(rsi([1, 2, 3] + [4] * 20) - 100) < 1e-6 or rsi([1, 2, 3] + [4] * 20) > 50
+    # live price: Coinbase first, CoinGecko fallback, 3 s cache shared by all phones, stale-but-recent answer on a hiccup
+    import tempfile
+    LIVE = Path(tempfile.mkdtemp()) / "l.json"; calls = []
+    def fake(u):
+        calls.append(u)
+        if "coinbase" in u: return {"data": {"amount": "87123.45"}}
+        return {"bitcoin": {"usd": 87000}}
+    _get = fake
+    a = live("bitcoin", "usd"); b = live("bitcoin", "usd")
+    assert a["price"] == 87123.45 and a["src"] == "coinbase" and len(calls) == 1 and b["at"] == a["at"], (a, calls)
+    _get = lambda u: (_ for _ in ()).throw(OSError("no")) if "coinbase" in u else {"dogecoin": {"php": 9.5}}
+    assert live("dogecoin", "php")["src"] == "coingecko"
     print("ok", down["signal"], round(down["rsi"]), up["signal"], round(up["rsi"]), flat["signal"])

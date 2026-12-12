@@ -61,6 +61,8 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
 .cxs{font-size:12px;font-weight:800;letter-spacing:.06em;padding:4px 10px;border-radius:999px;background:var(--s2);color:var(--muted);white-space:nowrap}
 .cxs.buy{background:#34d399;color:#04130c;animation:cxp 1.6s ease-in-out infinite}.cxs.accumulate{background:color-mix(in srgb,#34d399 30%,var(--s2));color:#6ee7b7}.cxs.hot{background:color-mix(in srgb,#f87171 35%,var(--s2));color:#fca5a5}
 @keyframes cxp{50%{box-shadow:0 0 0 7px color-mix(in srgb,#34d399 0%,transparent);opacity:.8}0%{box-shadow:0 0 0 0 color-mix(in srgb,#34d399 60%,transparent)}}
+.cxl{font-size:11px;font-weight:800;letter-spacing:.06em;color:#34d399;margin-right:6px;animation:cxb 2s ease-in-out infinite}.cxl.off{color:var(--muted);animation:none}@keyframes cxb{50%{opacity:.45}}
+.cxp b.fu{animation:cxu .9s ease-out}.cxp b.fd{animation:cxd .9s ease-out}@keyframes cxu{0%{color:#34d399}100%{color:inherit}}@keyframes cxd{0%{color:#f87171}100%{color:inherit}}
 .cx svg{width:100%;height:78px;display:block}.cxr{height:6px;border-radius:3px;background:linear-gradient(90deg,#34d399,var(--s2) 50%,#f87171);position:relative;margin:6px 0 2px;opacity:.9}.cxr i{position:absolute;top:-4px;width:4px;height:14px;border-radius:2px;background:var(--text);transform:translateX(-50%)}
 .cxd{color:var(--muted);font-size:13px;line-height:1.5}.cxt{color:#fbbf24;font-weight:700;font-size:13px}
 .wxc{color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}.wxd{color:var(--muted);font-size:14px;margin-top:10px;line-height:1.6}
@@ -123,18 +125,27 @@ const B={
      const compact=o.style==="compact";e.querySelector(".wxd").style.display=compact?"none":"";e.querySelector(".wxd").innerHTML=compact?"":`Feels like ${s.feels}${u} · H ${s.hi}${u} L ${s.lo}${u}<br>💧 ${s.rain??"–"}% rain · 💨 ${s.wind} km/h · 💦 ${s.hum}%`+(o.sun?`<br>🌅 ${s.rise} · 🌇 ${s.set}`:"");
      e.querySelector(".wxf").style.display=o.days&&!compact?"flex":"none";e.querySelector(".wxf").innerHTML=(s.days||[]).map(d=>`<div>${new Date(d.d+"T12:00").toLocaleDateString(undefined,{weekday:"short"})}<i>${wx(d.code)[0]}</i><b>${d.hi}${u}</b> ${d.lo}${u}</div>`).join("")}
     catch(x){e.querySelector(".wxt span").textContent=x.api&&x.message?x.message:"Install the Weather feature, or check the internet";e.querySelector(".wxd").textContent=""}}},
- crypto(w,e){const o=w.opts||{},cur=(o.cur||"usd").toUpperCase(),nm=(o.coin||"bitcoin");e.innerHTML=`<div class=cx><div class=cxh><span class=cxn></span><span class=cxs>…</span></div><div class=cxp><b>–</b><span class=cxc></span></div><svg viewBox="0 0 300 78" preserveAspectRatio="none"></svg><div class=cxr><i></i></div><div class=cxd>Loading…</div><div class=cxt></div></div>`;let ok=false;
+ crypto(w,e){const o=w.opts||{},cur=(o.cur||"usd").toUpperCase(),nm=(o.coin||"bitcoin"),qs="coin="+encodeURIComponent(nm)+"&cur="+cur.toLowerCase();
+   e.innerHTML=`<div class=cx><div class=cxh><span class=cxn></span><span><span class=cxl>● LIVE</span> <span class=cxs>…</span></span></div><div class=cxp><b>–</b><span class=cxc></span></div><svg viewBox="0 0 300 78" preserveAspectRatio="none"></svg><div class=cxr><i></i></div><div class=cxd>Loading…</div><div class=cxt></div></div>`;
+   let S=null,ref=0,shown=0,seen=0,heavy=false,busy=false;
    const $q=q=>e.querySelector(q),money=v=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:cur,maximumFractionDigits:v>=100?0:v>=1?2:5}).format(v)}catch(x){return cur+" "+Math.round(v)}},pc=v=>(v>=0?"+":"")+v.toFixed(1)+"%";
    const SIG={buy:"BUY ZONE",accumulate:"GETTING CHEAP",wait:"WAIT",hot:"OVERHEATED"};
-   e.tick=async c=>{if(ok?c%180:c%30)return;try{const r=await fetch("/api/x/crypto?coin="+encodeURIComponent(nm)+"&cur="+cur.toLowerCase()),s=await r.json();if(s.error||!r.ok)throw Object.assign(new Error(s.error||""),{api:1});ok=true;
-     $q(".cxn").textContent=nm[0].toUpperCase()+nm.slice(1)+" · "+cur;$q(".cxp b").textContent=money(s.price);const c24=$q(".cxc");c24.textContent=pc(s.ch24)+" 24h";c24.className="cxc "+(s.ch24>=0?"up":"dn");
-     const sg=$q(".cxs");sg.textContent=SIG[s.signal]||"";sg.className="cxs "+s.signal;
+   // everything that depends on the price: runs for the 3-minute chart refresh AND for every live tick
+   const paint=p=>{const c24=(p/ref-1)*100,b=$q(".cxp b");b.textContent=money(p);const c=$q(".cxc");c.textContent=pc(c24)+" 24h";c.className="cxc "+(c24>=0?"up":"dn");
+     if(shown&&p!==shown){b.classList.remove("fu","fd");void b.offsetWidth;b.classList.add(p>shown?"fu":"fd")}shown=p;
+     const lo=Math.min(S.lo30,p),hi=Math.max(S.hi30,p);$q(".cxr i").style.left=Math.max(2,Math.min(98,(hi===lo?0:(p-lo)/(hi-lo)*100)))+"%";
+     const tg=parseFloat(String(o.target||"").replace(/[^0-9.]/g,""));$q(".cxt").textContent=tg?(p<=tg?"🎯 Price is at or below your "+money(tg)+" alert":"🎯 Alert at "+money(tg)+" ("+((p/tg-1)*100).toFixed(1)+"% away)"):""};
+   const load=async()=>{const r=await fetch("/api/x/crypto?"+qs),s=await r.json();if(s.error||!r.ok)throw Object.assign(new Error(s.error||""),{api:1});S=s;ref=s.price/(1+s.ch24/100);heavy=true;
+     $q(".cxn").textContent=nm[0].toUpperCase()+nm.slice(1)+" · "+cur;const sg=$q(".cxs");sg.textContent=SIG[s.signal]||"";sg.className="cxs "+s.signal;
      const sp=o.range==="30"?s.spark30:s.spark7,mn=Math.min(...sp),mx=Math.max(...sp),f=i=>(i/(sp.length-1)*300).toFixed(1)+","+(72-(sp[i]-mn)/((mx-mn)||1)*66).toFixed(1),pts=sp.map((_,i)=>f(i)).join(" "),col=sp[sp.length-1]>=sp[0]?"#34d399":"#f87171";
      $q("svg").innerHTML=`<defs><linearGradient id="cg${w.id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><polygon points="0,78 ${pts} 300,78" fill="url(#cg${w.id})"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
-     $q(".cxr i").style.left=Math.max(2,Math.min(98,s.pos))+"%";
-     $q(".cxd").innerHTML=(o.detail===false?"":`30d: ${money(s.lo30)} – ${money(s.hi30)}<br>7d ${pc(s.ch7)} · 30d ${pc(s.ch30)}<br>`)+(s.why||[]).join(" · ");
-     const tg=parseFloat(String(o.target||"").replace(/[^0-9.]/g,""));$q(".cxt").textContent=tg?(s.price<=tg?"🎯 Price is at or below your "+money(tg)+" alert":"🎯 Alert at "+money(tg)+" ("+((s.price/tg-1)*100).toFixed(1)+"% away)"):""}
-    catch(x){$q(".cxd").textContent=x.api&&x.message?x.message:"Install the Crypto feature, or check the internet"}}},
+     $q(".cxd").innerHTML=(o.detail===false?"":`30d: ${money(s.lo30)} – ${money(s.hi30)}<br>7d ${pc(s.ch7)} · 30d ${pc(s.ch30)}<br>`)+(s.why||[]).join(" · ");seen=Date.now();paint(shown||s.price)};
+   const tickLive=async()=>{const r=await fetch("/api/x/crypto?live=1&"+qs),j=await r.json();if(!r.ok||j.error||!(j.price>0))throw 0;seen=j.at*1000;paint(j.price)};
+   e.tick=async c=>{
+     const l=$q(".cxl"),age=(Date.now()-seen)/1000;l.className="cxl"+(heavy&&age<30?"":" off");l.textContent=heavy&&age<30?"● LIVE":"● "+(heavy?"delayed "+Math.round(age/60)+"m":"offline");
+     if(busy)return;busy=true;
+     try{if(heavy?!(c%180):!(c%30)){try{await load()}catch(x){if(!heavy)$q(".cxd").textContent=x.api&&x.message?x.message:"Install the Crypto feature, or check the internet"}}
+       if(heavy&&!(c%5))try{await tickLive()}catch(x){}}finally{busy=false}}},
  phonebat(w,e){e.innerHTML="<div class=pbat><i>📱</i><div><b>–</b><small>Phone battery</small></div><div class=bt><i></i></div></div>";
    if(!navigator.getBattery){e.querySelector("small").textContent="Not available on this phone";return}
    navigator.getBattery().then(b=>{const u=()=>{const p=Math.round(b.level*100);e.firstChild.classList.toggle("low",p<=20&&!b.charging);e.querySelector("b").textContent=p+"%";e.querySelector("small").textContent=b.charging?"⚡ Charging":"On battery";e.querySelector(".bt i").style.width=p+"%"};
