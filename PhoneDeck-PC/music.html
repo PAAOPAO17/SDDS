@@ -290,7 +290,7 @@ syncUI();poll();setInterval(poll,700);requestAnimationFrame(frame);
 
 // swipe left = next song, swipe right = previous (all views). The screen follows the finger, flies off, and the new song slides in.
 (()=>{const R=document.documentElement;let x0,y0,dx,on,id;
-const free=e=>!e.target.closest("button,input,.seg,#sin .seg");
+const free=e=>!e.target.closest("button,input,.seg,.pdv,#bar,[data-noswipe]");   // not from the volume control, the top bar or the style buttons
 addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"&&e.button||!free(e))return;x0=e.clientX;y0=e.clientY;dx=0;on=0;id=e.pointerId});
 addEventListener("pointermove",e=>{if(id!==e.pointerId||x0==null)return;const mx=e.clientX-x0,my=e.clientY-y0;
  if(!on){if(Math.abs(mx)>14&&Math.abs(mx)>Math.abs(my)*1.4)on=1;else return}

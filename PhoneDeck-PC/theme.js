@@ -111,7 +111,7 @@ window.go=(url,kind)=>{const from=location.pathname,to=url.split("?")[0];let k=k
 // ---- slide down to leave an app and go home: pull the page down from anywhere that doesn't scroll, or from the top strip of the screen
 (()=>{const P=location.pathname;if(P==="/"||P==="/idle")return;let x0,y0,m,on,B=document.body;
 const scrolled=el=>{for(;el&&el.nodeType===1;el=el.parentElement){const o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll"||el===document.documentElement)&&el.scrollHeight>el.clientHeight+2&&el.scrollTop>0)return true}return false};
-addEventListener("touchstart",e=>{B=document.body;m=0;on=0;if(e.touches.length!==1||e.target.closest("input,select,textarea,[data-noswipe]")){x0=null;return}
+addEventListener("touchstart",e=>{B=document.body;m=0;on=0;if(e.touches.length!==1||e.target.closest("input,select,textarea,.pdv,[data-noswipe]")){x0=null;return}
  const t=e.touches[0];x0=t.clientX;y0=t.clientY;if(scrolled(e.target)&&y0>innerHeight*.28)x0=null},{passive:true});
 addEventListener("touchmove",e=>{if(x0==null)return;const t=e.touches[0],dx=t.clientX-x0,dy=t.clientY-y0;
  if(!m){if(Math.abs(dx)<12&&Math.abs(dy)<12)return;m=1;on=dy>0&&dy>Math.abs(dx)*1.4;if(!on){x0=null;return}}

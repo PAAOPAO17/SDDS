@@ -86,7 +86,7 @@ try{navigator.wakeLock.request("screen")}catch(e){}
 
 // swipe left / right on the deck to move to the next / previous page (Main, Controls, Apps...); the grid follows the finger and slides in
 (()=>{let x0,y0,dx,on,g=$("#grid");
-addEventListener("touchstart",e=>{x0=null;if(e.touches.length!==1||PGS.length<2||e.target.closest("#top,#volbar,input,[data-noswipe]"))return;x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;on=0},{passive:true});
+addEventListener("touchstart",e=>{x0=null;if(e.touches.length!==1||PGS.length<2||e.target.closest("#top,#volbar,.pdv,input,[data-noswipe]"))return;x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;on=0},{passive:true});
 addEventListener("touchmove",e=>{if(x0==null)return;const t=e.touches[0],mx=t.clientX-x0,my=t.clientY-y0;
  if(!on){if(Math.abs(mx)<12&&Math.abs(my)<12)return;if(Math.abs(mx)>Math.abs(my)*1.4)on=1;else{x0=null;return}}
  dx=mx;const i=PGS.indexOf(page),edge=(dx<0&&i>=PGS.length-1)||(dx>0&&i<=0);g.style.transition="none";g.style.transform=`translateX(${dx*(edge?.2:.6)}px)`;g.style.opacity=1-Math.min(Math.abs(dx)/900,.3)},{passive:true});
