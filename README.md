@@ -116,7 +116,7 @@ Drop one of these into Studio > Features:
 | 🎙️ | Voicemod | package | On |
 | 🔊 | Volume control | package | On |
 | ◐ | Interface | package | On |
-| 🔈 | Sound devices | package | On |
 | 📷 | Phone webcam | package | On |
 | 🌤️ | Weather | package | On |
+| 📡 | Connectivity | package | On |
 <!-- FEATURES:END -->

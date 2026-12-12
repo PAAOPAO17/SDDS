@@ -157,18 +157,6 @@
       }
     },
     {
-      "id": "pkg-audiodev",
-      "page": "Controls",
-      "label": "Sound devices",
-      "icon": "🔈",
-      "color": "#0ea5e9",
-      "feature": "pkg:audiodev",
-      "action": {
-        "type": "open",
-        "target": "/x/audiodev"
-      }
-    },
-    {
       "id": "pkg-webcam",
       "page": "Controls",
       "label": "Phone webcam",
@@ -178,6 +166,18 @@
       "action": {
         "type": "open",
         "target": "/x/webcam"
+      }
+    },
+    {
+      "id": "pkg-audiodev",
+      "page": "Controls",
+      "label": "Connectivity",
+      "icon": "📡",
+      "color": "#0ea5e9",
+      "feature": "pkg:audiodev",
+      "action": {
+        "type": "open",
+        "target": "/x/audiodev"
       }
     }
   ]

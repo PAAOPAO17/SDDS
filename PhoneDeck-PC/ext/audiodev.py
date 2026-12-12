@@ -1,7 +1,8 @@
-"""Sound devices, like Windows' Sound settings: see every output (speakers, headphones) and input (microphone) device and make one the default.
-GET ?act=list     POST ?act=set {id, flow: "out" | "in"}
-The Windows calls run in a small helper process (this same file), so a COM problem can never take PhoneDeck down."""
-import json, subprocess, sys, urllib.parse
+"""Connectivity: sound devices (like Windows' Sound settings), Wi-Fi, Bluetooth and everything plugged into / connected to this PC.
+GET ?act=list (sound)  POST ?act=set {id, flow: "out"|"in"}   GET ?act=wifi  POST ?act=wifi_connect {name} | wifi_disconnect
+GET ?act=bt   GET ?act=devices   POST ?act=open {page: "wifi"|"bt"|"sound"}
+The sound calls run in a small helper process (this same file), so a COM problem can never take PhoneDeck down."""
+import json, os, re, subprocess, sys, urllib.parse
 from pathlib import Path
 
 # ---------------------------------------------------------------- server side
@@ -14,13 +15,163 @@ def _helper(*args):
     if out.get("error"): raise RuntimeError(out["error"])
     return out
 
+def _run(args, timeout=20, env=None):
+    r = subprocess.run(args, capture_output=True, timeout=timeout, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return r.stdout.decode("utf-8", "replace") + ("" if r.returncode == 0 else r.stderr.decode("utf-8", "replace"))
+
+def _ps(script, env=None, timeout=25):
+    """Run PowerShell, return parsed JSON (always a list). `env` values reach the script as $env:NAME (never pasted into the code)."""
+    out = _run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
+                "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='SilentlyContinue'; " + script], timeout, {**os.environ, **(env or {})}).strip()
+    if not out: return []
+    j = json.loads(out); return j if isinstance(j, list) else [j]
+
+def _kv(line):
+    k, _, v = line.partition(":"); return k.strip(), v.strip()
+
+def wifi_parse(cur, nets, profs):
+    """Parse `netsh wlan` output (English Windows). -> dict"""
+    me = {}; blocks = re.split(r"\n\s*\n", cur.strip())      # one block per adapter (laptop card + USB dongle...)
+    for blk in sorted(blocks, key=lambda b: not re.search(r"State\s*:\s*connected", b)):
+        for ln in blk.splitlines():
+            k, v = _kv(ln)
+            if k in ("State", "SSID", "Signal", "Radio type", "Receive rate (Mbps)", "Name") and k not in me: me[k] = v
+        if me.get("State"): break
+    saved = {_kv(l)[1] for l in profs.splitlines() if "Profile" in l and ":" in l}
+    seen = {}; ssid = None
+    for ln in nets.splitlines():
+        k, v = _kv(ln)
+        if re.fullmatch(r"SSID \d+", k): ssid = v; seen.setdefault(ssid, {"name": v, "signal": 0, "auth": ""}) if v else None
+        elif ssid and k == "Authentication": seen[ssid]["auth"] = v
+        elif ssid and k == "Signal" and v.endswith("%"): seen[ssid]["signal"] = max(seen[ssid]["signal"], int(v[:-1] or 0))
+    on = me.get("State", "").lower() == "connected"
+    lst = sorted(seen.values(), key=lambda n: -n["signal"])
+    for n in lst: n["saved"] = n["name"] in saved; n["current"] = on and n["name"] == me.get("SSID")
+    return {"radio": bool(me) , "connected": on, "ssid": me.get("SSID", "") if on else "", "signal": int((me.get("Signal") or "0%").rstrip("%") or 0) if on else 0,
+            "rate": me.get("Receive rate (Mbps)", "") if on else "", "networks": lst}
+
+def wifi_list():
+    cur = _run(["netsh", "wlan", "show", "interfaces"])
+    if "There is no wireless interface" in cur or not cur.strip(): return {"radio": False, "connected": False, "networks": []}
+    w = wifi_parse(cur, _run(["netsh", "wlan", "show", "networks", "mode=bssid"]), _run(["netsh", "wlan", "show", "profiles"]))
+    try: w["power"] = radio("wifi")["on"]
+    except Exception: w["power"] = None      # unknown: the page then hides the switch
+    return w
+
+def bt_list():
+    rows = _ps(r"""$k='{83DA6326-97A6-4088-9453-A1923F573B29} 15';
+$all=@(Get-PnpDevice -Class Bluetooth);
+$dev=@($all | ? { $_.InstanceId -match '^BTH(ENUM|LE)\\DEV_' } | % { $c=(Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName $k).Data; [pscustomobject]@{name=$_.FriendlyName;conn=(($_.Status -eq 'OK') -and ($c -eq $true))} });
+$ad=@($all | ? { $_.InstanceId -notmatch '^BTH' });
+@{adapter=($ad.Count -gt 0);adapterOn=(@($ad | ? { $_.Status -eq 'OK' }).Count -gt 0);devices=$dev} | ConvertTo-Json -Depth 4 -Compress""")
+    r = rows[0] if rows else {}; seen = {}
+    for d in r.get("devices") or []:
+        n = d.get("name") or ""
+        if n and (n not in seen or d.get("conn")): seen[n] = bool(d.get("conn"))
+    try: pw = radio("bt")
+    except Exception: pw = {"found": False, "on": None}
+    power = pw["on"] if pw["found"] else (bool(r.get("adapterOn")) if r.get("adapter") else None)   # adapter switched off in Device Manager = off
+    return {"adapter": bool(r.get("adapter")) or pw["found"], "power": power, "devices": sorted(({"name": n, "connected": c} for n, c in seen.items()), key=lambda d: (not d["connected"], d["name"].lower()))}
+
+_NOISE = re.compile(r"Root Hub|Composite Device|Host Controller|Enumerator|Generic USB Hub|Generic SuperSpeed", re.I)
+_GROUPS = [("Monitor", "Displays"), ("Keyboard", "Keyboards"), ("Mouse", "Mice"), ("Camera", "Cameras"), ("Image", "Cameras"), ("DiskDrive", "Drives"),
+           ("Printer", "Printers"), ("WPD", "Phones and portable devices"), ("USB", "Other USB devices")]
+
+def devices_list():
+    rows = _ps("""@(Get-PnpDevice -PresentOnly -Status OK | ? { @('Monitor','Keyboard','Mouse','Camera','Image','DiskDrive','Printer','WPD','USB') -contains $_.Class } | select Class,FriendlyName) | ConvertTo-Json -Compress""")
+    out = []; mine = {}
+    for r in rows:
+        n = (r.get("FriendlyName") or "").strip()
+        if n and not _NOISE.search(n): mine.setdefault(r.get("Class"), set()).add(n)
+    for cls, title in _GROUPS:
+        items = sorted(mine.get(cls, ()))
+        g = next((x for x in out if x["title"] == title), None)
+        if items:
+            if g: g["items"] += [{"name": i} for i in items]
+            else: out.append({"title": title, "items": [{"name": i} for i in items]})
+    nics = _ps("""@(Get-NetAdapter | ? { $_.Status -eq 'Up' } | select Name,InterfaceDescription,LinkSpeed) | ConvertTo-Json -Compress""")
+    if nics: out.append({"title": "Network adapters in use", "items": [{"name": n.get("Name") or "", "sub": f"{n.get('InterfaceDescription','')} - {n.get('LinkSpeed','')}"} for n in nics]})
+    lan = []
+    for ln in _run(["arp", "-a"]).splitlines():
+        m = re.match(r"\s*(\d+\.\d+\.\d+\.\d+)\s+([0-9a-f]{2}(?:-[0-9a-f]{2}){5})\s+dynamic", ln, re.I)
+        if m: lan.append({"name": m.group(1), "sub": m.group(2).upper().replace("-", ":")})
+    if lan: out.append({"title": "Other devices on your network (seen recently)", "items": lan})
+    return out
+
+_RADIO = r"""Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$at=([System.WindowsRuntimeSystemExtensions].GetMethods() | ? { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+function Await($op,$t){ $n=$at.MakeGenericMethod($t).Invoke($null,@($op)); $n.Wait(-1) | Out-Null; $n.Result }
+[void][Windows.Devices.Radios.Radio,Windows.System.Devices,ContentType=WindowsRuntime]
+[void][Windows.Devices.Radios.RadioAccessStatus,Windows.System.Devices,ContentType=WindowsRuntime]
+[void](Await ([Windows.Devices.Radios.Radio]::RequestAccessAsync()) ([Windows.Devices.Radios.RadioAccessStatus]))
+function Get-R { @((Await ([Windows.Devices.Radios.Radio]::GetRadiosAsync()) ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]])) | ? { $_.Kind.ToString() -eq $env:PD_KIND }) }
+$rs=Get-R; $st=''
+if ($env:PD_STATE) { foreach ($x in $rs) { $st=(Await ($x.SetStateAsync($env:PD_STATE)) ([Windows.Devices.Radios.RadioAccessStatus])).ToString() }; $rs=Get-R }
+@{found=($rs.Count -gt 0); on=(@($rs | ? { $_.State.ToString() -eq 'On' }).Count -gt 0); status=$st} | ConvertTo-Json -Compress"""
+
+def _radio_once(kind, on=None):
+    r = _ps(_RADIO, {"PD_KIND": {"wifi": "WiFi", "bt": "Bluetooth"}[kind], "PD_STATE": "" if on is None else ("On" if on else "Off")}, 40)
+    return r[0] if r else {"found": False, "on": False, "status": ""}
+
+def _bt_adapter_on():
+    """Turning Bluetooth off can switch the whole adapter off in Device Manager (USB dongles do this): switch it back on. Needs administrator."""
+    _ps(r"""Get-PnpDevice -Class Bluetooth | ? { $_.InstanceId -notmatch '^BTH' -and $_.Status -ne 'OK' } | % { Enable-PnpDevice -InstanceId $_.InstanceId -Confirm:$false }; Start-Sleep 3""", None, 30)
+
+def radio(kind, on=None):
+    """Wi-Fi / Bluetooth radio of every adapter (USB dongles included), like the switches in Windows' quick settings. -> {found, on, status}"""
+    r = _radio_once(kind, on)
+    if on and kind == "bt" and not r.get("on"):      # the radio vanished or stayed off: wake the adapter itself, then ask again
+        _bt_adapter_on(); r = _radio_once(kind, True)
+    return r
+
+def bt_toggle(name, on):
+    """Drop or reconnect one paired device by disabling/enabling its Bluetooth entries in Device Manager. Needs PhoneDeck running as administrator."""
+    r = _ps(r"""$out=@{ok=0;error=''}
+try { $d=@(Get-PnpDevice -Class Bluetooth -ErrorAction Stop | ? { $_.InstanceId -match '^BTH(ENUM|LE)\\DEV_' -and $_.FriendlyName -eq $env:PD_NAME })
+if (-not $d.Count) { @{ok=0;error='device not found'} | ConvertTo-Json -Compress; exit }
+$addr=@($d | % { if ($_.InstanceId -match 'DEV_([0-9A-Fa-f]{12})') { $Matches[1] } } | Select-Object -Unique)
+$nodes=@(Get-PnpDevice | ? { $id=$_.InstanceId; $id -match '^BTH' -and ($addr | ? { $id -match $_ }) })
+$on=($env:PD_ON -eq '1')
+foreach ($n in $nodes) { try { if (-not $on) { if ($n.Status -eq 'OK') { Disable-PnpDevice -InstanceId $n.InstanceId -Confirm:$false -ErrorAction Stop; $out.ok++ } } elseif ($n.Status -ne 'OK') { Enable-PnpDevice -InstanceId $n.InstanceId -Confirm:$false -ErrorAction Stop; $out.ok++ } } catch { $out.error=$_.Exception.Message } }
+if ($on -and $out.ok -eq 0 -and -not $out.error) { foreach ($n in $nodes) { try { Disable-PnpDevice -InstanceId $n.InstanceId -Confirm:$false -ErrorAction Stop; Start-Sleep 1; Enable-PnpDevice -InstanceId $n.InstanceId -Confirm:$false -ErrorAction Stop; $out.ok++ } catch { $out.error=$_.Exception.Message } } }
+} catch { $out.error=$_.Exception.Message }
+$out | ConvertTo-Json -Compress""", {"PD_NAME": name, "PD_ON": "1" if on else "0"}, 40)
+    r = r[0] if r else {"ok": 0, "error": "no answer from Windows"}
+    if not r.get("ok"):
+        e = r.get("error") or "nothing to change"
+        raise RuntimeError(("Needs administrator: use Run as administrator.bat. " if re.search(r"denied|privilege|administrator|0x80", e, re.I) else "") + e[:140])
+
+_PAGES = {"wifi": "ms-settings:network-wifi", "bt": "ms-settings:bluetooth", "sound": "ms-settings:sound"}
+
 def handle(h, method):
     act = urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query).get("act", ["list"])[0]
     try:
+        b = json.loads(h.rfile.read(int(h.headers.get("Content-Length") or 0)) or b"{}") if method == "POST" else {}
         if act == "set" and method == "POST":
-            b = json.loads(h.rfile.read(int(h.headers.get("Content-Length") or 0)) or b"{}")
             if b.get("flow") not in ("out", "in") or not b.get("id"): return h.send('{"ok":false,"error":"bad request"}', code=400)
             _helper("set", b["flow"], b["id"])
+        elif act == "wifi": return h.send(json.dumps({"ok": True, **wifi_list()}))
+        elif act == "wifi_connect" and method == "POST":
+            name = str(b.get("name") or "")
+            if not name or '"' in name: return h.send('{"ok":false,"error":"bad request"}', code=400)
+            o = _run(["netsh", "wlan", "connect", "name=" + name]).strip()
+            if "success" not in o.lower(): raise RuntimeError(o[-200:] or "could not connect (is this network saved on the PC?)")
+            import time; time.sleep(2.5); return h.send(json.dumps({"ok": True, **wifi_list()}))
+        elif act == "wifi_disconnect" and method == "POST": _run(["netsh", "wlan", "disconnect"]); return h.send(json.dumps({"ok": True, **wifi_list()}))
+        elif act == "radio" and method == "POST":
+            if b.get("kind") not in ("wifi", "bt"): return h.send('{"ok":false,"error":"bad request"}', code=400)
+            r = radio(b["kind"], bool(b.get("on"))); import time; time.sleep(1.5)
+            if bool(b.get("on")) and not r.get("on"): raise RuntimeError("Windows would not turn it on (" + (r.get("status") or "no answer") + "). Try Open Windows settings, or run PhoneDeck as administrator.")
+            return h.send(json.dumps({"ok": True, **(wifi_list() if b["kind"] == "wifi" else bt_list())}))
+        elif act == "bt_toggle" and method == "POST":
+            if not b.get("name"): return h.send('{"ok":false,"error":"bad request"}', code=400)
+            bt_toggle(str(b["name"]), bool(b.get("on"))); import time; time.sleep(2)
+            return h.send(json.dumps({"ok": True, **bt_list()}))
+        elif act == "bt": return h.send(json.dumps({"ok": True, **bt_list()}))
+        elif act == "devices": return h.send(json.dumps({"ok": True, "groups": devices_list()}))
+        elif act == "open" and method == "POST":
+            if b.get("page") not in _PAGES: return h.send('{"ok":false,"error":"bad request"}', code=400)
+            os.startfile(_PAGES[b["page"]]); return h.send('{"ok":true}')
         h.send(json.dumps({"ok": True, **_helper("list")}))
     except Exception as e:
         h.send(json.dumps({"ok": False, "error": str(e)}))

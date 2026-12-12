@@ -43,17 +43,6 @@
   ]
  },
  {
-  "id": "pkg:audiodev",
-  "kind": "package",
-  "label": "Sound devices",
-  "icon": "🔈",
-  "path": "/x/audiodev",
-  "files": [
-   "pages/audiodev.html",
-   "ext/audiodev.py"
-  ]
- },
- {
   "id": "pkg:webcam",
   "kind": "package",
   "label": "Phone webcam",
@@ -72,6 +61,17 @@
   "path": "",
   "files": [
    "ext/weather.py"
+  ]
+ },
+ {
+  "id": "pkg:audiodev",
+  "kind": "package",
+  "label": "Connectivity",
+  "icon": "📡",
+  "path": "/x/audiodev",
+  "files": [
+   "pages/audiodev.html",
+   "ext/audiodev.py"
   ]
  }
 ]
