@@ -1,13 +1,12 @@
 [
  {
-  "id": "pkg:monitor",
+  "id": "pkg:weather",
   "kind": "package",
-  "label": "Second monitor",
-  "icon": "🖥️",
-  "path": "/x/monitor",
+  "label": "Weather",
+  "icon": "🌤️",
+  "path": "",
   "files": [
-   "pages/monitor.html",
-   "ext/monitor.py"
+   "ext/weather.py"
   ]
  },
  {
@@ -22,14 +21,14 @@
   ]
  },
  {
-  "id": "pkg:volume",
+  "id": "pkg:monitor",
   "kind": "package",
-  "label": "Volume control",
-  "icon": "🔊",
-  "path": "",
+  "label": "PC screen / second monitor",
+  "icon": "🖥️",
+  "path": "/x/monitor",
   "files": [
-   "ext/volume.py",
-   "pages/volume.js"
+   "pages/monitor.html",
+   "ext/monitor.py"
   ]
  },
  {
@@ -40,6 +39,17 @@
   "path": "/x/uimode",
   "files": [
    "pages/uimode.html"
+  ]
+ },
+ {
+  "id": "pkg:volume",
+  "kind": "package",
+  "label": "Volume control",
+  "icon": "🔊",
+  "path": "",
+  "files": [
+   "ext/volume.py",
+   "pages/volume.js"
   ]
  },
  {
@@ -54,13 +64,25 @@
   ]
  },
  {
-  "id": "pkg:weather",
+  "id": "pkg:diag",
   "kind": "package",
-  "label": "Weather",
-  "icon": "🌤️",
-  "path": "",
+  "label": "Diagnose",
+  "icon": "🩺",
+  "path": "/x/diag",
   "files": [
-   "ext/weather.py"
+   "pages/diag.html",
+   "ext/diag.py"
+  ]
+ },
+ {
+  "id": "pkg:crypto",
+  "kind": "package",
+  "label": "Crypto",
+  "icon": "₿",
+  "path": "/x/crypto",
+  "files": [
+   "pages/crypto.html",
+   "ext/crypto.py"
   ]
  },
  {
@@ -75,13 +97,13 @@
   ]
  },
  {
-  "id": "pkg:crypto",
+  "id": "pkg:notifs",
   "kind": "package",
-  "label": "Crypto",
-  "icon": "₿",
+  "label": "Phone notifications",
+  "icon": "🔔",
   "path": "",
   "files": [
-   "ext/crypto.py"
+   "ext/notifs.py"
   ]
  }
 ]

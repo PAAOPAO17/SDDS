@@ -112,12 +112,14 @@ Drop one of these into Studio > Features:
 | 📺 | TV remote | Built-in | On |
 | 🌙 | Idle screen | Built-in | On |
 | 🔊 | Phone speaker audio | Built-in | On |
-| 🖥️ | Second monitor | package | On |
-| 🎙️ | Voicemod | package | On |
-| 🔊 | Volume control | package | On |
-| ◐ | Interface | package | On |
-| 📷 | Phone webcam | package | On |
 | 🌤️ | Weather | package | On |
-| 📡 | Connectivity | package | On |
+| 🎙️ | Voicemod | package | On |
+| 🖥️ | PC screen / second monitor | package | On |
+| ◐ | Interface | package | On |
+| 🔊 | Volume control | package | On |
+| 📷 | Phone webcam | package | On |
+| 🩺 | Diagnose | package | On |
 | ₿ | Crypto | package | On |
+| 📡 | Connectivity | package | On |
+| 🔔 | Phone notifications | package | On |
 <!-- FEATURES:END -->

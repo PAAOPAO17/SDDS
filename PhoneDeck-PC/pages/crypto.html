@@ -1,0 +1,54 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Crypto</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/theme.js"></script>
+<style>
+body{margin:0;height:100vh;display:grid;grid-template-columns:42% 1fr;gap:14px;padding:max(16px,env(safe-area-inset-top)) 18px 14px;box-sizing:border-box;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
+.l,.r{background:var(--s1);border-radius:24px;padding:16px 18px;display:flex;flex-direction:column;min-height:0}
+.top{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+select,input{background:var(--s2);color:var(--text);border:0;border-radius:10px;padding:7px 9px;font:inherit;font-size:13px}
+.live{margin-left:auto;font-size:11px;font-weight:800;color:#34d399;animation:b 2s infinite}.live.off{color:var(--muted);animation:none}@keyframes b{50%{opacity:.45}}
+.p{white-space:nowrap;font-size:clamp(28px,6.4vw,60px);font-weight:800;letter-spacing:-.02em;line-height:1.05;margin-top:10px}.p.fu{animation:fu .9s}.p.fd{animation:fd .9s}
+@keyframes fu{0%{color:#34d399}}@keyframes fd{0%{color:#f87171}}
+.c{font-size:18px;font-weight:700}.up{color:#34d399}.dn{color:#f87171}
+.sg{align-self:flex-start;margin-top:10px;font-weight:800;letter-spacing:.06em;font-size:14px;padding:6px 14px;border-radius:999px;background:var(--s2);color:var(--muted)}
+.sg.buy{background:#34d399;color:#04130c;animation:pu 1.6s infinite}.sg.accumulate{background:color-mix(in srgb,#34d399 30%,var(--s2));color:#6ee7b7}.sg.hot{background:color-mix(in srgb,#f87171 35%,var(--s2));color:#fca5a5}
+@keyframes pu{0%{box-shadow:0 0 0 0 #34d39999}100%{box-shadow:0 0 0 12px #34d39900}}
+.why{color:var(--muted);font-size:13px;line-height:1.55;margin-top:10px}.al{margin-top:auto;display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px}.al input{width:110px}.hit{color:#fbbf24;font-weight:700;font-size:13px;margin-top:6px;min-height:16px}
+.r .tabs{display:flex;gap:6px}.r .tabs button{background:var(--s2);color:var(--muted);border:0;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;font-weight:700}.r .tabs button.on{background:var(--accent,#f7931a);color:#111}
+svg{flex:1;min-height:0;width:100%;margin:10px 0}.bar{height:7px;border-radius:4px;background:linear-gradient(90deg,#34d399,var(--s2) 50%,#f87171);position:relative;margin:4px 0 8px}.bar i{position:absolute;top:-4px;width:4px;height:15px;border-radius:2px;background:var(--text);transform:translateX(-50%)}
+.st span:last-child{margin-right:36px}.st{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}.st b{color:var(--text);font-size:14px;display:block}
+</style></head><body>
+<div class=l>
+ <div class=top><select id=coin><option value=bitcoin>Bitcoin<option value=ethereum>Ethereum<option value=solana>Solana<option value=binancecoin>BNB<option value=ripple>XRP<option value=dogecoin>Dogecoin</select>
+  <select id=cur><option value=usd>USD<option value=php>PHP<option value=eur>EUR<option value=jpy>JPY<option value=gbp>GBP</select><span class="live off" id=live>● …</span></div>
+ <div class=p id=p>–</div><div class=c id=c></div><div class=sg id=sg>…</div><div class=why id=why>Loading…</div>
+ <div class=hit id=hit></div>
+ <div class=al>🎯 Alert at or below <input id=tg inputmode=decimal placeholder="price"></div>
+</div>
+<div class=r>
+ <div class=tabs><button data-r=7 class=on>7 days</button><button data-r=30>30 days</button></div>
+ <svg id=ch viewBox="0 0 400 140" preserveAspectRatio="none"></svg>
+ <div class=bar><i id=mk></i></div>
+ <div class=st><span>30d low<b id=lo>–</b></span><span>RSI<b id=rsi>–</b></span><span>vs 20d avg<b id=vs>–</b></span><span style="text-align:right">30d high<b id=hi>–</b></span></div>
+</div>
+<script>
+const $=q=>document.querySelector(q),LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
+let S=null,ref=0,shown=0,seen=0,rng=+LS("cx_r")||7;$("#coin").value=LS("cx_coin")||"bitcoin";$("#cur").value=LS("cx_cur")||"usd";$("#tg").value=LS("cx_tg")||"";
+const qs=()=>"coin="+$("#coin").value+"&cur="+$("#cur").value,money=v=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:$("#cur").value.toUpperCase(),maximumFractionDigits:v>=100?0:v>=1?2:5}).format(v)}catch(e){return Math.round(v)}},pc=v=>(v>=0?"+":"")+v.toFixed(1)+"%";
+const SIG={buy:"BUY ZONE",accumulate:"GETTING CHEAP",wait:"WAIT",hot:"OVERHEATED"};
+function paint(p){const c=(p/ref-1)*100,b=$("#p");b.textContent=money(p);b.style.fontSize="";for(let f=parseFloat(getComputedStyle(b).fontSize);b.scrollWidth>b.parentElement.clientWidth-36&&f>18;)b.style.fontSize=(f-=2)+"px";$("#c").textContent=pc(c)+" 24h";$("#c").className="c "+(c>=0?"up":"dn");
+ if(shown&&p!==shown){b.classList.remove("fu","fd");void b.offsetWidth;b.classList.add(p>shown?"fu":"fd")}shown=p;
+ const lo=Math.min(S.lo30,p),hi=Math.max(S.hi30,p);$("#mk").style.left=Math.max(1,Math.min(99,(hi==lo?0:(p-lo)/(hi-lo)*100)))+"%";
+ const tg=parseFloat(($("#tg").value||"").replace(/[^0-9.]/g,""));$("#hit").textContent=tg?(p<=tg?"🎯 At or below your "+money(tg)+" alert!":"🎯 "+((p/tg-1)*100).toFixed(1)+"% above your alert"):""}
+function chart(){const sp=rng==30?S.spark30:S.spark7,mn=Math.min(...sp),mx=Math.max(...sp),pts=sp.map((v,i)=>(i/(sp.length-1)*400).toFixed(1)+","+(132-(v-mn)/((mx-mn)||1)*124).toFixed(1)).join(" "),col=sp[sp.length-1]>=sp[0]?"#34d399":"#f87171";
+ $("#ch").innerHTML=`<defs><linearGradient id=g x1=0 x2=0 y1=0 y2=1><stop offset=0 stop-color="${col}" stop-opacity=.35 /><stop offset=1 stop-color="${col}" stop-opacity=0 /></linearGradient></defs><polygon points="0,140 ${pts} 400,140" fill="url(#g)"/><polyline points="${pts}" fill=none stroke="${col}" stroke-width=3 stroke-linejoin=round vector-effect=non-scaling-stroke />`}
+async function load(){try{const r=await fetch("/api/x/crypto?"+qs()),s=await r.json();if(!r.ok||s.error)throw s.error||"error";S=s;ref=s.price/(1+s.ch24/100);
+  const sg=$("#sg");sg.textContent=SIG[s.signal];sg.className="sg "+s.signal;$("#why").textContent=(s.why||[]).join(" · ");$("#lo").textContent=money(s.lo30);$("#hi").textContent=money(s.hi30);$("#rsi").textContent=s.rsi==null?"–":Math.round(s.rsi);$("#vs").textContent=pc(s.vs);chart();seen=Date.now();paint(shown||s.price)}
+ catch(e){if(!S)$("#why").textContent=(typeof e=="string"&&e)||"Install the Crypto feature, or check the internet"}}
+async function tick(){try{const j=await(await fetch("/api/x/crypto?live=1&"+qs())).json();if(j.price>0&&S){seen=j.at*1000;paint(j.price)}}catch(e){}}
+setInterval(()=>{const a=(Date.now()-seen)/1000,l=$("#live");l.className="live"+(S&&a<30?"":" off");l.textContent=S&&a<30?"● LIVE":S?"● delayed":"● …"},1000);
+const reset=()=>{S=null;shown=0;seen=0;$("#p").textContent="–";$("#c").textContent="";$("#why").textContent="Loading…";load()};
+$("#coin").onchange=()=>{LS("cx_coin",$("#coin").value);reset()};$("#cur").onchange=()=>{LS("cx_cur",$("#cur").value);reset()};
+$("#tg").oninput=()=>{LS("cx_tg",$("#tg").value);if(S)paint(shown)};
+document.querySelectorAll(".tabs button").forEach(b=>{b.classList.toggle("on",+b.dataset.r===rng);b.onclick=()=>{rng=+b.dataset.r;LS("cx_r",rng);document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));if(S)chart()}});
+load();setInterval(load,180000);setInterval(tick,5000);
+</script></body></html>

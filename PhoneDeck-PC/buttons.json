@@ -179,6 +179,45 @@
         "type": "open",
         "target": "/x/audiodev"
       }
+    },
+    {
+      "id": "pkg-monitor",
+      "page": "Apps",
+      "label": "PC screen / second monitor",
+      "icon": "🖥️",
+      "color": "#38bdf8",
+      "feature": "pkg:monitor",
+      "action": {
+        "type": "open",
+        "target": "/x/monitor"
+      },
+      "img": "/icons/pkgmonitor_1797062560.png"
+    },
+    {
+      "id": "pkg-diag",
+      "page": "Apps",
+      "label": "Diagnose",
+      "icon": "🩺",
+      "color": "#14b8a6",
+      "feature": "pkg:diag",
+      "action": {
+        "type": "open",
+        "target": "/x/diag"
+      },
+      "img": "/icons/pkgdiag_1797062560.png"
+    },
+    {
+      "id": "pkg-crypto",
+      "page": "Apps",
+      "label": "Crypto",
+      "icon": "₿",
+      "color": "#f7931a",
+      "feature": "pkg:crypto",
+      "action": {
+        "type": "open",
+        "target": "/x/crypto"
+      },
+      "img": "/icons/pkgcrypto_1797062560.png"
     }
   ]
 }
