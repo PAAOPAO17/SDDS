@@ -86,25 +86,39 @@ const css=document.createElement("style");
 css.textContent=`@keyframes pdFwd{from{opacity:0;transform:translateX(8%)}to{opacity:1;transform:none}}
 @keyframes pdBack{from{opacity:0;transform:translateX(-8%)}to{opacity:1;transform:none}}
 @keyframes pdFade{from{opacity:0}to{opacity:1}}
+@keyframes pdHome{from{opacity:0;transform:scale(1.07) translateY(-3%)}to{opacity:1;transform:none}}
 @keyframes pdToIdle{from{opacity:0;transform:scale(1.1);filter:blur(12px)}to{opacity:1;transform:none;filter:none}}
 @keyframes pdFromIdle{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
 html[data-enter=fwd] body{animation:pdFwd .4s cubic-bezier(.2,.8,.2,1) both}
 html[data-enter=back] body{animation:pdBack .4s cubic-bezier(.2,.8,.2,1) both}
 html[data-enter=fade] body{animation:pdFade .35s ease-out both}
+html[data-enter=down] body{animation:pdHome .45s cubic-bezier(.2,.8,.2,1) both}
 html[data-enter=toidle] body{animation:pdToIdle .8s cubic-bezier(.2,.7,.2,1) both}
 html[data-enter=fromidle] body{animation:pdFromIdle .5s cubic-bezier(.2,.8,.2,1) both}
 body.leaving{transition:opacity .26s ease-in,transform .26s ease-in,filter .26s ease-in;opacity:0}
 body.l-fwd{transform:translateX(-7%)}body.l-back{transform:translateX(7%)}
+body.l-down{transition-duration:.22s;transform:translateY(16%) scale(.9)}
 body.l-toidle{transition-duration:.45s;transform:scale(.88);filter:blur(10px)}
 body.l-fromidle{transition-duration:.32s;transform:scale(1.14);filter:blur(8px)}`;
 document.head.append(css);
 const ORDER=["/","/music","/files","/tv","/edit"];
-window.go=url=>{const from=location.pathname,to=url.split("?")[0];let k="fade";
-  if(to==="/idle")k="toidle";else if(from==="/idle")k="fromidle";
+window.go=(url,kind)=>{const from=location.pathname,to=url.split("?")[0];let k=kind||"fade";
+  if(kind){}else if(to==="/idle")k="toidle";else if(from==="/idle")k="fromidle";
   else{const a=ORDER.indexOf(from),b=ORDER.indexOf(to);if(a>=0&&b>=0)k=b>a?"fwd":"back"}
   try{sessionStorage.pdEnter=k}catch(e){}
   document.body.classList.add("leaving","l-"+k);
-  setTimeout(()=>{location.href=url},k==="toidle"?440:250)};
+  setTimeout(()=>{location.href=url},k==="toidle"?440:k==="down"?230:250)};
+// ---- slide down to leave an app and go home: pull the page down from anywhere that doesn't scroll, or from the top strip of the screen
+(()=>{const P=location.pathname;if(P==="/"||P==="/idle")return;let x0,y0,m,on,B=document.body;
+const scrolled=el=>{for(;el&&el.nodeType===1;el=el.parentElement){const o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll"||el===document.documentElement)&&el.scrollHeight>el.clientHeight+2&&el.scrollTop>0)return true}return false};
+addEventListener("touchstart",e=>{B=document.body;m=0;on=0;if(e.touches.length!==1||e.target.closest("input,select,textarea,[data-noswipe]")){x0=null;return}
+ const t=e.touches[0];x0=t.clientX;y0=t.clientY;if(scrolled(e.target)&&y0>innerHeight*.28)x0=null},{passive:true});
+addEventListener("touchmove",e=>{if(x0==null)return;const t=e.touches[0],dx=t.clientX-x0,dy=t.clientY-y0;
+ if(!m){if(Math.abs(dx)<12&&Math.abs(dy)<12)return;m=1;on=dy>0&&dy>Math.abs(dx)*1.4;if(!on){x0=null;return}}
+ if(!on)return;if(e.cancelable)e.preventDefault();B.style.transition="none";B.style.transform=`translateY(${dy*.55}px) scale(${1-Math.min(dy/1800,.07)})`;B.style.opacity=1-Math.min(dy/900,.4)},{passive:false});
+const end=e=>{if(x0==null||!on){x0=null;return}const dy=(e.changedTouches?e.changedTouches[0].clientY:y0)-y0;x0=null;B.style.transition="";B.style.transform="";B.style.opacity="";
+ if(dy>110)go("/","down");else B.animate([{transform:`translateY(${dy*.55}px)`},{transform:"none"}],{duration:260,easing:"cubic-bezier(.2,1.4,.4,1)"})};
+addEventListener("touchend",end);addEventListener("touchcancel",end)})();
 // ---- icons
 const svg=p=>'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor">'+p+'</svg>';
 const SPK='<path d="M4 9v6h4l5 5V4L8 9H4z"/>',ST='fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"';
