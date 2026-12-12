@@ -31,11 +31,11 @@ button{border:0;background:none;color:var(--text);font-size:24px;display:flex;al
 .w{--p:0;display:inline-block;margin-right:.26em;background:linear-gradient(90deg,var(--text) calc(var(--p)*100%),var(--dim,#ffffff55) calc(var(--p)*100%));
  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
 .past .w{--p:1}
-/* tools: lyric style + sync nudge */
-#tools{position:absolute;top:2px;left:0;right:0;display:flex;gap:8px;justify-content:space-between;z-index:3;pointer-events:none}
-.seg{display:flex;background:#ffffff14;border-radius:999px;padding:3px;pointer-events:auto;align-items:center;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.seg button{font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;color:var(--muted)}
-.seg button.on{background:var(--accent);color:var(--on)}.seg span{font-size:12px;font-weight:700;padding:0 6px;min-width:46px;text-align:center;font-variant-numeric:tabular-nums}
+/* tools: lyric style */
+#tools{position:absolute;top:2px;left:0;right:0;display:flex;gap:8px;justify-content:center;z-index:3;pointer-events:none}
+.seg{display:flex;gap:2px;background:#ffffff0f;border:1px solid #ffffff12;border-radius:999px;padding:3px;pointer-events:auto;align-items:center;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.seg button{font-size:12px;font-weight:600;letter-spacing:.02em;padding:6px 14px;border-radius:999px;color:var(--muted);transition:background .2s,color .2s}
+.seg button.on{background:#ffffff24;color:var(--text)}
 #ctl{flex:none;padding-top:6px}
 .sk{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:26px;background:none;margin:0}
@@ -67,7 +67,7 @@ body[data-flow=spotify] #lyr p{text-align:left;font-size:clamp(27px,8.2vw,40px);
 body[data-flow=spotify] #lyr p.pl,body[data-flow=spotify] #lyr p.nl{font-size:18px;font-weight:500}
 body[data-flow=focus] #lyr p{text-align:center;transform-origin:center;font-size:clamp(16px,4.6vw,22px);font-weight:600;opacity:.25!important}
 body[data-flow=focus] #lyr p.on{font-size:clamp(30px,9vw,46px);font-weight:900;opacity:1!important}
-#sty #flook{margin-left:4px;border-left:1px solid #ffffff22;border-radius:0 999px 999px 0;white-space:nowrap}
+#sty #flook{margin-left:2px;padding-left:12px;position:relative;white-space:nowrap;opacity:.8}#sty #flook:before{content:'';position:absolute;left:0;top:25%;height:50%;width:1px;background:#ffffff22}
 #stage{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;opacity:0;pointer-events:none;transform:scale(1.08);
  transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.2,1);padding:max(env(safe-area-inset-top),20px) 26px max(env(safe-area-inset-bottom),20px)}
 body[data-m=stage] #stage,body[data-m=amb] #stage{opacity:1;pointer-events:auto;transform:none}
@@ -117,7 +117,7 @@ body[data-m=amb] #sft{position:absolute;left:0;right:0;margin:0;bottom:calc(50vh
  <div id="peek"></div>
  <div id="lywrap"><div id="tools">
    <div class="seg" id="sty"><button data-s="auto">Auto</button><button data-s="flow">Flow</button><button data-s="stage">Stage</button><button id="flook">Classic</button></div>
-   <div class="seg"><button id="tap" title="Tap the moment you hear a line start">⏱ Sync</button><button id="early">Early</button><span id="ov" title="Tap to use this timing for every song">0.00s</span><button id="late">Late</button></div></div>
+</div>
   <div id="lyr"></div></div>
  <div id="ctl"><div class="sk"><span id="tc">0:00</span><input type="range" id="sk" min="0" max="1000" value="0"><span id="td">0:00</span></div>
   <div class="bt"><button id="pv"></button><button id="pp"></button><button id="nx"></button></div></div>
@@ -136,7 +136,9 @@ const E={sk:$("#sk"),tc:$("#tc"),td:$("#td"),lyr:$("#lyr"),sc:$("#sc"),sg:$("#sg
 let est=0,tEst=0,off=0,drag=false,lastArt="",artTok=0,lvRaw=0,lvAvg=0,lvS=0,beat=0,lvSeen=0,fN=0,lastSec=-1;
 // one lyric delay per OUTPUT (each Bluetooth speaker / headphone / the phone's own speaker has its own latency); it follows the PC's current output automatically
 const devKey=()=>window.phoneAudioOn&&phoneAudioOn()?"phone":(st&&st.dev)||"";
-const lead=()=>{const m=PD.settings().lyricLeadDev||{},k=devKey();return k&&k in m?m[k]:(PD.settings().lyricLead??0.1)};
+// automatic timing: base trim + the extra delay Bluetooth outputs have (the PC reports which output is active); nothing to tap or adjust
+const BT=/bluetooth|hands-free|airpods|buds|headset|wh-|wf-|tws|soundcore|jbl/i;
+const lead=()=>(PD.settings().lyricLead??0.1)+(BT.test(devKey())?0.2:0);
 const ctl=(cmd,value)=>fetch(api+"ctl",{method:"POST",body:JSON.stringify({cmd,value})}).then(()=>setTimeout(poll,300));
 [["#back","back"],["#vd","volDown"],["#mu","mute"],["#vu","volUp"],["#pv","prev"],["#nx","next"],["#pp","play"]].forEach(([s,i])=>$(s).innerHTML=ICON[i]);
 $("#tog").innerHTML=ICON.lyrics+" Lyrics";
@@ -167,27 +169,10 @@ function fitStage(){const sin=$("#sin"),c=sin.children;if(!c.length||curMode==="
 addEventListener("resize",()=>{if(curMode!=="flow")fitStage()});
 $("#sexit").onclick=e=>{e.stopPropagation();exitStage()};$("#sdeck").onclick=e=>{e.stopPropagation();go("/")};
 addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="Backspace")curMode==="flow"?go("/"):exitStage()});
-// ---- lyric style + per-song sync nudge (saved on the PC, so every device agrees)
+// ---- lyric style (saved on the PC, so every device agrees)
 function syncUI(){const s=PD.settings();look();document.querySelectorAll("#sty button").forEach(b=>b.classList.toggle("on",b.dataset.s===(s.lyricStyle||"auto")));
-  off=(s.lyricOffsets||{})[key]||0;$("#ov").textContent=(off>=0?"+":"")+off.toFixed(2)+"s"}
+}
 document.querySelectorAll("#sty button").forEach(b=>b.onclick=()=>{PD.save({lyricStyle:b.dataset.s});suppress=-2;syncUI()});
-const nudge=d=>{off=Math.round((off+d)*20)/20;PD.save({lyricOffsets:{[key]:off}});PD.settings().lyricOffsets[key]=off;syncUI()};
-// Early / Late: 0.05 s per tap, hold to repeat. Tap the number to make this song's fix the default for ALL songs (it is your headphones' delay, not the song's).
-function hold(el,d){let t1,t2;const go=()=>{nudge(d);t2=setInterval(()=>nudge(d),120)},stop=()=>{clearTimeout(t1);clearInterval(t2)};
-  el.addEventListener("pointerdown",()=>{nudge(d);t1=setTimeout(go,450)});["pointerup","pointerleave","pointercancel"].forEach(e=>el.addEventListener(e,stop))}
-hold($("#late"),.05);hold($("#early"),-.05);
-$("#ov").onclick=()=>{if(!off)return;const v=Math.round((lead()+off)*100)/100,k=devKey();
-  if(k){PD.save({lyricLeadDev:{[k]:v},lyricOffsets:{[key]:0}});(PD.settings().lyricLeadDev=PD.settings().lyricLeadDev||{})[k]=v}else{PD.save({lyricLead:v,lyricOffsets:{[key]:0}});PD.settings().lyricLead=v}
-  PD.settings().lyricOffsets[key]=0;syncUI();toast("Timing saved for "+(k==="phone"?"the phone speaker":k||"every song")+" ("+(v>=0?"+":"")+v.toFixed(2)+"s)")}
-// Tap sync: tap the moment you HEAR a line begin; the timing is corrected from that. Tap on a couple of lines to fine-tune.
-let taps=0,tapT=0;
-$("#tap").onclick=()=>{const now=performance.now();if(!L.length||!playing)return toast("Play a song with lyrics first");
-  if(now-tapT>12000)taps=0;tapT=now;taps++;
-  const t=est+(now-tEst)/1000,te=t+lead()+off;let k=0;for(let i=0;i<L.length;i++)if(Math.abs(L[i][0]-te)<Math.abs(L[k][0]-te))k=i;
-  const d=L[k][0]-te+.12;                                              // +0.12: people tap a little after they hear it
-  if(Math.abs(d)>1.5)return toast("Too far off. Use Early / Late first, then tap again");
-  off=Math.round((off+d/(taps>1?2:1))*100)/100;PD.save({lyricOffsets:{[key]:off}});PD.settings().lyricOffsets[key]=off;syncUI();
-  toast("Synced "+(off>=0?"+":"")+off.toFixed(2)+"s. Tap the number to keep it for "+(devKey()==="phone"?"the phone speaker":devKey()||"every song"))};
 document.addEventListener("pdsettings",()=>{syncUI();if(artTok)accent()});
 // ---- artwork (only ever shows the image that belongs to THIS song)
 let artUrl="";
@@ -225,7 +210,7 @@ async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=fa
     if(d.synced&&d.synced.length){L=d.synced;analyse()}
     else if(d.plain){box.innerHTML=`<p class="pl">${esc(d.plain).replace(/\n/g,"<br>")}</p>`;$("#peek").innerHTML="<small>Tap to read the lyrics</small>"}
     else box.innerHTML='<p class="nl">No lyrics found for this song</p>';
-    if(d.approx&&L.length)$("#peek").innerHTML="<small>Lyrics may be a different version. Use Early / Late to line them up.</small>"}
+    if(d.approx&&L.length)$("#peek").innerHTML="<small>Lyrics may be a different version.</small>"}
   catch(e){box.innerHTML='<p class="nl">Lyrics unavailable</p>'}}
 // ---- the "director": decides how each part of the song is shown
 function modeFor(k,te){const s=PD.settings().lyricStyle||"auto";if(!L.length)return"flow";if(force&&k>=0)return"stage";if(s==="flow"||k<=suppress)return"flow";if(s==="stage")return k<0?"flow":"stage";
