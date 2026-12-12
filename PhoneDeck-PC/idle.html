@@ -9,7 +9,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
 .s{grid-column:span 1}.m{grid-column:span 2}.l{grid-column:span 4}
 @media (orientation:portrait){.l{grid-column:span 2}}
 .wd{background:var(--s1);border-radius:26px;padding:18px}
-#w.free{display:block;position:relative;width:937px;height:411px;flex:none;gap:0}
+#w.free{display:block;position:relative;width:var(--sw,937px);height:var(--sh,411px);flex:none;gap:0}
 .fx{position:absolute;transform-origin:0 0}
 #w.free .big{font-size:110px}#w.free .sub{font-size:30px!important}#w.free .tw{font-size:22px}
 #w.free .ring b{font-size:20px}#w.free .pill b{font-size:36px}#w.free .ms-big .cv{width:150px;height:150px}
@@ -67,7 +67,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
 .cxd{color:var(--muted);font-size:13px;line-height:1.5}.cxt{color:#fbbf24;font-weight:700;font-size:13px}
 .wxc{color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}.wxd{color:var(--muted);font-size:14px;margin-top:10px;line-height:1.6}
 .wxf{display:flex;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--s2)}.wxf div{text-align:center;flex:1;font-size:13px;color:var(--muted)}.wxf i{display:block;font-style:normal;font-size:26px;margin:2px 0}.wxf b{color:var(--text);font-weight:600}
-.wx-compact .wxi{font-size:40px}.wx-compact .wxt b{font-size:40px}
+.wx-compact .wxi{font-size:34px}.wx-compact .wxt b{font-size:34px}.wx-compact .wxc{margin-bottom:2px}.wx-compact .wxm{gap:10px}.wx-compact .wxt span{white-space:nowrap}
 .pbat{display:flex;align-items:center;gap:14px}.pbat>i{font-style:normal;font-size:34px}.pbat b{display:block;font-size:30px;font-weight:300}.pbat small{color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.06em}
 .pbat .bt{flex:1;height:12px;background:var(--s2);border-radius:7px;overflow:hidden}.pbat .bt i{display:block;height:100%;background:var(--accent);border-radius:7px;transition:width .8s}.pbat.low .bt i{background:#ef4444}
 .wc{display:flex;align-items:baseline;gap:10px;padding:7px 0}.wc+.wc{border-top:1px solid var(--s2)}.wc span{flex:1;color:var(--muted);font-size:15px}.wc small{color:var(--muted);font-size:11px}.wc b{font-size:28px;font-weight:300;font-variant-numeric:tabular-nums}
@@ -121,7 +121,7 @@ const GICON={ig:"📸",gm:"✉️",fb:"💬",wa:"🟢",tg:"✈️",sms:"💬",ot
 const B={
  weather(w,e){const o=w.opts||{};e.classList.add("wx-"+(o.style||"card"));e.innerHTML="<div class=wxc>Weather</div><div class=wxm><div class=wxi>🌡️</div><div class=wxt><b>–°</b><span>Loading…</span></div></div><div class=wxd></div><div class=wxf></div>";let ok=false;
    e.tick=async c=>{if(ok?c%600:c%30)return;try{const r=await fetch("/api/x/weather?city="+encodeURIComponent(o.city||"")+"&units="+(o.units==="f"?"f":"c")),s=await r.json();if(s.error||!r.ok)throw Object.assign(new Error(s.error||""),{api:1});ok=true;
-     const[ic,ds]=wx(s.code,s.day),u="°";e.querySelector(".wxc").textContent=s.city;e.querySelector(".wxi").textContent=ic;e.querySelector(".wxt b").textContent=s.t+u;e.querySelector(".wxt span").textContent=ds;
+     const[ic,ds]=wx(s.code,s.day),u="°";e.querySelector(".wxc").textContent=s.city;e.querySelector(".wxi").textContent=ic;e.querySelector(".wxt b").textContent=s.t+u;e.querySelector(".wxt span").textContent=o.style==="compact"?ds+" · 💧 "+(s.rain??"–")+"%":ds;
      const compact=o.style==="compact";e.querySelector(".wxd").style.display=compact?"none":"";e.querySelector(".wxd").innerHTML=compact?"":`Feels like ${s.feels}${u} · H ${s.hi}${u} L ${s.lo}${u}<br>💧 ${s.rain??"–"}% rain · 💨 ${s.wind} km/h · 💦 ${s.hum}%`+(o.sun?`<br>🌅 ${s.rise} · 🌇 ${s.set}`:"");
      e.querySelector(".wxf").style.display=o.days&&!compact?"flex":"none";e.querySelector(".wxf").innerHTML=(s.days||[]).map(d=>`<div>${new Date(d.d+"T12:00").toLocaleDateString(undefined,{weekday:"short"})}<i>${wx(d.code)[0]}</i><b>${d.hi}${u}</b> ${d.lo}${u}</div>`).join("")}
     catch(x){e.querySelector(".wxt span").textContent=x.api&&x.message?x.message:"Install the Weather feature, or check the internet";e.querySelector(".wxd").textContent=""}}},
@@ -201,13 +201,13 @@ const B={
      e.querySelector(".pb i").style.width=(s.dur?s.pos/s.dur*100:0)+"%";
      const ak=s.art?s.id+":"+s.artv:"";if(ak!==id){id=ak;e.querySelector(".cv").style.backgroundImage=ak?`url(/api/music/art?k=${s.id}&v=${s.artv})`:"none"}}catch(x){}}}
 };
-// free layout (set in Studio > Idle screen): a 937x411 (Infinix Hot 20S landscape) stage; each widget has fx,fy (position) and fk (scale)
-const BASE={clock:520,date:520,stats:400,music:400,volume:320,text:400,notif:400,weather:400,crypto:400,phonebat:260,worldclock:360,countdown:360,calendar:340};let dx=0,dy=0;
+// free layout (set in Studio > Idle screen): a stage the size of THIS phone's landscape screen (reported by the phone, 937x411 until it has); each widget has fx,fy (position) and fk (scale)
+const BASE={clock:520,date:520,stats:400,music:400,volume:320,text:400,notif:400,weather:400,crypto:400,phonebat:260,worldclock:360,countdown:360,calendar:340};let dx=0,dy=0,SW=937,SH=411;const BW=w=>w.type==='weather'&&(w.opts||{}).style==='compact'?260:BASE[w.type];
 const free=()=>W&&W.free&&innerWidth>innerHeight;
-function put(){const g=$("#w"),f=g.classList.contains("free");g.style.transform=`translate(${dx}px,${dy}px)`+(f?` scale(${Math.min(innerWidth/937,innerHeight/411)})`:"")}
+function put(){const g=$("#w"),f=g.classList.contains("free");g.style.transform=`translate(${dx}px,${dy}px)`+(f?` scale(${Math.min(innerWidth/SW,innerHeight/SH)})`:"")}
 function render(){const g=$("#w"),f=free();g.innerHTML="";g.classList.toggle("free",f);W.widgets.filter(w=>w.on).forEach((w,i)=>{const e=document.createElement("div");e.style.setProperty("--i",i);
   e.className="wd "+w.type+" "+w.size;B[w.type](w,e);
-  if(f){const b=document.createElement("div");b.className="fx";b.style.cssText=`left:${w.fx??(937-BASE[w.type])/2}px;top:${w.fy??12+i*100}px;width:${BASE[w.type]}px;transform:scale(${w.fk||1})`;b.append(e);g.append(b)}else g.append(e);
+  if(f){const b=document.createElement("div");b.className="fx";b.style.cssText=`left:${w.fx??(SW-BW(w))/2}px;top:${w.fy??12+i*100}px;width:${BW(w)}px;transform:scale(${w.fk||1})`;b.append(e);g.append(b)}else g.append(e);
   if(e.tick)e.tick(0)});put()}
 addEventListener("resize",()=>{if(W&&!editing)render()});
 setInterval(()=>{n++;document.querySelectorAll(".wd").forEach(e=>e.tick&&e.tick(n))},1000);
@@ -269,6 +269,9 @@ const own=ev=>ev.target.closest&&ev.target.closest(".pdv,#nt,#nn"),down=ev=>{if(
 ["touchstart","mousedown"].forEach(e=>document.addEventListener(e,ev=>{if(!editing)down(ev)}));
 ["touchend","mouseup","touchmove"].forEach(e=>document.addEventListener(e,up));
 document.addEventListener("click",ev=>{if(editing||lp||own(ev))return;go("/")});
-const loadW=()=>fetch("/api/widgets").then(r=>r.json()).then(j=>{W=j;render()});loadW();document.addEventListener("pdsync",()=>{if(!editing)loadW()});
+let stageSent=0;
+const loadW=()=>fetch("/api/widgets").then(r=>r.json()).then(j=>{W=j;SW=j.stage?.w||937;SH=j.stage?.h||411;const g=$("#w");g.style.setProperty("--sw",SW+"px");g.style.setProperty("--sh",SH+"px");render();
+  // tell the PC this phone's real landscape size once, so Studio's preview and the free layout fit this model
+  if(!stageSent&&innerWidth>innerHeight&&(Math.abs(innerWidth-SW)>3||Math.abs(innerHeight-SH)>3)){stageSent=1;fetch("/api/widgets/stage",{method:"POST",body:JSON.stringify({w:innerWidth,h:innerHeight})}).then(loadW).catch(()=>{})}});loadW();document.addEventListener("pdsync",()=>{if(!editing)loadW()});
 try{navigator.wakeLock.request("screen")}catch(e){}
 </script></body></html>

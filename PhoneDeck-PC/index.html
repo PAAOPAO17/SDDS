@@ -11,15 +11,15 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 #tabs button.on{background:var(--s2);color:var(--text)}
 #clock{color:var(--muted);font:600 15px system-ui;font-variant-numeric:tabular-nums}
 #volbar{display:none;flex:none;background:var(--s1);border-radius:24px;padding:10px 16px;margin-bottom:12px}
-#grid{flex:1;min-height:0;display:grid;gap:12px;grid-auto-rows:minmax(84px,1fr);overflow-y:auto;scrollbar-width:none}
+#grid{flex:1;min-height:0;display:grid;gap:12px;grid-auto-rows:var(--rh,minmax(84px,1fr));overflow-y:auto;scrollbar-width:none;scroll-snap-type:y mandatory;overscroll-behavior:contain}.key{scroll-snap-align:start}
 .key{border:0;border-radius:24px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;
  box-shadow:inset 0 1px 0 #ffffff1c,0 8px 20px #0004;transition:transform .12s,filter .12s}
 .key:active{transform:scale(.94);filter:brightness(1.25)}
 .ic{font-size:clamp(30px,8vmin,48px);line-height:1}
 .kn{position:relative;background:var(--s1);color:var(--text);overflow:hidden}
-.ic-img{width:58%;aspect-ratio:1;object-fit:contain;border-radius:18px;pointer-events:none}
+.ic-img{width:min(58%,19vh);aspect-ratio:1;object-fit:contain;border-radius:18px;pointer-events:none}
 .lb{font:600 13px system-ui;max-width:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 3px #0006}
-@media (orientation:portrait){#grid{grid-auto-rows:auto;align-content:start}.key{aspect-ratio:1}}
+@media (orientation:portrait){#grid{grid-auto-rows:auto;align-content:start;scroll-snap-type:none}.key{aspect-ratio:1}}
 #mini{display:none;align-items:center;gap:12px;background:var(--s1);border-radius:22px;padding:10px 12px;margin-top:12px;flex:none}
 #mini.on{display:flex}@media (orientation:landscape){#mini.on{display:none}}
 #mc{width:48px;height:48px;border-radius:12px;background:var(--s2) center/cover;flex:none}
@@ -47,6 +47,8 @@ const FMAP={"/music":"music","/files":"files","/tv":"tv","/idle":"idle"};
 function visible(b){const a=b.action||{};if(b.feature&&!featureOn(b.feature))return false;
   if(a.type==="open"&&FMAP[a.target]&&!featureOn(FMAP[a.target]))return false;
   return !(a.type==="audio"&&!featureOn("audio"))}
+function rows2(){const g=$("#grid");if(innerWidth<innerHeight)return void g.style.removeProperty("--rh");g.style.setProperty("--rh",Math.max(84,Math.floor((g.clientHeight-12)/2))+"px")}
+addEventListener("resize",rows2);new ResizeObserver(rows2).observe($("#grid"));
 function render(){
   const pages=[...new Set(cfg.buttons.filter(visible).map(b=>b.page||"Main"))];if(!pages.includes(page))page=pages[0];PGS=pages;
   const tabs=$("#tabs");tabs.innerHTML="";
@@ -54,7 +56,8 @@ function render(){
   const vb=$("#volbar"),knob=vstyle()==="knob";kc&&kc.destroy();kc=null;
   vb.style.display=page==="Controls"&&window.PDVolume&&!knob?"block":"none";   // system volume on the Controls page: a slider strip, or a knob tile in the grid
   if(window.PDVolume&&!vb.firstChild)PDVolume.mount(vb,{style:"slider",wide:true,size:1.2,switchable:true,onSwitch:()=>{vstyle("knob");render()}});
-  const g=$("#grid"),cols=innerWidth<innerHeight?Math.min(cfg.columns||4,4):(cfg.columns||4);
+  const g=$("#grid"),cols=Math.min(cfg.columns||4,4);   // at most 4 across; 2 rows fit the screen, more rows sit below and scroll
+  rows2();
   g.style.gridTemplateColumns=`repeat(${cols},1fr)`;g.innerHTML="";
   cfg.buttons.filter(b=>visible(b)&&(b.page||"Main")===page).forEach((b,i)=>{
     const k=document.createElement("button");k.className="key";k.style.setProperty("--i",i);const c=b.color||"#374151";

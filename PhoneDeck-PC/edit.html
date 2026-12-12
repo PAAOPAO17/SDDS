@@ -16,7 +16,7 @@ button,input,select{border:0;border-radius:12px;background:var(--s2);color:var(-
 #tr{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:30;padding:12px}
 #tr>div{background:var(--s1);border-radius:20px;padding:16px;width:min(460px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:8px}#tr small{color:var(--muted)}
 </style></head><body>
-<div class=top><button onclick="go('/')">← Deck</button><b>Edit deck</b>Columns <select id=cols onchange="cfg.columns=+this.value;save()"><option>3</option><option>4</option><option>5</option><option>6</option></select><button id=add style="background:var(--accent);color:var(--on)">＋ Button</button><button id=rd>🗑 Recently deleted</button></div>
+<div class=top><button onclick="go('/')">← Deck</button><b>Edit deck</b>Columns <select id=cols onchange="cfg.columns=+this.value;save()"><option>3</option><option>4</option></select><button id=add style="background:var(--accent);color:var(--on)">＋ Button</button><button id=rd>🗑 Recently deleted</button></div>
 <div id=list></div>
 <div id=fm><div><b id=ft>Button</b>
 <input id=lb placeholder="Label"><input id=ic placeholder="Icon (emoji)"><input id=pg list=pgs placeholder="Page (tab name)"><datalist id=pgs></datalist>
