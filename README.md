@@ -119,4 +119,5 @@ Drop one of these into Studio > Features:
 | 📷 | Phone webcam | package | On |
 | 🌤️ | Weather | package | On |
 | 📡 | Connectivity | package | On |
+| ₿ | Crypto | package | On |
 <!-- FEATURES:END -->

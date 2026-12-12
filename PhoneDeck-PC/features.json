@@ -73,5 +73,15 @@
    "pages/audiodev.html",
    "ext/audiodev.py"
   ]
+ },
+ {
+  "id": "pkg:crypto",
+  "kind": "package",
+  "label": "Crypto",
+  "icon": "₿",
+  "path": "",
+  "files": [
+   "ext/crypto.py"
+  ]
  }
 ]
