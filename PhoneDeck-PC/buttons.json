@@ -65,7 +65,8 @@
       "action": {
         "type": "cmd",
         "target": "notepad"
-      }
+      },
+      "img": "/icons/notepad_1797047424.png"
     },
     {
       "id": "files",
