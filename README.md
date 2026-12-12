@@ -118,4 +118,5 @@ Drop one of these into Studio > Features:
 | ◐ | Interface | package | On |
 | 🔈 | Sound devices | package | On |
 | 📷 | Phone webcam | package | On |
+| 🌤️ | Weather | package | On |
 <!-- FEATURES:END -->

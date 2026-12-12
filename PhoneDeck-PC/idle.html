@@ -54,12 +54,43 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
  background:var(--s2);border-radius:20px;padding:10px 16px 10px 10px;box-shadow:0 10px 36px #0008;transition:transform .5s cubic-bezier(.2,.9,.3,1.1)}
 #nn.on{transform:translate(-50%,0)}#nn i{font-style:normal;font-size:26px;width:46px;height:46px;border-radius:12px;background:var(--s1);display:flex;align-items:center;justify-content:center;flex:none}
 #nn div{min-width:0;flex:1}#nn small{display:block;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}#nn b,#nn span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#nn span{color:var(--muted);font-size:14px}
-#ed{position:fixed;inset:0;background:var(--bg);display:none;overflow:auto;padding:14px;z-index:20}
-#ed .r{display:flex;gap:6px;align-items:center;background:var(--s1);border-radius:14px;padding:8px;margin-bottom:8px;flex-wrap:wrap}
-#ed button,#ed select,#ed input{border:0;border-radius:10px;background:var(--s2);color:var(--text);padding:9px 11px;font-size:14px}
-#ed .r b{flex:1;min-width:90px}
+/* weather / battery / world clock / countdown / calendar */
+.wxm{display:flex;align-items:center;gap:14px}.wxi{font-size:56px;line-height:1}.wxt b{display:block;font-size:56px;font-weight:200;line-height:1;letter-spacing:-.03em}.wxt span{color:var(--muted);font-size:16px}
+.wxc{color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}.wxd{color:var(--muted);font-size:14px;margin-top:10px;line-height:1.6}
+.wxf{display:flex;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--s2)}.wxf div{text-align:center;flex:1;font-size:13px;color:var(--muted)}.wxf i{display:block;font-style:normal;font-size:26px;margin:2px 0}.wxf b{color:var(--text);font-weight:600}
+.wx-compact .wxi{font-size:40px}.wx-compact .wxt b{font-size:40px}
+.pbat{display:flex;align-items:center;gap:14px}.pbat>i{font-style:normal;font-size:34px}.pbat b{display:block;font-size:30px;font-weight:300}.pbat small{color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.06em}
+.pbat .bt{flex:1;height:12px;background:var(--s2);border-radius:7px;overflow:hidden}.pbat .bt i{display:block;height:100%;background:var(--accent);border-radius:7px;transition:width .8s}.pbat.low .bt i{background:#ef4444}
+.wc{display:flex;align-items:baseline;gap:10px;padding:7px 0}.wc+.wc{border-top:1px solid var(--s2)}.wc span{flex:1;color:var(--muted);font-size:15px}.wc small{color:var(--muted);font-size:11px}.wc b{font-size:28px;font-weight:300;font-variant-numeric:tabular-nums}
+.cd{text-align:center}.cd b{display:block;font-size:64px;font-weight:200;line-height:1}.cd span{color:var(--muted);font-size:16px}
+.cal h4{margin:0 0 8px;font-size:15px;font-weight:600;text-align:center}.cal .g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:13px}.cal .g i{font-style:normal;color:var(--muted);font-size:11px;font-weight:700;padding-bottom:3px}
+.cal .g span{padding:5px 0;border-radius:50%}.cal .g .td{background:var(--accent);color:var(--on);font-weight:700}
+#ed{position:fixed;inset:0;background:var(--bg);display:none;overflow:auto;z-index:20;-webkit-overflow-scrolling:touch}
+#ed .eh{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--s2)}
+#ed .eh b{flex:1;font-size:18px}#ed button{border:0;font-family:inherit;cursor:pointer}
+#ed .go{background:var(--accent);color:var(--on);border-radius:999px;padding:10px 22px;font-weight:700;font-size:15px}
+#ed .ec{display:grid;grid-template-columns:1fr 1.25fr;gap:18px;padding:14px 16px 40px;align-items:start}
+@media (max-width:760px){#ed .ec{grid-template-columns:1fr}}
+#ed h3{margin:4px 2px 10px;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+#ed .cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;margin-bottom:20px}
+#ed .cat button{display:flex;gap:10px;align-items:center;text-align:left;background:var(--s1);color:var(--text);border-radius:16px;padding:10px 12px}
+#ed .cat button:active{transform:scale(.97)}#ed .cat i{font-style:normal;font-size:24px}#ed .cat b{display:block;font-size:14px}#ed .cat small{display:block;color:var(--muted);font-size:11px;line-height:1.25}
+#ed .card{background:var(--s1);border-radius:18px;padding:12px 14px;margin-bottom:10px}
+#ed .row{display:flex;align-items:center;gap:10px;min-height:44px}#ed .row>span{flex:1;font-size:14px}#ed .row small{display:block;color:var(--muted);font-size:12px}
+#ed input[type=number],#ed input[type=text],#ed select{border:0;border-radius:10px;background:var(--s2);color:var(--text);padding:9px 11px;font-size:14px;font-family:inherit;min-width:0}
+#ed input[type=number]{width:84px}
+#ed .sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28px;border-radius:999px;background:var(--s2);position:relative;transition:background .2s;margin:0}
+#ed .sw:after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--text);transition:transform .2s}
+#ed .sw:checked{background:var(--accent)}#ed .sw:checked:after{transform:translateX(18px);background:var(--on)}
+#ed .wr{background:var(--s1);border-radius:18px;margin-bottom:8px;overflow:hidden}#ed .wr.sel{outline:2px solid var(--accent)}
+#ed .wh{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer}#ed .wh>i{font-style:normal;font-size:24px;width:38px;height:38px;border-radius:12px;background:var(--s2);display:flex;align-items:center;justify-content:center;flex:none}
+#ed .wh b{display:block;font-size:15px}#ed .wh small{display:block;color:var(--muted);font-size:12px}#ed .wh .t{flex:1;min-width:0}
+#ed .ib{background:var(--s2);color:var(--text);border-radius:10px;width:36px;height:36px;font-size:14px;flex:none}
+#ed .wo{padding:4px 14px 14px;border-top:1px solid var(--s2)}#ed .wo .row{border-bottom:1px solid #ffffff0a}#ed .wo .row:last-child{border:0}
+#ed .seg{display:flex;gap:3px;background:var(--s2);border-radius:999px;padding:3px}#ed .seg button{background:none;color:var(--muted);border-radius:999px;padding:6px 14px;font-weight:600;font-size:13px}#ed .seg .on{background:var(--accent);color:var(--on)}
+#ed .none{color:var(--muted);padding:18px;text-align:center;font-size:14px}
 .wd{animation:wIn .8s cubic-bezier(.2,.9,.3,1) both;animation-delay:calc(var(--i,0)*100ms + 250ms)}@keyframes wIn{from{opacity:0;transform:translateY(26px) scale(.93)}to{opacity:1;transform:none}}
-#ed{animation:edIn .3s ease-out}@keyframes edIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+#ed{animation:edIn .25s ease-out}@keyframes edIn{from{opacity:0}to{opacity:1}}
 </style></head><body>
 <div id=w></div><div id=ed></div>
 <div id=nn><i></i><div><small></small><b></b><span></span></div></div>
@@ -67,12 +98,40 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
 <script>
 const $=s=>document.querySelector(s);let W=null,n=0,editing=false,lp=false,tm;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
-const NAMES={clock:"Clock",date:"Date",stats:"PC stats",music:"Now playing",text:"Text",volume:"Volume",notif:"Notifications"};
+const CAT=[["clock","🕒","Clock","Big time"],["date","📅","Date","Today's date"],["weather","🌤️","Weather","Outside temperature"],["notif","🔔","Notifications","Instagram, Gmail, Messenger…"],
+ ["music","🎵","Now playing","Song and cover"],["stats","📊","PC stats","CPU, RAM, disk"],["phonebat","🔋","Phone battery","Level and charging"],["worldclock","🌍","World clock","Time in other cities"],
+ ["countdown","⏳","Countdown","Days until a date"],["calendar","🗓️","Calendar","This month"],["volume","🔊","Volume","Slider or knob"],["text","✏️","Text","Your own words"]];
+const NAMES=Object.fromEntries(CAT.map(c=>[c[0],c[2]])),ICON=Object.fromEntries(CAT.map(c=>[c[0],c[1]])),DESC=Object.fromEntries(CAT.map(c=>[c[0],c[3]]));
+const WX={0:["☀️","Clear"],1:["🌤️","Mostly clear"],2:["⛅","Partly cloudy"],3:["☁️","Cloudy"],45:["🌫️","Fog"],48:["🌫️","Fog"],51:["🌦️","Light drizzle"],53:["🌦️","Drizzle"],55:["🌧️","Heavy drizzle"],56:["🌧️","Freezing drizzle"],57:["🌧️","Freezing drizzle"],
+ 61:["🌧️","Light rain"],63:["🌧️","Rain"],65:["🌧️","Heavy rain"],66:["🌧️","Freezing rain"],67:["🌧️","Freezing rain"],71:["🌨️","Light snow"],73:["🌨️","Snow"],75:["🌨️","Heavy snow"],77:["🌨️","Snow grains"],80:["🌦️","Showers"],81:["🌧️","Showers"],82:["⛈️","Heavy showers"],85:["🌨️","Snow showers"],86:["🌨️","Snow showers"],95:["⛈️","Thunderstorm"],96:["⛈️","Thunderstorm"],99:["⛈️","Thunderstorm"]};
+const wx=(c,day)=>day===false&&(c===0||c===1)?["🌙",c?"Mostly clear":"Clear"]:(WX[c]||["🌡️","—"]);
 const pad=x=>String(x).padStart(2,"0");
 const STAT={cpu:"CPU",ram:"RAM",disk:"Disk",bat:"Battery"};
 const GRP={"com.instagram.android":"ig","com.google.android.gm":"gm","com.facebook.orca":"fb","com.facebook.katana":"fb","com.whatsapp":"wa","org.telegram.messenger":"tg","com.google.android.apps.messaging":"sms","com.samsung.android.messaging":"sms","com.android.mms":"sms"};
 const GICON={ig:"📸",gm:"✉️",fb:"💬",wa:"🟢",tg:"✈️",sms:"💬",other:"🔔"};let nnT;
 const B={
+ weather(w,e){const o=w.opts||{};e.classList.add("wx-"+(o.style||"card"));e.innerHTML="<div class=wxc>Weather</div><div class=wxm><div class=wxi>🌡️</div><div class=wxt><b>–°</b><span>Loading…</span></div></div><div class=wxd></div><div class=wxf></div>";let ok=false;
+   e.tick=async c=>{if(ok?c%600:c%30)return;try{const r=await fetch("/api/x/weather?city="+encodeURIComponent(o.city||"")+"&units="+(o.units==="f"?"f":"c")),s=await r.json();if(s.error||!r.ok)throw Object.assign(new Error(s.error||""),{api:1});ok=true;
+     const[ic,ds]=wx(s.code,s.day),u="°";e.querySelector(".wxc").textContent=s.city;e.querySelector(".wxi").textContent=ic;e.querySelector(".wxt b").textContent=s.t+u;e.querySelector(".wxt span").textContent=ds;
+     const compact=o.style==="compact";e.querySelector(".wxd").style.display=compact?"none":"";e.querySelector(".wxd").innerHTML=compact?"":`Feels like ${s.feels}${u} · H ${s.hi}${u} L ${s.lo}${u}<br>💧 ${s.rain??"–"}% rain · 💨 ${s.wind} km/h · 💦 ${s.hum}%`+(o.sun?`<br>🌅 ${s.rise} · 🌇 ${s.set}`:"");
+     e.querySelector(".wxf").style.display=o.days&&!compact?"flex":"none";e.querySelector(".wxf").innerHTML=(s.days||[]).map(d=>`<div>${new Date(d.d+"T12:00").toLocaleDateString(undefined,{weekday:"short"})}<i>${wx(d.code)[0]}</i><b>${d.hi}${u}</b> ${d.lo}${u}</div>`).join("")}
+    catch(x){e.querySelector(".wxt span").textContent=x.api&&x.message?x.message:"Install the Weather feature, or check the internet";e.querySelector(".wxd").textContent=""}}},
+ phonebat(w,e){e.innerHTML="<div class=pbat><i>📱</i><div><b>–</b><small>Phone battery</small></div><div class=bt><i></i></div></div>";
+   if(!navigator.getBattery){e.querySelector("small").textContent="Not available on this phone";return}
+   navigator.getBattery().then(b=>{const u=()=>{const p=Math.round(b.level*100);e.firstChild.classList.toggle("low",p<=20&&!b.charging);e.querySelector("b").textContent=p+"%";e.querySelector("small").textContent=b.charging?"⚡ Charging":"On battery";e.querySelector(".bt i").style.width=p+"%"};
+     b.onlevelchange=b.onchargingchange=u;u()}).catch(()=>{e.querySelector("small").textContent="Not available"})},
+ worldclock(w,e){const o=w.opts||{},zs=(o.zones||"London=Europe/London, New York=America/New_York, Tokyo=Asia/Tokyo").split(",").map(x=>x.trim()).filter(Boolean).slice(0,5).map(x=>{const[l,z]=x.includes("=")?x.split("="):[x.split("/").pop().replace(/_/g," "),x];return{l:l.trim(),z:z.trim()}});
+   e.innerHTML=zs.map(()=>"<div class=wc><span></span><small></small><b>–</b></div>").join("");let last="";
+   e.tick=()=>{const d=new Date(),k=d.getMinutes();if(k===last)return;last=k;zs.forEach((x,i)=>{const r=e.children[i];r.firstChild.textContent=x.l;try{r.lastChild.textContent=d.toLocaleTimeString([],{timeZone:x.z,hour:o.h12?"numeric":"2-digit",minute:"2-digit",hour12:!!o.h12});
+     const a=d.toLocaleDateString("en-CA",{timeZone:x.z}),b=d.toLocaleDateString("en-CA");r.children[1].textContent=a>b?"Tomorrow":a<b?"Yesterday":""}catch(err){r.lastChild.textContent="?";r.children[1].textContent="check the name"}})}},
+ countdown(w,e){const o=w.opts||{};e.className+=" cd";e.tick=c=>{if(c%30&&e.firstChild)return;const t=new Date((o.date||"")+"T00:00:00"),ms=t-Date.now();
+   if(isNaN(t)){e.innerHTML="<span>Set a date in the widget options (YYYY-MM-DD)</span>";return}
+   const d=Math.ceil(ms/864e5),lab=esc(o.label||"the big day");
+   e.innerHTML=ms<=-864e5?`<b>${-Math.floor(ms/864e5)-1}</b><span>days since ${lab}</span>`:ms<=0?`<b>🎉</b><span>${lab} is today</span>`:ms<864e5?`<b>${Math.ceil(ms/36e5)}</b><span>hours until ${lab}</span>`:`<b>${d}</b><span>${d===1?"day":"days"} until ${lab}</span>`}},
+ calendar(w,e){const o=w.opts||{},mon=o.mon!==false;e.className+=" cal";let last="";
+   e.tick=()=>{const d=new Date(),k=d.toDateString();if(k===last)return;last=k;const y=d.getFullYear(),m=d.getMonth(),n=new Date(y,m+1,0).getDate(),f=(new Date(y,m,1).getDay()+(mon?6:0))%7;
+     const days=(mon?["M","T","W","T","F","S","S"]:["S","M","T","W","T","F","S"]).map(x=>`<i>${x}</i>`).join("");
+     e.innerHTML=`<h4>${d.toLocaleDateString(undefined,{month:"long",year:"numeric"})}</h4><div class=g>${days}${"<span></span>".repeat(f)}${Array.from({length:n},(_,i)=>`<span${i+1===d.getDate()?" class=td":""}>${i+1}</span>`).join("")}</div>`}},
  notif(w,e){const o=w.opts||{};e.innerHTML="<div class=nh>🔔 Notifications</div><div class=nl><div class=ne>Checking…</div></div>";let seen=null;
    const on=g=>o[g]??(g!=="other"),nn=$("#nn");
    e.tick=async c=>{if(c%4)return;try{const r=await fetch("/api/x/notifs");if(!r.ok&&r.status===404)throw 0;const s=await r.json();if(s.error){e.querySelector(".nl").innerHTML="<div class=ne>Can't read the phone: "+esc(s.error)+"</div>";return}
@@ -113,7 +172,7 @@ const B={
      const ak=s.art?s.id+":"+s.artv:"";if(ak!==id){id=ak;e.querySelector(".cv").style.backgroundImage=ak?`url(/api/music/art?k=${s.id}&v=${s.artv})`:"none"}}catch(x){}}}
 };
 // free layout (set in Studio > Idle screen): a 937x411 (Infinix Hot 20S landscape) stage; each widget has fx,fy (position) and fk (scale)
-const BASE={clock:520,date:520,stats:400,music:400,volume:320,text:400,notif:400};let dx=0,dy=0;
+const BASE={clock:520,date:520,stats:400,music:400,volume:320,text:400,notif:400,weather:400,phonebat:260,worldclock:360,countdown:360,calendar:340};let dx=0,dy=0;
 const free=()=>W&&W.free&&innerWidth>innerHeight;
 function put(){const g=$("#w"),f=g.classList.contains("free");g.style.transform=`translate(${dx}px,${dy}px)`+(f?` scale(${Math.min(innerWidth/937,innerHeight/411)})`:"")}
 function render(){const g=$("#w"),f=free();g.innerHTML="";g.classList.toggle("free",f);W.widgets.filter(w=>w.on).forEach((w,i)=>{const e=document.createElement("div");e.style.setProperty("--i",i);
@@ -126,34 +185,49 @@ setInterval(()=>{if(W&&W.drift&&!editing){dx=Math.random()*24-12;dy=Math.random(
 const FIELDS={
  clock:[["sel","h12","Hour format",[["0","24-hour"],["1","12-hour"]],"b"],["chk","ampm","AM/PM",1],["chk","sec","Seconds"],["sel","style","Style",[["thin","Thin"],["bold","Bold"],["mono","Mono"]]]],
  date:[["sel","fmt","Format",[["long","Friday, 11 December"],["short","Fri 11 Dec"],["numeric","11/12/2026"]]]],
- stats:[["sel","style","Style",[["bars","Bars"],["rings","Rings"],["compact","Numbers"],["spark","Graphs"]]],["chk","cpu","CPU",1],["chk","ram","RAM",1],["chk","disk","Disk",1],["chk","bat","Battery"]],
+ weather:[["txt","city","City","blank = where you are"],["sel","units","Units",[["c","°C"],["f","°F"]]],["sel","style","Style",[["card","Card"],["compact","Compact"]]],["chk","days","3-day forecast"],["chk","sun","Sunrise and sunset"]],
+ stats:[["sel","style","Style",[["bars","Bars"],["rings","Rings"],["compact","Numbers"],["spark","Graphs"]]],["chk","cpu","CPU",1],["chk","ram","RAM",1],["chk","disk","Disk",1],["chk","bat","PC battery"]],
  music:[["sel","style","Style",[["card","Card"],["compact","Compact"],["big","Big cover"]]]],
  volume:[["sel","style","Control",[["slider","Slider"],["knob","Knob"]]]],
- notif:[["chk","ig","Instagram",1],["chk","gm","Gmail",1],["chk","fb","Messenger/Facebook",1],["chk","wa","WhatsApp",1],["chk","tg","Telegram",1],["chk","sms","SMS",1],["chk","other","Other apps"],["sel","max","Show",[["3","3"],["5","5"],["8","8"]]],["chk","pop","Pop-up on new",1],["chk","hide","Hide message text"]]};
+ worldclock:[["txt","zones","Cities","Tokyo=Asia/Tokyo, London=Europe/London"],["sel","h12","Hour format",[["0","24-hour"],["1","12-hour"]],"b"]],
+ countdown:[["txt","label","Counting down to","Birthday"],["txt","date","Date","YYYY-MM-DD"]],
+ calendar:[["chk","mon","Week starts Monday",1]],
+ notif:[["chk","ig","Instagram",1],["chk","gm","Gmail",1],["chk","fb","Messenger / Facebook",1],["chk","wa","WhatsApp",1],["chk","tg","Telegram",1],["chk","sms","SMS",1],["chk","other","Other apps"],["sel","max","Show",[["3","3"],["5","5"],["8","8"]]],["chk","pop","Pop-up on new",1],["chk","hide","Hide message text"]]};
+let selw=null;
 function edit(){editing=true;const d=$("#ed");d.style.display="block";const nf=W.notify||(W.notify={on:false,secs:5});
-  const draw=()=>{d.innerHTML=`<div class=r><b>Customize idle screen</b><button id=add>＋ Text</button><button id=addv>＋ Volume</button><button id=addn>＋ Notifications</button><button id=done style="background:var(--accent);color:var(--on)">Done</button></div>
-  <div class=r>Idle after <input id=is type=number min=0 style="width:80px" value="${W.idle_seconds}"> sec (0 = never) <label><input id=dr type=checkbox ${W.drift?"checked":""}> anti burn-in drift</label></div>
-  <div class=r><label><input id=nton type=checkbox ${nf.on?"checked":""}> 🔔 Song-change notification</label> show for <input id=nts type=number min=2 max=30 style="width:64px" value="${nf.secs||5}"> sec</div>`;
-   W.widgets.forEach((w,i)=>{const r=document.createElement("div");r.className="r";const o=w.opts||(w.opts={});
+  const draw=()=>{const top=d.scrollTop;
+   d.innerHTML=`<div class=eh><b>Customize idle screen</b><button class=go id=done>Done</button></div><div class=ec><div>
+    <h3>Add a widget</h3><div class=cat>${CAT.map(([t,i,n,ds])=>`<button data-a=${t}><i>${i}</i><span><b>${n}</b><small>${ds}</small></span></button>`).join("")}</div>
+    <h3>Screen</h3><div class=card>
+     <div class=row><span>Start after<small>seconds without touching the phone, 0 = never</small></span><input id=is type=number min=0 value="${W.idle_seconds}"></div>
+     <div class=row><span>Anti burn-in drift<small>moves everything a little every minute</small></span><input class=sw id=dr type=checkbox ${W.drift?"checked":""}></div>
+     <div class=row><span>Song-change pop-up<small>for <input id=nts type=number min=2 max=30 style="width:64px" value="${nf.secs||5}"> seconds</small></span><input class=sw id=nton type=checkbox ${nf.on?"checked":""}></div></div>
+   </div><div><h3>Your widgets · tap one to edit it</h3><div id=wl></div></div></div>`;
+   const L=$("#wl");if(!W.widgets.length)L.innerHTML="<div class=none>No widgets yet. Add one on the left.</div>";
+   W.widgets.forEach((w,i)=>{const o=w.opts||(w.opts={}),open=selw===w.id,r=document.createElement("div");r.className="wr"+(open?" sel":"");
      const fld=(FIELDS[w.type]||[]).map(([k,key,lab,opt,ty])=>k==="sel"
-       ?`<label>${lab} <select data-k=${key} data-t=${ty||""}>${opt.map(([v,l])=>`<option value="${v}" ${String(ty==="b"?(o[key]?1:0):(o[key]??opt[0][0]))===v?"selected":""}>${l}</option>`).join("")}</select></label>`
-       :`<label><input type=checkbox data-k=${key} ${(o[key]??!!opt)?"checked":""}> ${lab}</label>`).join("");
-     r.innerHTML=`<label><input type=checkbox class=on ${w.on?"checked":""}> </label><b>${NAMES[w.type]}</b>
-      <select class=sz>${["s","m","l"].map(z=>`<option ${z===w.size?"selected":""}>${z}</option>`).join("")}</select>${fld}
-      ${w.type==="text"?`<input class=tx value="${esc(o.text||"")}" placeholder="Text">`:""}
-      <button class=u>▲</button><button class=dn>▼</button>${w.type==="text"||w.type==="volume"||w.type==="notif"?"<button class=x>🗑</button>":""}`;
+       ?`<div class=row><span>${lab}</span><select data-k=${key} data-t=${ty||""}>${opt.map(([v,l])=>`<option value="${v}" ${String(ty==="b"?(o[key]?1:0):(o[key]??opt[0][0]))===v?"selected":""}>${l}</option>`).join("")}</select></div>`
+       :k==="txt"?`<div class=row><span>${lab}</span><input type=text data-k=${key} value="${esc(o[key]||"")}" placeholder="${esc(opt||"")}" style="flex:1.4"></div>`
+       :`<div class=row><span>${lab}</span><input class=sw type=checkbox data-k=${key} ${(o[key]??!!opt)?"checked":""}></div>`).join("");
+     r.innerHTML=`<div class=wh><i>${ICON[w.type]||"▫️"}</i><div class=t><b>${NAMES[w.type]||w.type}</b><small>${w.on?DESC[w.type]||"":"Hidden"}</small></div>
+       <input class=sw type=checkbox data-on ${w.on?"checked":""}><button class=ib data-u>▲</button><button class=ib data-d>▼</button></div>
+      ${open?`<div class=wo><div class=row><span>Size</span><div class=seg>${[["s","Small"],["m","Medium"],["l","Large"]].map(([z,n])=>`<button data-z=${z} class="${z===w.size?"on":""}">${n}</button>`).join("")}</div></div>${fld}
+        ${w.type==="text"?`<div class=row><span>Text</span><input type=text data-text value="${esc(o.text||"")}" style="flex:1.4"></div>`:""}
+        <div class=row><span></span><button class=ib data-x style="width:auto;padding:0 14px;color:#ff8a8a">🗑 Remove</button></div></div>`:""}`;
      const q=s=>r.querySelector(s);
-     q(".on").onchange=e=>w.on=e.target.checked;q(".sz").onchange=e=>w.size=e.target.value;
-     r.querySelectorAll("[data-k]").forEach(c=>c.onchange=()=>{o[c.dataset.k]=c.type==="checkbox"?c.checked:c.dataset.t==="b"?c.value==="1":c.value});
-     if(q(".tx"))q(".tx").oninput=e=>o.text=e.target.value;
-     q(".u").onclick=()=>{if(i){[W.widgets[i-1],W.widgets[i]]=[W.widgets[i],W.widgets[i-1]];draw()}};
-     q(".dn").onclick=()=>{if(i<W.widgets.length-1){[W.widgets[i+1],W.widgets[i]]=[W.widgets[i],W.widgets[i+1]];draw()}};
-     if(q(".x"))q(".x").onclick=()=>{W.widgets.splice(i,1);draw()};d.append(r)});
-   $("#add").onclick=()=>{W.widgets.push({id:"t"+Date.now(),type:"text",size:"m",on:true,opts:{text:"Hello 👋"}});draw()};
-   $("#addv").onclick=()=>{W.widgets.push({id:"v"+Date.now(),type:"volume",size:"m",on:true,opts:{style:"slider"}});draw()};
-   $("#addn").onclick=()=>{W.widgets.push({id:"n"+Date.now(),type:"notif",size:"m",on:true,opts:{}});draw()};
+     q(".wh").onclick=ev=>{if(ev.target.closest("input,button"))return;selw=open?null:w.id;draw()};
+     q("[data-on]").onchange=ev=>{w.on=ev.target.checked;draw()};
+     q("[data-u]").onclick=()=>{if(i){[W.widgets[i-1],W.widgets[i]]=[W.widgets[i],W.widgets[i-1]];draw()}};
+     q("[data-d]").onclick=()=>{if(i<W.widgets.length-1){[W.widgets[i+1],W.widgets[i]]=[W.widgets[i],W.widgets[i+1]];draw()}};
+     r.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{w.size=b.dataset.z;draw()});
+     r.querySelectorAll("select[data-k]").forEach(c=>c.onchange=()=>{o[c.dataset.k]=c.dataset.t==="b"?c.value==="1":c.value});
+     r.querySelectorAll("input[data-k]").forEach(c=>c.onchange=()=>{o[c.dataset.k]=c.type==="checkbox"?c.checked:c.value.trim()});
+     if(q("[data-text]"))q("[data-text]").oninput=ev=>o.text=ev.target.value;
+     if(q("[data-x]"))q("[data-x]").onclick=()=>{if(confirm("Remove "+(NAMES[w.type]||"this widget")+"?")){W.widgets.splice(i,1);selw=null;draw()}};
+     L.append(r)});
+   d.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{const t=b.dataset.a,id=t[0]+Date.now();W.widgets.push({id,type:t,size:"m",on:true,opts:t==="text"?{text:"Hello 👋"}:t==="volume"?{style:"slider"}:{}});selw=id;draw();d.scrollTop=1e5});
    $("#done").onclick=async()=>{W.idle_seconds=+$("#is").value||0;W.drift=$("#dr").checked;W.notify={on:$("#nton").checked,secs:Math.max(2,Math.min(30,+$("#nts").value||5))};
-     await fetch("/api/widgets/save",{method:"POST",body:JSON.stringify(W)});d.style.display="none";editing=false;render()}};draw()}
+     await fetch("/api/widgets/save",{method:"POST",body:JSON.stringify(W)});d.style.display="none";editing=false;render()};d.scrollTop=top};draw()}
 // song-change notification (settings: ＋ long-press the idle screen > Song-change notification)
 let nTrack=null,nTimer;
 setInterval(async()=>{if(!W||!W.notify||!W.notify.on||editing)return;try{const s=await(await fetch("/api/music/now")).json();if(!s.active)return;

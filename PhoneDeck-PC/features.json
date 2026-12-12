@@ -63,5 +63,15 @@
    "pages/webcam.html",
    "ext/webcam.py"
   ]
+ },
+ {
+  "id": "pkg:weather",
+  "kind": "package",
+  "label": "Weather",
+  "icon": "🌤️",
+  "path": "",
+  "files": [
+   "ext/weather.py"
+  ]
  }
 ]
