@@ -117,7 +117,7 @@ body[data-m=amb] #sft{position:absolute;left:0;right:0;margin:0;bottom:calc(50vh
  <div id="peek"></div>
  <div id="lywrap"><div id="tools">
    <div class="seg" id="sty"><button data-s="auto">Auto</button><button data-s="flow">Flow</button><button data-s="stage">Stage</button><button id="flook">Classic</button></div>
-   <div class="seg"><button id="early">Early</button><span id="ov" title="Tap to use this timing for every song">0.00s</span><button id="late">Late</button></div></div>
+   <div class="seg"><button id="tap" title="Tap the moment you hear a line start">⏱ Sync</button><button id="early">Early</button><span id="ov" title="Tap to use this timing for every song">0.00s</span><button id="late">Late</button></div></div>
   <div id="lyr"></div></div>
  <div id="ctl"><div class="sk"><span id="tc">0:00</span><input type="range" id="sk" min="0" max="1000" value="0"><span id="td">0:00</span></div>
   <div class="bt"><button id="pv"></button><button id="pp"></button><button id="nx"></button></div></div>
@@ -134,7 +134,9 @@ const mmss=s=>{s=Math.max(0,s|0);return(s/60|0)+":"+String(s%60).padStart(2,"0")
 let st={active:false},playing=false,tid="",key="",L=[],W=[],run=[],runEnd=[],act=-2,suppress=-2,curMode="flow";
 const E={sk:$("#sk"),tc:$("#tc"),td:$("#td"),lyr:$("#lyr"),sc:$("#sc"),sg:$("#sg"),sgrp:$("#sgrp"),sglow:$("#sglow"),glow:$("#glow"),cover:$("#cover")};
 let est=0,tEst=0,off=0,drag=false,lastArt="",artTok=0,lvRaw=0,lvAvg=0,lvS=0,beat=0,lvSeen=0,fN=0,lastSec=-1;
-const lead=()=>PD.settings().lyricLead??0.1;
+// one lyric delay per OUTPUT (each Bluetooth speaker / headphone / the phone's own speaker has its own latency); it follows the PC's current output automatically
+const devKey=()=>window.phoneAudioOn&&phoneAudioOn()?"phone":(st&&st.dev)||"";
+const lead=()=>{const m=PD.settings().lyricLeadDev||{},k=devKey();return k&&k in m?m[k]:(PD.settings().lyricLead??0.1)};
 const ctl=(cmd,value)=>fetch(api+"ctl",{method:"POST",body:JSON.stringify({cmd,value})}).then(()=>setTimeout(poll,300));
 [["#back","back"],["#vd","volDown"],["#mu","mute"],["#vu","volUp"],["#pv","prev"],["#nx","next"],["#pp","play"]].forEach(([s,i])=>$(s).innerHTML=ICON[i]);
 $("#tog").innerHTML=ICON.lyrics+" Lyrics";
@@ -174,8 +176,18 @@ const nudge=d=>{off=Math.round((off+d)*20)/20;PD.save({lyricOffsets:{[key]:off}}
 function hold(el,d){let t1,t2;const go=()=>{nudge(d);t2=setInterval(()=>nudge(d),120)},stop=()=>{clearTimeout(t1);clearInterval(t2)};
   el.addEventListener("pointerdown",()=>{nudge(d);t1=setTimeout(go,450)});["pointerup","pointerleave","pointercancel"].forEach(e=>el.addEventListener(e,stop))}
 hold($("#late"),.05);hold($("#early"),-.05);
-$("#ov").onclick=()=>{if(!off)return;const v=Math.round((lead()+off)*100)/100;PD.save({lyricLead:v,lyricOffsets:{[key]:0}});PD.settings().lyricOffsets[key]=0;PD.settings().lyricLead=v;syncUI();
-  toast("Timing saved for every song ("+(v>=0?"+":"")+v.toFixed(2)+"s)")}
+$("#ov").onclick=()=>{if(!off)return;const v=Math.round((lead()+off)*100)/100,k=devKey();
+  if(k){PD.save({lyricLeadDev:{[k]:v},lyricOffsets:{[key]:0}});(PD.settings().lyricLeadDev=PD.settings().lyricLeadDev||{})[k]=v}else{PD.save({lyricLead:v,lyricOffsets:{[key]:0}});PD.settings().lyricLead=v}
+  PD.settings().lyricOffsets[key]=0;syncUI();toast("Timing saved for "+(k==="phone"?"the phone speaker":k||"every song")+" ("+(v>=0?"+":"")+v.toFixed(2)+"s)")}
+// Tap sync: tap the moment you HEAR a line begin; the timing is corrected from that. Tap on a couple of lines to fine-tune.
+let taps=0,tapT=0;
+$("#tap").onclick=()=>{const now=performance.now();if(!L.length||!playing)return toast("Play a song with lyrics first");
+  if(now-tapT>12000)taps=0;tapT=now;taps++;
+  const t=est+(now-tEst)/1000,te=t+lead()+off;let k=0;for(let i=0;i<L.length;i++)if(Math.abs(L[i][0]-te)<Math.abs(L[k][0]-te))k=i;
+  const d=L[k][0]-te+.12;                                              // +0.12: people tap a little after they hear it
+  if(Math.abs(d)>1.5)return toast("Too far off. Use Early / Late first, then tap again");
+  off=Math.round((off+d/(taps>1?2:1))*100)/100;PD.save({lyricOffsets:{[key]:off}});PD.settings().lyricOffsets[key]=off;syncUI();
+  toast("Synced "+(off>=0?"+":"")+off.toFixed(2)+"s. Tap the number to keep it for "+(devKey()==="phone"?"the phone speaker":devKey()||"every song"))};
 document.addEventListener("pdsettings",()=>{syncUI();if(artTok)accent()});
 // ---- artwork (only ever shows the image that belongs to THIS song)
 let artUrl="";
@@ -253,13 +265,18 @@ function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN+
 let lvTick=0;setInterval(async()=>{if(document.hidden||!playing||((lite||curMode==='flow')&&(lvTick++&1)))return;try{const j=await(await fetch(api+"level")).json();lvRaw=j.v||0;
   if(lvRaw>0)lvSeen=performance.now();lvAvg=lvAvg*.94+lvRaw*.06;if(lvRaw>lvAvg*1.35&&lvRaw>.03)beat=1}catch(e){}},130);
 // ---- polling: the PC clock is blended in smoothly, so lyrics never jump or lag
+// PC clock -> phone clock, NTP style: every poll gives one (offset, round-trip) sample; only the quickest round trips are trusted, so a slow Wi-Fi/USB hiccup can't shift the lyrics
+let smp=[];
 async function poll(){
-  try{const t0=performance.now(),s=await(await fetch(api+"now")).json(),now=performance.now();if(s.pos!=null&&s.playing)s.pos+=(now-t0)/2000;   // the PC clock was read about half a round-trip ago
+  try{const t0=performance.now(),s=await(await fetch(api+"now")).json(),now=performance.now();
     if(s.error){$("#ti").textContent="Setup needed";$("#ar").textContent=s.error;st=s;return}
     if(!s.active){st=s;$("#ti").textContent="Nothing playing";$("#ar").textContent="Start YT Music on the PC";return}
-    const was=playing,cur=est+(was?(now-tEst)/1000:0);
-    if(!s.playing||!was||s.id!==tid||Math.abs(s.pos-cur)>.7)est=s.pos;   // seeks, pauses and new songs: jump straight to the PC clock
-    else est=cur+(s.pos-cur)*.3;                                            // otherwise blend gently, so lyrics never stutter
+    const was=playing,cur=est+(was?(now-tEst)/1000:0),rtt=now-t0,mid=(t0+now)/2;
+    if(!s.playing||!was||s.id!==tid){smp=[];est=s.pos;if(s.playing)smp.push({o:s.pos-mid/1000,r:rtt})}     // pause / new song: jump straight to the PC clock
+    else{const o=s.pos-mid/1000;
+      if(Math.abs(o+now/1000-cur)>.4){smp=[{o,r:rtt}];est=o+now/1000}                                     // a seek: forget the old samples
+      else{smp.push({o,r:rtt});if(smp.length>12)smp.shift();const q=Math.min(...smp.map(x=>x.r))+12,g=smp.filter(x=>x.r<=q).map(x=>x.o).sort((a,b)=>a-b);
+        est=cur+(g[g.length>>1]+now/1000-cur)*.35}}                                                        // otherwise ease toward the best estimate
     tEst=now;playing=s.playing;const newTrack=s.id!==tid;st=s;
     $("#pp").innerHTML=playing?ICON.pause:ICON.play;
     if(newTrack){tid=s.id;key=s.key;lastArt="";artTok++;artUrl="";const c=$("#cover");c.style.backgroundImage="none";c.classList.add("empty");$("#glow").style.backgroundImage="none";
@@ -269,7 +286,7 @@ async function poll(){
 $("#sk").oninput=()=>{drag=true;$("#sk").style.setProperty("--p",$("#sk").value/10+"%")};
 $("#sk").onchange=()=>{drag=false;ctl("seek",$("#sk").value/1000*st.dur)};
 $("#lyr").onclick=e=>{const p=e.target.closest("p[data-i]");if(p)ctl("seek",L[p.dataset.i][0]-lead()-off)};
-syncUI();poll();setInterval(poll,1000);requestAnimationFrame(frame);
+syncUI();poll();setInterval(poll,700);requestAnimationFrame(frame);
 
 // swipe left = next song, swipe right = previous (all views). The screen follows the finger, flies off, and the new song slides in.
 (()=>{const R=document.documentElement;let x0,y0,dx,on,id;
