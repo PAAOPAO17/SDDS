@@ -24,26 +24,16 @@
       }
     },
     {
-      "id": "vault",
-      "page": "Apps",
-      "label": "Files",
-      "icon": "🗂️",
-      "color": "#0ea5e9",
-      "action": {
-        "type": "open",
-        "target": "/files"
-      }
-    },
-    {
       "id": "chrome",
       "page": "Apps",
-      "label": "Chrome",
+      "label": "Brave",
       "icon": "🌐",
       "color": "#2563eb",
       "action": {
         "type": "launch",
-        "target": "chrome"
-      }
+        "target": "Brave"
+      },
+      "img": "/icons/chrome_1797047506.png"
     },
     {
       "id": "yt",
@@ -54,19 +44,19 @@
       "action": {
         "type": "url",
         "target": "https://youtube.com"
-      }
+      },
+      "img": "/icons/yt_1797047558.png"
     },
     {
-      "id": "notepad",
+      "id": "vault",
       "page": "Apps",
-      "label": "Notepad",
-      "icon": "📝",
-      "color": "#16a34a",
+      "label": "Files CP",
+      "icon": "🗂️",
+      "color": "#0ea5e9",
       "action": {
-        "type": "cmd",
-        "target": "notepad"
-      },
-      "img": "/icons/notepad_1797047424.png"
+        "type": "open",
+        "target": "/files"
+      }
     },
     {
       "id": "files",
@@ -78,6 +68,18 @@
         "type": "cmd",
         "target": "explorer"
       }
+    },
+    {
+      "id": "notepad",
+      "page": "Apps",
+      "label": "Steam",
+      "icon": "📝",
+      "color": "#ffffff",
+      "action": {
+        "type": "launch",
+        "target": "\"C:\\Users\\User\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Steam\\Steam.lnk\""
+      },
+      "img": "/icons/notepad_1797047577.png"
     },
     {
       "id": "play",
