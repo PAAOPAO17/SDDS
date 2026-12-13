@@ -47,25 +47,13 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;heigh
 .bt button:active{transform:scale(.9)}
 /* ---------- stage looks (button in the middle of the top row, saved as settings.stageLook) ---------- */
 #slook{left:50%;transform:translateX(-50%);font-size:12px;text-transform:uppercase;padding:0 14px;white-space:nowrap}#slook:active{transform:translateX(-50%) scale(.94)}
-body[data-look=minimal] #sbars,body[data-look=minimal] #sg,body[data-look=poster] #sbars,body[data-look=poster] #sg{display:none}
-body[data-look=minimal] #sglow{opacity:.06!important}body[data-look=minimal] #sc{font-weight:300;letter-spacing:0}
-body[data-look=neon] #sc{text-transform:uppercase;letter-spacing:.05em;font-weight:800}body[data-look=neon] #sg{text-transform:uppercase;letter-spacing:.05em;font-weight:800;filter:blur(7px);opacity:.85}
-body[data-look=neon] #sbars{opacity:.25}
 body[data-look=poster] #stage{text-align:left}body[data-look=poster] #sin{justify-content:flex-end}body[data-look=poster] #sft{text-align:left;padding-left:6px}
 body[data-look=poster] #sglow{background:linear-gradient(#000b,#000e),var(--art,none) center/cover;opacity:1!important}
-body[data-look=karaoke] .sl{font-size:clamp(20px,6vw,32px);opacity:.55;margin:12px 0}body[data-look=karaoke] #sc,body[data-look=karaoke] #sg{font-size:calc(clamp(30px,9vw,58px)*var(--sf,1))}
-/* more stage looks: Spotify (album colour, big left-aligned), Outline (hollow words fill in), Album (sung words take the cover colour) */
+/* more stage looks: Spotify (album colour, big left-aligned) */
 body[data-look=spotify] #stage{background:color-mix(in srgb,var(--artc,#3a3a52) 62%,#000);text-align:left}body[data-look=spotify] #sglow,body[data-look=spotify] #sbars,body[data-look=spotify] #sg{display:none}
 body[data-look=spotify] #sft{text-align:left;padding-left:6px}body[data-look=spotify] #sc{font-weight:800;letter-spacing:-.03em}body[data-look=spotify] .sl{opacity:.45;font-size:clamp(20px,5.4vw,30px)}
-body[data-look=outline] #sg{display:none}body[data-look=outline] #sc .w{-webkit-text-stroke:2px var(--text);--dim:transparent}body[data-look=outline] #sc{font-weight:900;text-transform:uppercase;letter-spacing:.01em}
-body[data-look=album] #sglow{background:radial-gradient(circle at 50% 42%,var(--artc,var(--accent)),transparent 64%)}body[data-look=album] #sg{color:var(--artc,var(--accent))}
-body[data-look=album] #sc .w{background:linear-gradient(90deg,color-mix(in srgb,var(--artc,#fff) 55%,#fff) calc(var(--p)*100%),var(--dim,#ffffff55) calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text}
 /* ---------- more stage looks (tap the look button in the middle of the top row to cycle) ---------- */
 /* each word keeps its own --p (0..1, how much of it is sung) and --n (its position in the line); everything below is driven by those two numbers */
-/* Wave: the line rolls like a wave; the word being sung lifts, swells and glows */
-body[data-look=wave] #sc.in .w{animation:wIn .6s cubic-bezier(.2,.9,.3,1.25) both,wave 2.6s ease-in-out infinite;animation-delay:calc(var(--n)*55ms),calc(var(--n)*-.3s)}
-body[data-look=wave] #sc .w{scale:calc(1 + var(--p)*(1 - var(--p))*.5);transform-origin:50% 70%}
-@keyframes wave{0%,100%{translate:0 -.1em}50%{translate:0 .1em}}
 /* Glitch: neon RGB split, scan lines, the line twitches now and then, words snap in */
 body[data-look=glitch] #sc{text-transform:uppercase;letter-spacing:.02em;font-weight:800;animation:gl 3.4s steps(1) infinite;--gs:2px}
 body[data-look=glitch] #sc .w{--dim:#ffffff26;text-shadow:calc(var(--gs)*-1) 0 color-mix(in srgb,#00f0ff calc(12% + var(--p)*88%),transparent),var(--gs) 0 color-mix(in srgb,#ff2bd6 calc(12% + var(--p)*88%),transparent)}   /* the colour fringe only lights up on the words already sung */
@@ -86,9 +74,6 @@ body[data-look=aurora] #sc.in .w{animation:wIn .6s cubic-bezier(.2,.9,.3,1.25) b
  -webkit-mask-image:linear-gradient(90deg,#000 calc(var(--p)*100%),#0000004d calc(var(--p)*100%));mask-image:linear-gradient(90deg,#000 calc(var(--p)*100%),#0000004d calc(var(--p)*100%))}
 @keyframes aur{to{background-position:300% 0}}
 body[data-look=aurora] #sglow{background:radial-gradient(circle at 30% 40%,#7c5cff66,transparent 55%),radial-gradient(circle at 70% 60%,#ff5cc866,transparent 55%);opacity:.9}body[data-look=aurora] #sg{display:none}
-/* Bounce: each word pops up and back down while it is sung */
-body[data-look=bounce] #sc .w{scale:calc(1 + var(--p)*(1 - var(--p))*1.1);translate:0 calc(var(--p)*(1 - var(--p))*-.35em);transform-origin:50% 85%}
-body[data-look=bounce] #sc{font-weight:900;letter-spacing:-.01em}
 /* Cinema: letterbox bars, light wide capitals that pull into focus one by one */
 body[data-look=cinema] #stage:before,body[data-look=cinema] #stage:after{content:"";position:absolute;left:0;right:0;height:11vh;background:#000;z-index:2;pointer-events:none}
 body[data-look=cinema] #stage:before{top:0}body[data-look=cinema] #stage:after{bottom:0}
@@ -96,10 +81,6 @@ body[data-look=cinema] #sc,body[data-look=cinema] #sg{font-size:calc(clamp(24px,
 body[data-look=cinema] #sg,body[data-look=cinema] #sbars{display:none}
 body[data-look=cinema] #sc.in .w{animation:cinIn 1.1s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--n)*110ms)}
 @keyframes cinIn{from{opacity:0;filter:blur(14px);transform:scale(1.35)}to{opacity:1;filter:blur(0);transform:none}}
-/* Flip: words swing down into place like cards on a departures board */
-body[data-look=flip] #sc{perspective:700px}
-body[data-look=flip] #sc.in .w{animation:flipIn .75s cubic-bezier(.2,.9,.3,1.15) both;animation-delay:calc(var(--n)*85ms);transform-origin:50% 100%;backface-visibility:hidden}
-@keyframes flipIn{from{opacity:0;transform:rotateX(-100deg) translateY(.3em)}to{opacity:1;transform:none}}
 body.lite #sc,body.lite #sc .w{animation-iteration-count:1!important}   /* low-power mode: nothing keeps moving */
 /* ---------- scene looks: not a restyled line but a different way to show the lyrics (Messages, Stars, Ball, Vinyl, Ransom) ---------- */
 #scn{display:none;position:relative;width:100%;height:54vh}
@@ -152,6 +133,56 @@ body[data-look=ransom] #sc .w:nth-child(5n+4){background:#ff8fa3;font-family:"Ar
 body[data-look=ransom] #sc .w:nth-child(5n){background:#9fd8ff;font-family:"Trebuchet MS",sans-serif;font-weight:800;text-transform:lowercase}
 body[data-look=ransom] #sc.in .w{animation:slam .45s cubic-bezier(.2,.9,.3,1.2) both;animation-delay:calc(var(--n)*70ms)}
 @keyframes slam{from{scale:1.7;opacity:0}to{scale:1}}
+/* ---------- creative scenes, round 2: Spotlight, Sticky notes, Bubbles, Cassette, Flip board, Comic ---------- */
+@property --sx{syntax:"<length>";inherits:true;initial-value:50%}@property --sy{syntax:"<length>";inherits:true;initial-value:50%}
+/* Spotlight: the room is dark; a spotlight follows the word being sung */
+body[data-look=spot] #stage{background:#040406}body[data-look=spot] #sglow,body[data-look=spot] #sg,body[data-look=spot] #sbars{display:none}
+body[data-look=spot] #sc{position:relative;color:#fff;text-shadow:0 0 22px #ffe9a8}
+body[data-look=spot] #sgrp{padding:.5em;transition:--sx .14s linear,--sy .4s ease;-webkit-mask-image:radial-gradient(circle 19vh at var(--sx) var(--sy),#000 38%,#0000002e 100%);mask-image:radial-gradient(circle 19vh at var(--sx) var(--sy),#000 38%,#0000002e 100%)}
+body[data-look=spot] #sc .w{background:linear-gradient(90deg,#fff6d8 calc(var(--p)*100%),#ffffffc0 calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text}
+/* Sticky notes: every line is a note pinned on the board; old notes stay up until their spot is needed again */
+body[data-look=sticky] #stage{background:#b98a5a radial-gradient(#0002 1px,#0000 1.5px) 0 0/9px 9px}body[data-look=sticky] #sglow,body[data-look=sticky] #sg,body[data-look=sticky] #sbars{display:none}
+body[data-look=sticky] #sin{margin-bottom:5vh}body[data-look=sticky] #scn{height:64vh}
+#scn.sticky .nt{position:absolute;width:23%;min-height:44%;padding:1.1em .6em .5em;font:700 clamp(12px,2.6vw,20px)/1.25 "Segoe Print","Bradley Hand","Comic Sans MS",cursive;text-align:left;color:#222;box-shadow:0 10px 18px #0006;rotate:var(--r);transition:scale .4s,opacity .4s;opacity:.88}
+#scn.sticky .nt.cur{scale:1.12;z-index:2;opacity:1;animation:ntIn .45s cubic-bezier(.2,.9,.3,1.25)}@keyframes ntIn{from{scale:1.7;opacity:0;translate:0 -30px}}
+#scn.sticky .nt:not(.cur) .w{--p:1}
+#scn.sticky .nt .w{background:linear-gradient(90deg,#1e1e1e calc(var(--p)*100%),#1e1e1e55 calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text;margin-right:.22em}
+#scn.sticky .pin{position:absolute;left:50%;top:.35em;width:.8em;height:.8em;border-radius:50%;translate:-50% 0;background:radial-gradient(circle at 35% 30%,#ff9a9a,#d02020 60%);box-shadow:0 3px 4px #0007}
+#scn.sticky .c0{background:#fff3a3}#scn.sticky .c1{background:#ffc1d6}#scn.sticky .c2{background:#b8e4ff}#scn.sticky .c3{background:#c8f7c5}#scn.sticky .c4{background:#ffd8a8}
+/* Bubbles: each word floats in a soap bubble that pops when it is sung */
+body[data-look=bubbles] #stage{background:linear-gradient(#06222f,#0a3a52 60%,#0d5a73)}body[data-look=bubbles] #sglow,body[data-look=bubbles] #sg{display:none}body[data-look=bubbles] #sbars{opacity:.12}
+body[data-scene="1"] #scn.bubbles{display:flex;flex-wrap:wrap;gap:.1em .5em;align-content:center;justify-content:center;font-size:clamp(16px,3.7vw,28px)}
+.bu{position:relative;display:grid;place-items:center;aspect-ratio:1;width:calc(2.1em + var(--c)*.46em);--p:0;animation:bob 3.4s ease-in-out infinite alternate;animation-delay:calc(var(--j)*-.55s)}
+.bu:before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #ffffff59;background:radial-gradient(circle at 32% 26%,#ffffffb3,#ffffff26 20%,#fff0 44%),radial-gradient(circle,#0000 56%,hsla(calc(var(--j)*53 + 190),90%,72%,.38) 100%);box-shadow:inset 0 0 1em hsla(calc(var(--j)*53 + 190),90%,72%,.3);opacity:calc(1 - var(--p)*40);scale:calc(1 + min(var(--p)*40,1)*.35);transition:opacity .18s,scale .18s}
+.bu span{position:relative;font-weight:800;color:#fff;text-shadow:0 1px 8px #0008;opacity:calc(.55 + var(--p)*4)}
+@keyframes bob{from{translate:0 -.28em}to{translate:.1em .28em}}
+/* Cassette: the lyric is written on the label; the reels turn */
+body[data-look=cassette] #stage{background:radial-gradient(circle at 50% 100%,#3b2c22,#120d0a 75%)}body[data-look=cassette] #sglow,body[data-look=cassette] #sg,body[data-look=cassette] #sbars{display:none}
+body[data-look=cassette] #sin{margin-bottom:2vh}body[data-look=cassette] #scn{height:100%}
+body[data-scene="1"] #scn.cassette{display:flex;align-items:center;justify-content:center}
+.cas{position:relative;width:min(88vw,calc(78vh*1.62));aspect-ratio:1.62;border-radius:3.2% / 5%;background:linear-gradient(#45454d,#26262c);box-shadow:0 22px 50px #000a,inset 0 0 0 3px #00000055;font-size:clamp(14px,3.1vw,26px)}
+.cas:before,.cas:after{content:"";position:absolute;bottom:3.5%;width:3.4%;aspect-ratio:1;border-radius:50%;background:#101014}.cas:before{left:3.5%}.cas:after{right:3.5%}
+.cas .lab{position:absolute;left:6%;right:6%;top:7%;height:52%;background:#f3ecd8;border-radius:2.5%;border-top:.5em solid var(--accent);display:flex;align-items:center;justify-content:center;padding:.3em .8em;box-shadow:inset 0 -4px 0 #0001}
+.cas .lab small{position:absolute;left:.9em;top:.25em;font:800 .5em system-ui;letter-spacing:.14em;color:#0006}
+.cas .txt{font:700 1em/1.2 "Segoe Print","Bradley Hand","Comic Sans MS",cursive;color:#2a2622;text-align:center}
+.cas .txt .w{background:linear-gradient(90deg,#2a2622 calc(var(--p)*100%),#2a262259 calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text}
+.cas .win{position:absolute;left:21%;right:21%;bottom:8%;height:25%;border-radius:999px;background:#0e0e12;box-shadow:inset 0 0 0 3px #555;display:flex;justify-content:space-between;align-items:center;padding:0 5%}
+.cas .win u{width:2.7em;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#101014 0 22%,#0000 23%),conic-gradient(#e8e8e8 0 12%,#2a2a30 12% 25%,#e8e8e8 25% 37%,#2a2a30 37% 50%,#e8e8e8 50% 62%,#2a2a30 62% 75%,#e8e8e8 75% 87%,#2a2a30 87%);animation:spin 2.2s linear infinite}.cas .win u+u{animation-duration:1.6s}
+/* Flip board: an airport departures board; every letter spins through random characters before it lands, sung letters turn amber */
+body[data-look=board] #stage{background:#0a0a0c}body[data-look=board] #sglow,body[data-look=board] #sg,body[data-look=board] #sbars{display:none}
+body[data-scene="1"] #scn.board{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3em;font-size:clamp(20px,3.9vw,42px)}
+#scn .br{display:flex;gap:.75em}#scn .bw{display:flex;gap:.1em}
+#scn .bw b{position:relative;display:grid;place-items:center;width:.84em;height:1.2em;font:800 1em/1 "Courier New",ui-monospace,monospace;color:#ececec;background:linear-gradient(#2b2b2f 50%,#1c1c20 50%);border-radius:.12em;box-shadow:0 .06em .12em #000b}
+#scn .bw b:after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#000}
+#scn .bw b.lit{color:#ffb000;text-shadow:0 0 .4em #ffb00066}
+/* Comic: the line is a speech bubble on halftone paper */
+body[data-look=comic] #stage{background:radial-gradient(#0003 1.4px,#0000 1.9px) 0 0/11px 11px,#ffd23f}body[data-look=comic] #sglow,body[data-look=comic] #sg,body[data-look=comic] #sbars,body[data-look=comic] #sp,body[data-look=comic] #sn{display:none}
+body[data-look=comic] #sgrp{justify-items:center;padding-bottom:34px}
+body[data-look=comic] #sc{position:relative;width:fit-content;max-width:94%;background:#fff;border:4px solid #111;border-radius:30px;padding:.28em .6em .34em;box-shadow:7px 7px 0 #111;font-family:"Comic Sans MS","Chalkboard SE",cursive;font-weight:900;text-transform:uppercase;letter-spacing:0;line-height:1.15;font-size:calc(clamp(24px,6.4vw,46px)*var(--sf,1))}
+body[data-look=comic] #sc:before,body[data-look=comic] #sc:after{content:"";position:absolute;left:14%;border-style:solid;border-color:transparent;border-top-color:#111}
+body[data-look=comic] #sc:before{bottom:-36px;border-width:36px 6px 0 26px}body[data-look=comic] #sc:after{bottom:-24px;left:calc(14% + 4px);border-width:26px 4px 0 18px;border-top-color:#fff}
+body[data-look=comic] #sc .w{--dim:#11111150;background:linear-gradient(90deg,#111 calc(var(--p)*100%),var(--dim) calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text}
+body[data-look=comic] #sc.in{animation:cpop .5s cubic-bezier(.2,.9,.3,1.3) both}body[data-look=comic] #sc.in .w{animation:none}@keyframes cpop{from{scale:.5;rotate:-6deg;opacity:0}}
 body.lite #scn *{animation-iteration-count:1!important}
 /* lyric view looks (button "Aa" in the lyrics bar): Spotify = album-coloured page, big left-aligned lines; Focus = one big line, the rest small */
 body{transition:background-color .8s}
@@ -248,7 +279,7 @@ const tl=()=>{app.classList.toggle("lm");localStorage.lm=app.classList.contains(
 function exitStage(){if(curMode==="flow")return;const s=PD.settings().lyricStyle||"auto",was=force;force=false;suppress=s==="auto"&&!was?(runEnd[act]??act):L.length;setMode("flow")}   // the top-bar button brings the stage back any time
 $("#stage").onclick=exitStage;
 const SC={};let SCENE=null;   // scene looks (filled in below)
-const LOOKS=[["classic","Classic"],["minimal","Minimal"],["neon","Neon"],["poster","Poster"],["karaoke","Karaoke"],["spotify","Spotify"],["outline","Outline"],["album","Album"],["wave","Wave"],["glitch","Glitch"],["type","Typewriter"],["aurora","Aurora"],["bounce","Bounce"],["cinema","Cinema"],["flip","Flip"],["chat","Messages"],["stars","Stars"],["ball","Ball"],["vinyl","Vinyl"],["ransom","Ransom"]];
+const LOOKS=[["classic","Classic"],["poster","Poster"],["spotify","Spotify"],["glitch","Glitch"],["type","Typewriter"],["aurora","Aurora"],["cinema","Cinema"],["chat","Messages"],["stars","Stars"],["ball","Ball"],["vinyl","Vinyl"],["ransom","Ransom"],["spot","Spotlight"],["sticky","Sticky notes"],["bubbles","Bubbles"],["cassette","Cassette"],["board","Flip board"],["comic","Comic"]];
 const FLOWS=[["classic","Classic"],["spotify","Spotify"],["focus","Focus"]];let force=false;
 function flowLook(n){let c="classic";try{c=localStorage.pdFlow||c;if(n){c=n;localStorage.pdFlow=n}}catch(e){}const f=FLOWS.find(x=>x[0]===c)||FLOWS[0];body.dataset.flow=f[0];$("#flook").textContent=f[1]}
 $("#flook").onclick=()=>{let c="classic";try{c=localStorage.pdFlow||c}catch(e){}flowLook(FLOWS[(FLOWS.findIndex(x=>x[0]===c)+1)%FLOWS.length][0])};flowLook();
@@ -257,7 +288,7 @@ $("#sgo").onclick=()=>{force=true;suppress=-2};
 function look(){const l=PD.settings().stageLook||"classic",n=LOOKS.find(x=>x[0]===l)||LOOKS[0];body.dataset.look=n[0];$("#slook").textContent=n[1];if(SC[n[0]]!==SCENE)pickScene(n[0]);if(curMode!=="flow")fitStage()}
 $("#slook").onclick=e=>{e.stopPropagation();const l=PD.settings().stageLook||"classic",n=LOOKS[(LOOKS.findIndex(x=>x[0]===l)+1)%LOOKS.length][0];PD.save({stageLook:n});PD.settings().stageLook=n;look()};
 // shrink the line until the previous/current/next lines fit between the title and the bars
-function fitStage(){const sin=$("#sin"),c=sin.children;if(!c.length||curMode==="amb"||SCENE)return;sin.style.setProperty("--sf",1);
+function fitStage(){const sin=$("#sin"),c=sin.children;if(!c.length||curMode==="amb"||(SCENE&&!SCENE.ov))return;sin.style.setProperty("--sf",1);
   const h=()=>c[c.length-1].getBoundingClientRect().bottom-c[0].getBoundingClientRect().top+32;let f=1;
   for(let i=0;i<8&&h()>sin.clientHeight&&f>.35;i++){f*=.88;sin.style.setProperty("--sf",f.toFixed(2))}}
 addEventListener("resize",()=>{if(curMode!=="flow")fitStage()});
@@ -338,7 +369,29 @@ SC.vinyl={line(k,cur){const s=scn();s.className="vinyl";s.innerHTML="";this.ts=[
   const t=s.querySelector("text"),tp=s.querySelector("textPath");this.ts=[...s.querySelectorAll("tspan")];
   requestAnimationFrame(()=>{const L=tp.getComputedTextLength(),arc=1110;if(L>arc*.94)t.setAttribute("font-size",Math.max(14,38*arc*.94/L))})},
  prog(sp){const a=this.ts||[];for(let j=0;j<a.length&&j<sp.length;j++){const v=sp[j]._v||0;if(a[j]._v!==v){a[j]._v=v;a[j].style.setProperty("--p",v)}}}};
-function pickScene(n){SCENE=SC[n]||null;body.dataset.scene=SCENE?"1":"0";if(!SCENE){$("#scn").innerHTML="";$("#scn").className=""}else if(curMode!=="flow")fillStage()}
+const curWord=sp=>{let j=0;for(let i=0;i<sp.length;i++){const v=sp[i]._v||0;if(v<1&&(v>0||i===0||(sp[i-1]._v||0)>=1)){j=i;return j}j=i}return j};
+SC.spot={ov:true,line(){},prog(sp){if(!sp.length)return;const e=sp[curWord(sp)],p=e._v||0,g=$("#sgrp");g.style.setProperty("--sx",(e.offsetLeft+e.offsetWidth*p)+"px");g.style.setProperty("--sy",(e.offsetTop+e.offsetHeight/2)+"px")}};
+SC.sticky={line(k,cur){const s=scn();s.className="sticky";if(!cur)return;const slot=k%8,o=s.querySelector(`[data-s="${slot}"]`);if(o)o.remove();
+  [...s.children].forEach(n=>{n.classList.remove("cur");n.querySelectorAll(".w").forEach(w=>{w.style.removeProperty("--p");w._v=null})});
+  const n=document.createElement("div");n.className="nt cur c"+(k%5);n.dataset.s=slot;n.style.cssText=`left:${(slot%4)*25+1}%;top:${slot<4?1:50}%;--r:${(k*37)%11-5}deg`;
+  n.innerHTML='<i class="pin"></i>'+wordsHTML(cur[1]);s.append(n);this.cur=n},
+ prog(sp){const n=this.cur;if(!n)return;const t=n.children;for(let j=0;j<sp.length&&j+1<t.length;j++)if(t[j+1]._v!==sp[j]._v){t[j+1]._v=sp[j]._v;t[j+1].style.setProperty("--p",sp[j]._v)}}};
+SC.bubbles={line(k,cur){const s=scn();s.className="bubbles";s.innerHTML="";this.b=[];if(!cur)return;const w=cur[1].trim().split(/\s+/).filter(Boolean);if(!w.length)w.push("♪");
+  s.innerHTML=w.map((x,j)=>`<div class="bu" style="--j:${j};--c:${x.length}"><span>${esc(x)}</span></div>`).join("");this.b=[...s.children]},
+ prog(sp){const b=this.b||[];for(let j=0;j<b.length&&j<sp.length;j++){const v=sp[j]._v||0;if(b[j]._v!==v){b[j]._v=v;b[j].style.setProperty("--p",v)}}}};
+SC.cassette={line(k,cur){const s=scn();if(s.className!=="cassette"||!s.firstChild){s.className="cassette";s.innerHTML='<div class="cas"><div class="lab"><small>SIDE A</small><div class="txt"></div></div><div class="win"><u></u><u></u></div></div>'}
+  this.t=s.querySelector(".txt");this.t.innerHTML=cur?wordsHTML(cur[1]):""},
+ prog(sp){const t=this.t&&this.t.children;if(!t)return;for(let j=0;j<t.length&&j<sp.length;j++)if(t[j]._v!==sp[j]._v){t[j]._v=sp[j]._v;t[j].style.setProperty("--p",sp[j]._v)}}};
+SC.board={line(k,cur){const s=scn();s.className="board";s.innerHTML="";clearInterval(this.t);this.w=[];if(!cur)return;
+  const ws=cur[1].trim().split(/\s+/).filter(Boolean).map(x=>x.toUpperCase().slice(0,16));if(!ws.length)ws.push("♪");
+  const rows=[[]];let c=0;ws.forEach((w,j)=>{if(c&&c+1+w.length>17){rows.push([]);c=0}rows[rows.length-1].push(j);c+=(c?1:0)+w.length});
+  s.innerHTML=rows.map(r=>`<div class="br">${r.map(j=>`<span class="bw">${[...ws[j]].map(ch=>`<b>${esc(ch)}</b>`).join("")}</span>`).join("")}</div>`).join("");
+  this.w=[...s.querySelectorAll(".bw")].map(e=>[...e.children]);
+  const cells=this.w.flat(),pool="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",t0=performance.now();
+  cells.forEach((e,i)=>{e._f=e.textContent;e._s=t0+250+i*26+Math.random()*160});
+  this.t=setInterval(()=>{const n=performance.now();let left=0;for(const e of cells){if(n>=e._s||!/[A-Z0-9]/.test(e._f)){if(e.textContent!==e._f)e.textContent=e._f}else{left++;e.textContent=pool[Math.random()*36|0]}}if(!left)clearInterval(this.t)},70)},
+ prog(sp){const w=this.w||[];for(let j=0;j<w.length&&j<sp.length;j++){const n=Math.ceil((sp[j]._v||0)*w[j].length);if(w[j]._n!==n){w[j]._n=n;w[j].forEach((e,i)=>e.classList.toggle("lit",i<n))}}}};
+function pickScene(n){SCENE=SC[n]||null;body.dataset.scene=SCENE&&!SCENE.ov?"1":"0";if(!SCENE||SCENE.ov){$("#scn").innerHTML="";$("#scn").className=""}else if(curMode!=="flow")fillStage()}
 function fillStage(){const k=act,cur=L[k];E.sg.textContent=cur?(cur[1].trim()||"♪"):"";$("#sp").textContent=L[k-1]?L[k-1][1]:"";$("#sn").textContent=L[k+1]?L[k+1][1]:"";
   const sc=$("#sc");sc.innerHTML=cur?wordsHTML(cur[1]):"";sc.classList.remove("in");void sc.offsetWidth;sc.classList.add("in");if(SCENE)SCENE.line(k,cur);fitStage()}
 function lineChange(k){const box=E.lyr,ps=box.children,o=ps[act];if(o)for(const s of o.children){s.style.removeProperty("--p");s._v=null}
