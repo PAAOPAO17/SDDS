@@ -14,15 +14,15 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 #grid{flex:1;min-height:0;display:grid;gap:12px;grid-auto-rows:var(--rh,minmax(84px,1fr));overflow-y:auto;scrollbar-width:none;scroll-snap-type:y mandatory;overscroll-behavior:contain}.key{scroll-snap-align:start}
 .key{position:relative;overflow:hidden;border:1px solid #ffffff14;border-radius:26px;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;
  background:radial-gradient(120% 90% at 50% 135%,color-mix(in srgb,var(--c,#334155) 30%,transparent),transparent 62%),linear-gradient(160deg,var(--s2),var(--s1));
- box-shadow:inset 0 1px 0 #ffffff12,0 8px 18px #0005;transition:transform .1s}
+ box-shadow:inset 0 1px 0 #ffffff12,0 4px 10px #0005;transition:transform .1s;contain:paint}
 .key::after{content:"";position:absolute;left:10%;right:10%;bottom:0;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--c,#334155),transparent)}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(900px 380px at 100% -12%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 65%)}
-.key:active{transform:scale(.94);filter:brightness(1.25)}
+.key:active{transform:scale(.94);opacity:.82}
 .ic{font-size:clamp(30px,8vmin,48px);line-height:1}
 .kn{position:relative;background:var(--s1);color:var(--text);overflow:hidden}
 .ic-img{width:min(58%,19vh);aspect-ratio:1;object-fit:contain;border-radius:18px;pointer-events:none}
 .lb{font:600 13px system-ui;max-width:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html[data-ui=classic] .key{border:0;border-radius:24px;color:#fff;background:linear-gradient(160deg,color-mix(in srgb,var(--c,#374151) 75%,#fff 10%),color-mix(in srgb,var(--c,#374151) 50%,var(--bg)));box-shadow:inset 0 1px 0 #ffffff1c,0 8px 20px #0004}
+html[data-ui=classic] .key{border:0;border-radius:24px;color:#fff;background:linear-gradient(160deg,color-mix(in srgb,var(--c,#374151) 75%,#fff 10%),color-mix(in srgb,var(--c,#374151) 50%,var(--bg)));box-shadow:inset 0 1px 0 #ffffff1c,0 4px 10px #0004}
 html[data-ui=classic] .key::after,html[data-ui=classic] body::before{display:none}html[data-ui=classic] .lb{text-shadow:0 1px 3px #0006}
 html[data-ui=classic] #tabs button.on{background:var(--s2)}html[data-ui=classic] #tabs button.on::after{display:none}
 @media (orientation:portrait){#grid{grid-auto-rows:auto;align-content:start;scroll-snap-type:none}.key{aspect-ratio:1}}
@@ -34,7 +34,7 @@ html[data-ui=classic] #tabs button.on{background:var(--s2)}html[data-ui=classic]
 #mini button{border:0;background:none;color:var(--text);font-size:28px;padding:6px;display:flex}
 #off{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000a;z-index:40}
 #off span{background:var(--s2);padding:12px 22px;border-radius:999px;font-weight:600}
-.key{animation:keyIn .3s cubic-bezier(.2,.9,.3,1.1) both;animation-delay:calc(var(--i,0)*20ms)}@keyframes keyIn{from{opacity:0;transform:translateY(18px) scale(.88)}to{opacity:1;transform:none}}
+.key{animation:keyIn .3s cubic-bezier(.2,.9,.3,1.1) both;animation-delay:calc(var(--i,0)*20ms)}@keyframes keyIn{from{opacity:0;transform:translateY(18px) scale(.88)}}
 #tabs button{transition:background .25s,color .25s}#mini.on{animation:keyIn .5s .2s both}
 </style></head><body>
 <div id="top"><div id="tabs"></div><div id="clock"></div></div>

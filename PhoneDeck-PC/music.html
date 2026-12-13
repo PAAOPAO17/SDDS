@@ -33,7 +33,7 @@ button{border:0;background:none;color:var(--text);font-size:24px;display:flex;al
 .past .w{--p:1}
 /* tools: lyric style */
 #tools{position:absolute;top:2px;left:0;right:0;display:flex;gap:8px;justify-content:center;z-index:3;pointer-events:none}
-.seg{display:flex;gap:2px;background:#ffffff0f;border:1px solid #ffffff12;border-radius:999px;padding:3px;pointer-events:auto;align-items:center;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.seg{display:flex;gap:2px;background:#ffffff0f;border:1px solid #ffffff12;border-radius:999px;padding:3px;pointer-events:auto;align-items:center;}
 .seg button{font-size:12px;font-weight:600;letter-spacing:.02em;padding:6px 14px;border-radius:999px;color:var(--muted);transition:background .2s,color .2s}
 .seg button.on{background:#ffffff24;color:var(--text)}
 #ctl{flex:none;padding-top:6px}
@@ -203,7 +203,7 @@ body.lite #sg,body.lite #sbars,body.lite #shade{display:none}body.lite *{transit
 #sgrp{display:grid;will-change:transform}#sgrp>*{grid-area:1/1;min-width:0}
 #sc,#sg{font-size:calc(clamp(36px,12vw,72px)*var(--sf,1));font-weight:900;line-height:1.08;letter-spacing:-.02em}   /* --sf: shrunk by fitStage() so a long line never runs into the title or the bars */
 /* the glow is its own blurred copy of the line: it is drawn once per line and only its opacity pulses (cheap), instead of re-blurring the text every frame */
-#sg{color:var(--accent);filter:blur(16px);opacity:.4;word-spacing:.26em;pointer-events:none;will-change:opacity}
+#sg{color:var(--accent);filter:blur(10px);opacity:.4;word-spacing:.26em;pointer-events:none;will-change:opacity}
 #sc.in .w{animation:wIn .6s cubic-bezier(.2,.9,.3,1.25) both;animation-delay:calc(var(--n)*55ms)}
 @keyframes wIn{from{opacity:0;transform:translateY(.45em) scale(.7) rotate(-3deg)}to{opacity:1;transform:none}}
 .sl{font-size:clamp(15px,4vw,22px);font-weight:700;color:var(--muted);margin:16px 0;min-height:1.3em;opacity:.8;transition:opacity .4s}

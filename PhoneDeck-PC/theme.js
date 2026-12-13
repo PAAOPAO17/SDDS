@@ -25,7 +25,7 @@ function save(patch){Object.assign(S,patch);for(const k in patch)if(patch[k]===n
 window.setAccent=(h,temp)=>{paint(h);if(!temp){save({accent:h});native()}};
 window.PD={settings:()=>S,save};
 
-const SDCSS="html.sd body{background:#000!important}html.sd #pd-wall,html.sd #glow,html.sd #shade{display:none!important}html.sd *{text-shadow:none!important}html.sd .key,html.sd .wd{filter:brightness(.74) saturate(.88)}html.sd #stage{filter:brightness(.7)}html.sd img{filter:brightness(.88)}";
+const SDCSS="html.sd body{background:#000!important}html.sd #pd-wall,html.sd #glow,html.sd #shade{display:none!important}html.sd *{text-shadow:none!important}html.sd .key,html.sd .wd{opacity:.78}html.sd #stage{opacity:.78}";
 function applySd(){root.classList.toggle("sd",SD);let e=document.getElementById("pd-sd");if(SD&&!e){e=document.createElement("style");e.id="pd-sd";e.textContent=SDCSS;document.head.append(e)}if(!SD&&e)e.remove()}
 window.superDark=()=>SD;
 window.setSuperDark=v=>{SD=!!v;cache("superDark",SD?"1":"0");applySd();vars();native();document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}))};
@@ -101,7 +101,7 @@ html[data-enter=fade] body{animation:pdFade .22s ease-out both}
 html[data-enter=down] body{animation:pdHome .3s cubic-bezier(.2,.8,.2,1) both}
 html[data-enter=toidle] body{animation:pdToIdle .5s cubic-bezier(.2,.7,.2,1) both}
 html[data-enter=fromidle] body{animation:pdFromIdle .3s cubic-bezier(.2,.8,.2,1) both}
-body.leaving{transition:opacity .18s ease-in,transform .18s ease-in;opacity:0;will-change:opacity,transform}
+body.leaving{transition:opacity .15s ease-in,transform .15s ease-in;opacity:0;will-change:opacity,transform}
 body.l-fwd{transform:translateX(-7%)}body.l-back{transform:translateX(7%)}
 body.l-down{transition-duration:.16s;transform:translateY(16%) scale(.9)}
 body.l-toidle{transition-duration:.3s;transform:scale(.9)}
@@ -112,8 +112,8 @@ window.go=(url,kind)=>{const from=location.pathname,to=url.split("?")[0];let k=k
   if(kind){}else if(to==="/idle")k="toidle";else if(from==="/idle")k="fromidle";
   else{const a=ORDER.indexOf(from),b=ORDER.indexOf(to);if(a>=0&&b>=0)k=b>a?"fwd":"back"}
   try{sessionStorage.pdEnter=k}catch(e){}
-  document.body.classList.add("leaving","l-"+k);
-  setTimeout(async()=>{if(await reach())location.href=url;else{document.body.classList.remove("leaving","l-"+k);waitPc(url)}},k==="toidle"?440:k==="down"?230:250)};
+  document.body.classList.add("leaving","l-"+k);const up=reach();   // check the PC while the animation plays, not after it
+  setTimeout(async()=>{if(await up)location.href=url;else{document.body.classList.remove("leaving","l-"+k);waitPc(url)}},k==="toidle"?400:k==="down"?200:210)};
 // PC off / still booting / USB link not back yet: never navigate into a black error page; wait, then open
 const reach=async()=>{try{const c=new AbortController(),t=setTimeout(()=>c.abort(),2500);const r=await fetch("/api/sync",{cache:"no-store",signal:c.signal});clearTimeout(t);return r.ok}catch(e){return false}};
 function waitPc(url){if(document.getElementById("pd-wait"))return;const o=document.createElement("div");o.id="pd-wait";
