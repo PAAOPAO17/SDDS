@@ -101,6 +101,58 @@ body[data-look=flip] #sc{perspective:700px}
 body[data-look=flip] #sc.in .w{animation:flipIn .75s cubic-bezier(.2,.9,.3,1.15) both;animation-delay:calc(var(--n)*85ms);transform-origin:50% 100%;backface-visibility:hidden}
 @keyframes flipIn{from{opacity:0;transform:rotateX(-100deg) translateY(.3em)}to{opacity:1;transform:none}}
 body.lite #sc,body.lite #sc .w{animation-iteration-count:1!important}   /* low-power mode: nothing keeps moving */
+/* ---------- scene looks: not a restyled line but a different way to show the lyrics (Messages, Stars, Ball, Vinyl, Ransom) ---------- */
+#scn{display:none;position:relative;width:100%;height:54vh}
+body[data-scene="1"] #scn{display:block}body[data-scene="1"] #sgrp,body[data-scene="1"] #sp,body[data-scene="1"] #sn{display:none}
+/* Messages: every line arrives like a text message, with the typing dots first; the words colour in as they are sung */
+body[data-look=chat] #stage{background:linear-gradient(#0d0f18,#151826)}body[data-look=chat] #sglow,body[data-look=chat] #sg{display:none}
+body[data-look=chat] #sbars{opacity:.12}
+body[data-scene="1"] #scn.chat{display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 38%);mask-image:linear-gradient(transparent,#000 38%)}
+.bb{max-width:80%;padding:.42em .85em;margin:.22em 0;border-radius:1.15em;font-size:clamp(18px,4.3vw,27px);font-weight:700;line-height:1.2;background:#2c2f42;align-self:flex-start;border-bottom-left-radius:.3em;transition:opacity .5s}
+.bb.r{align-self:flex-end;background:var(--accent);border-radius:1.15em;border-bottom-right-radius:.3em;--dim:color-mix(in srgb,var(--on,#000) 45%,transparent)}
+.bb.r .w{background:linear-gradient(90deg,var(--on,#000) calc(var(--p)*100%),var(--dim) calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text}
+.bb.pop{animation:bpop .38s cubic-bezier(.2,.9,.3,1.3)}@keyframes bpop{from{transform:scale(.6);opacity:.3}to{transform:none;opacity:1}}
+.bb.old{opacity:.5}.bb.old .w{--p:1}
+.bb .dots{display:flex;gap:6px;padding:.3em .15em}.bb .dots b{width:.5em;height:.5em;border-radius:50%;background:#fff9;animation:dot 1s ease-in-out infinite}.bb .dots b:nth-child(2){animation-delay:.16s}.bb .dots b:nth-child(3){animation-delay:.32s}
+@keyframes dot{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-.35em);opacity:1}}
+/* Stars: each word is a star; singing a word lights it and draws the line to it, so the lyric becomes a constellation */
+body[data-look=stars] #stage{background:radial-gradient(ellipse at 50% 120%,#1b1f4a,#070914 70%)}body[data-look=stars] #sglow,body[data-look=stars] #sg,body[data-look=stars] #sbars{display:none}
+body[data-look=stars] #sin{margin-bottom:6vh}body[data-look=stars] #scn{height:62vh}
+#scn.stars svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#scn.stars line{stroke:#bcd2ff;stroke-width:1.6;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--p));filter:drop-shadow(0 0 3px #8fb3ff)}
+#scn.stars .bg{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;opacity:.5;animation:tw 3s ease-in-out infinite}@keyframes tw{50%{opacity:.08}}
+.st{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.25em;--p:0;white-space:nowrap}
+.st i{width:.62em;height:.62em;border-radius:50%;background:#fff;box-shadow:0 0 .6em .12em #9fb8ff;opacity:calc(.3 + var(--p)*4);scale:calc(.7 + min(var(--p)*40,1)*.7);font-size:clamp(14px,3.4vw,24px)}
+.st span{font-size:clamp(17px,4.2vw,30px);font-weight:800;color:#fff;opacity:calc(.28 + var(--p)*3);text-shadow:0 0 14px #7aa2ffaa}
+.st.in{animation:stIn .7s cubic-bezier(.2,.9,.3,1.2) both;animation-delay:calc(var(--j)*60ms)}@keyframes stIn{from{opacity:0;scale:.2}to{opacity:1;scale:1}}
+/* Ball: the classic karaoke bouncing ball hops from word to word */
+body[data-look=ball] #stage{background:#0e1117}body[data-look=ball] #sglow,body[data-look=ball] #sg{display:none}body[data-look=ball] #sbars{opacity:.12}
+body[data-scene="1"] #scn.ball{display:flex;align-items:center;justify-content:center}
+#scn .bl{position:relative;text-align:center;font-size:clamp(26px,7.4vw,52px);font-weight:900;line-height:1.55;padding-top:.8em;max-width:100%}
+#scn .bl .w{--dim:#ffffff40}
+#scn .ba{position:absolute;left:0;top:0;width:.42em;height:.42em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--accent) 60%);box-shadow:0 .5em .6em -.1em #0008,0 0 .7em var(--accent);will-change:transform;pointer-events:none}
+/* Vinyl: the lyric curves over a spinning record that wears the album cover */
+body[data-look=vinyl] #stage{background:radial-gradient(circle at 50% 70%,#2a1a14,#0b0706 70%)}body[data-look=vinyl] #sglow,body[data-look=vinyl] #sg,body[data-look=vinyl] #sbars{display:none}
+body[data-look=vinyl] #sin{margin-bottom:0}body[data-look=vinyl] #scn{height:100%}
+#scn .vn{position:absolute;inset:0}#scn .vn svg{position:absolute;inset:0;width:100%;height:100%}
+#scn .disc{position:absolute;left:50%;top:64%;width:min(50vh,44vw);aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:repeating-radial-gradient(circle,#111 0 2px,#1d1d1d 2.5px 3.5px);box-shadow:0 20px 50px #000a,inset 0 0 0 3px #000;animation:spin 6s linear infinite}
+#scn .disc:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 30deg,#fff0 0 20%,#ffffff14 25%,#fff0 30% 70%,#ffffff14 75%,#fff0 80%)}
+#scn .disc i{position:absolute;left:50%;top:50%;width:38%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:var(--art,#333) center/cover;box-shadow:0 0 0 4px #000}
+#scn .disc i:after{content:"";position:absolute;left:50%;top:50%;width:11%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:#0b0706}
+@keyframes spin{to{rotate:360deg}}
+#scn .vn text{font-weight:800;font-family:inherit}#scn .vn tspan{fill:color-mix(in srgb,#fff calc(var(--p)*100%),#ffffff4d)}
+/* Ransom note: every word is a paper cut-out in its own typeface, glued on at a slant; sung words slam into full colour */
+body[data-look=ransom] #stage{background:#1a1612 repeating-linear-gradient(45deg,#ffffff06 0 6px,#0000 6px 12px)}body[data-look=ransom] #sglow,body[data-look=ransom] #sg,body[data-look=ransom] #sbars{display:none}
+body[data-look=ransom] #sc{font-size:calc(clamp(28px,8vw,56px)*var(--sf,1));line-height:1.5}
+body[data-look=ransom] #sc .w{-webkit-text-fill-color:#111;color:#111;padding:.02em .22em .06em;margin-right:.12em;border-radius:.06em;box-shadow:0 .08em .18em #0009;rotate:calc((var(--n)*37 % 9 - 4) * 1deg);opacity:calc(.3 + var(--p)*3);transition:opacity .2s}
+body[data-look=ransom] #sc .w:nth-child(5n+1){background:#f4ecd8;font-family:Georgia,serif;font-style:italic;font-weight:700}
+body[data-look=ransom] #sc .w:nth-child(5n+2){background:#ffd84d;font-family:Impact,"Arial Narrow",sans-serif;font-weight:400;text-transform:uppercase}
+body[data-look=ransom] #sc .w:nth-child(5n+3){background:#fff;font-family:"Courier New",monospace;font-weight:700}
+body[data-look=ransom] #sc .w:nth-child(5n+4){background:#ff8fa3;font-family:"Arial Black",Arial,sans-serif;font-weight:900}
+body[data-look=ransom] #sc .w:nth-child(5n){background:#9fd8ff;font-family:"Trebuchet MS",sans-serif;font-weight:800;text-transform:lowercase}
+body[data-look=ransom] #sc.in .w{animation:slam .45s cubic-bezier(.2,.9,.3,1.2) both;animation-delay:calc(var(--n)*70ms)}
+@keyframes slam{from{scale:1.7;opacity:0}to{scale:1}}
+body.lite #scn *{animation-iteration-count:1!important}
 /* lyric view looks (button "Aa" in the lyrics bar): Spotify = album-coloured page, big left-aligned lines; Focus = one big line, the rest small */
 body{transition:background-color .8s}
 body[data-flow=spotify]{background:color-mix(in srgb,var(--artc,#3a3a52) 58%,#000)}body[data-flow=spotify] #glow,body[data-flow=spotify] #shade{display:none}
@@ -166,7 +218,7 @@ body[data-m=amb] #sft{position:absolute;left:0;right:0;margin:0;bottom:calc(50vh
 <div id="stage"><div id="sglow"></div><div id="sbars"></div>
  <button class="sbtn" id="sexit" aria-label="Exit full-screen lyrics" title="Exit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="sbtn" id="sdeck" aria-label="Back to the deck" title="Deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7M6 10v9h12v-9"/></svg></button><button class="sbtn" id="slook" aria-label="Change the full-screen lyrics look"></button>
  <div id="sft"><b id="sti"></b> · <span id="sar"></span></div>
- <div id="sin"><div id="sp" class="sl"></div><div id="sgrp"><div id="sg" aria-hidden="true"></div><div id="sc"></div></div><div id="sn" class="sl"></div></div>
+ <div id="sin"><div id="sp" class="sl"></div><div id="sgrp"><div id="sg" aria-hidden="true"></div><div id="sc"></div></div><div id="scn"></div><div id="sn" class="sl"></div></div>
 </div>
 <script>
 const $=s=>document.querySelector(s),api="/api/music/",body=document.body,app=$("#app"),rs=document.documentElement.style;
@@ -195,16 +247,17 @@ const tl=()=>{app.classList.toggle("lm");localStorage.lm=app.classList.contains(
 // Leaving the full-screen stage sticks: Auto style stays in the normal view until the next chorus, Stage style for the rest of the song.
 function exitStage(){if(curMode==="flow")return;const s=PD.settings().lyricStyle||"auto",was=force;force=false;suppress=s==="auto"&&!was?(runEnd[act]??act):L.length;setMode("flow")}   // the top-bar button brings the stage back any time
 $("#stage").onclick=exitStage;
-const LOOKS=[["classic","Classic"],["minimal","Minimal"],["neon","Neon"],["poster","Poster"],["karaoke","Karaoke"],["spotify","Spotify"],["outline","Outline"],["album","Album"],["wave","Wave"],["glitch","Glitch"],["type","Typewriter"],["aurora","Aurora"],["bounce","Bounce"],["cinema","Cinema"],["flip","Flip"]];
+const SC={};let SCENE=null;   // scene looks (filled in below)
+const LOOKS=[["classic","Classic"],["minimal","Minimal"],["neon","Neon"],["poster","Poster"],["karaoke","Karaoke"],["spotify","Spotify"],["outline","Outline"],["album","Album"],["wave","Wave"],["glitch","Glitch"],["type","Typewriter"],["aurora","Aurora"],["bounce","Bounce"],["cinema","Cinema"],["flip","Flip"],["chat","Messages"],["stars","Stars"],["ball","Ball"],["vinyl","Vinyl"],["ransom","Ransom"]];
 const FLOWS=[["classic","Classic"],["spotify","Spotify"],["focus","Focus"]];let force=false;
 function flowLook(n){let c="classic";try{c=localStorage.pdFlow||c;if(n){c=n;localStorage.pdFlow=n}}catch(e){}const f=FLOWS.find(x=>x[0]===c)||FLOWS[0];body.dataset.flow=f[0];$("#flook").textContent=f[1]}
 $("#flook").onclick=()=>{let c="classic";try{c=localStorage.pdFlow||c}catch(e){}flowLook(FLOWS[(FLOWS.findIndex(x=>x[0]===c)+1)%FLOWS.length][0])};flowLook();
 const sgoUpd=()=>$("#sgo").style.display=curMode==="flow"&&L.length?"flex":"none";
 $("#sgo").onclick=()=>{force=true;suppress=-2};
-function look(){const l=PD.settings().stageLook||"classic",n=LOOKS.find(x=>x[0]===l)||LOOKS[0];body.dataset.look=n[0];$("#slook").textContent=n[1];if(curMode!=="flow")fitStage()}
+function look(){const l=PD.settings().stageLook||"classic",n=LOOKS.find(x=>x[0]===l)||LOOKS[0];body.dataset.look=n[0];$("#slook").textContent=n[1];if(SC[n[0]]!==SCENE)pickScene(n[0]);if(curMode!=="flow")fitStage()}
 $("#slook").onclick=e=>{e.stopPropagation();const l=PD.settings().stageLook||"classic",n=LOOKS[(LOOKS.findIndex(x=>x[0]===l)+1)%LOOKS.length][0];PD.save({stageLook:n});PD.settings().stageLook=n;look()};
 // shrink the line until the previous/current/next lines fit between the title and the bars
-function fitStage(){const sin=$("#sin"),c=sin.children;if(!c.length||curMode==="amb")return;sin.style.setProperty("--sf",1);
+function fitStage(){const sin=$("#sin"),c=sin.children;if(!c.length||curMode==="amb"||SCENE)return;sin.style.setProperty("--sf",1);
   const h=()=>c[c.length-1].getBoundingClientRect().bottom-c[0].getBoundingClientRect().top+32;let f=1;
   for(let i=0;i<8&&h()>sin.clientHeight&&f>.35;i++){f*=.88;sin.style.setProperty("--sf",f.toFixed(2))}}
 addEventListener("resize",()=>{if(curMode!=="flow")fitStage()});
@@ -257,8 +310,37 @@ async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=fa
 function modeFor(k,te){const s=PD.settings().lyricStyle||"auto";if(!L.length)return"flow";if(force&&k>=0)return"stage";if(s==="flow"||k<=suppress)return"flow";if(s==="stage")return k<0?"flow":"stage";
   if(k<0)return te<L[0][0]-1.5?"amb":"flow";if(!L[k][1].trim())return"amb";return run[k]?"stage":"flow"}
 function setMode(m){if(m===curMode)return;curMode=m;body.dataset.m=m;sgoUpd();if(m!=="flow")fillStage()}
+// ---- scene looks: SCENE.line(k,cur) builds the scene when a new line starts, SCENE.prog(spans) follows the sung words (spans[j]._v = 0..1 of word j)
+const scn=()=>$("#scn");
+SC.chat={line(k,cur){const s=scn();s.className="chat";const o=this.cur;if(o&&o._t){clearTimeout(o._t);o._t=0;o.innerHTML=o._h}
+  [...s.children].forEach(b=>{b.classList.add("old");b.querySelectorAll(".w").forEach(w=>w.style.removeProperty("--p"))});
+  if(!cur){s.innerHTML="";this.cur=null;return}
+  const b=document.createElement("div");b.className="bb"+(k%2?" r":"");b._h=wordsHTML(cur[1]);b.innerHTML='<span class="dots"><b></b><b></b><b></b></span>';s.append(b);
+  while(s.children.length>4)s.firstChild.remove();this.cur=b;
+  b._t=setTimeout(()=>{b._t=0;b.innerHTML=b._h;b.classList.add("pop")},480)},
+ prog(sp){const b=this.cur;if(!b||b._t)return;const t=b.children;for(let j=0;j<t.length&&j<sp.length;j++)if(t[j]._v!==sp[j]._v){t[j]._v=sp[j]._v;t[j].style.setProperty("--p",sp[j]._v)}}};
+SC.stars={line(k,cur){const s=scn();s.className="stars";s.innerHTML="";this.st=[];this.ln=[];if(!cur)return;
+  const w=cur[1].trim().split(/\s+/).filter(Boolean);if(!w.length)w.push("♪");const n=w.length;let h=(k+7)*2654435761>>>0;const r=()=>(h=(h*1664525+1013904223)>>>0)/4294967296;
+  let bg="";for(let i=0;i<46;i++)bg+=`<i class="bg" style="left:${r()*100}%;top:${r()*100}%;animation-delay:${r()*3}s"></i>`;
+  const P=w.map((x,j)=>({x:n===1?50:11+78*j/(n-1),y:(j%2?62:30)+r()*12}));
+  let ln="";for(let j=1;j<n;j++)ln+=`<line x1="${P[j-1].x}" y1="${P[j-1].y}" x2="${P[j].x}" y2="${P[j].y}" pathLength="1" style="--p:0"/>`;
+  s.innerHTML=bg+`<svg viewBox="0 0 100 100" preserveAspectRatio="none">${ln}</svg>`+w.map((x,j)=>`<div class="st in" style="left:${P[j].x}%;top:${P[j].y}%;--j:${j}"><i></i><span>${esc(x)}</span></div>`).join("");
+  this.st=[...s.querySelectorAll(".st")];this.ln=[...s.querySelectorAll("line")]},
+ prog(sp){const a=this.st||[];for(let j=0;j<a.length&&j<sp.length;j++){const v=sp[j]._v||0;if(a[j]._v!==v){a[j]._v=v;a[j].style.setProperty("--p",v);if(j&&this.ln[j-1])this.ln[j-1].style.setProperty("--p",v)}}}};
+SC.ball={line(k,cur){const s=scn();s.className="ball";s.innerHTML="";this.w=[];if(!cur)return;s.innerHTML=`<div class="bl">${wordsHTML(cur[1])}<i class="ba"></i></div>`;
+  this.bl=s.firstChild;this.w=[...this.bl.querySelectorAll(".w")];this.b=this.bl.querySelector(".ba");this.x=null},
+ prog(sp){const w=this.w;if(!w||!w.length)return;let j=0;for(let i=0;i<w.length&&i<sp.length;i++){const v=sp[i]._v||0;if(w[i]._v!==v){w[i]._v=v;w[i].style.setProperty("--p",v)}if(v<1&&!j&&(v>0||i===0||(sp[i-1]._v||0)>=1))j=i+1}
+  j=j?j-1:w.length-1;const e=w[j],p=sp[j]?sp[j]._v||0:1,hop=Math.max(8,e.offsetHeight*.42),ar=4*p*(1-p),sz=this.b.offsetWidth;
+  const x=e.offsetLeft+e.offsetWidth*p-sz/2,y=e.offsetTop-sz*.75-hop*ar,sq=1+.3*(1-ar);this.b.style.transform=`translate3d(${x}px,${y}px,0) scale(${sq},${1/sq})`}};
+SC.vinyl={line(k,cur){const s=scn();s.className="vinyl";s.innerHTML="";this.ts=[];if(!cur)return;
+  const w=cur[1].trim().split(/\s+/).filter(Boolean);if(!w.length)w.push("♪");
+  s.innerHTML=`<div class="vn"><div class="disc"><i></i></div><svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid meet"><defs><path id="vArc" d="M 30 330 A 370 300 0 0 1 770 330"/></defs><text font-size="38"><textPath href="#vArc" startOffset="50%" text-anchor="middle">${w.map((x,j)=>`<tspan style="--p:0">${esc(x)}${j<w.length-1?" ":""}</tspan>`).join("")}</textPath></text></svg></div>`;
+  const t=s.querySelector("text"),tp=s.querySelector("textPath");this.ts=[...s.querySelectorAll("tspan")];
+  requestAnimationFrame(()=>{const L=tp.getComputedTextLength(),arc=1110;if(L>arc*.94)t.setAttribute("font-size",Math.max(14,38*arc*.94/L))})},
+ prog(sp){const a=this.ts||[];for(let j=0;j<a.length&&j<sp.length;j++){const v=sp[j]._v||0;if(a[j]._v!==v){a[j]._v=v;a[j].style.setProperty("--p",v)}}}};
+function pickScene(n){SCENE=SC[n]||null;body.dataset.scene=SCENE?"1":"0";if(!SCENE){$("#scn").innerHTML="";$("#scn").className=""}else if(curMode!=="flow")fillStage()}
 function fillStage(){const k=act,cur=L[k];E.sg.textContent=cur?(cur[1].trim()||"♪"):"";$("#sp").textContent=L[k-1]?L[k-1][1]:"";$("#sn").textContent=L[k+1]?L[k+1][1]:"";
-  const sc=$("#sc");sc.innerHTML=cur?wordsHTML(cur[1]):"";sc.classList.remove("in");void sc.offsetWidth;sc.classList.add("in");fitStage()}
+  const sc=$("#sc");sc.innerHTML=cur?wordsHTML(cur[1]):"";sc.classList.remove("in");void sc.offsetWidth;sc.classList.add("in");if(SCENE)SCENE.line(k,cur);fitStage()}
 function lineChange(k){const box=E.lyr,ps=box.children,o=ps[act];if(o)for(const s of o.children){s.style.removeProperty("--p");s._v=null}
   // only the lines near the current one change look; far lines keep their last state (a seek restyles everything once)
   const far=act<0||Math.abs(k-act)>8,from=far?0:Math.max(0,Math.min(k,act)-2),to=far?ps.length:Math.min(ps.length,Math.max(k,act)+10);
@@ -280,7 +362,7 @@ function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN+
   if(L.length){let k=act<0?-1:act;while(k+1<L.length&&L[k+1][0]<=te)k++;while(k>=0&&L[k][0]>te)k--;
     if(k!==act)lineChange(k);
     const m=modeFor(k,te);if(m!==curMode)setMode(m);
-    if(k>=0){const el=curMode==="flow"?E.lyr.children[k]:E.sc;if(el)setProg(el.children,k,te)}}
+    if(k>=0){const el=curMode==="flow"?E.lyr.children[k]:E.sc;if(el){setProg(el.children,k,te);if(SCENE&&curMode!=="flow")SCENE.prog(el.children)}}}
   // music-reactive visuals (real loudness from the PC when available, a soft pulse otherwise)
   const live=now-lvSeen<3000;beat*=.92;lvS+=((live?Math.min(1,lvRaw*3.2):.22+.14*Math.sin(te*3.1))-lvS)*.3;
   if(fN%(lite?4:2)===0){   // visuals at 30fps, written straight to the few layers that use them (no page-wide CSS variable changes)
