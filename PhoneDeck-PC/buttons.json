@@ -33,7 +33,7 @@
         "type": "launch",
         "target": "Brave"
       },
-      "img": "/icons/chrome_1797047506.png"
+      "img": "/icons/chrome_1797083192.png"
     },
     {
       "id": "yt",
@@ -45,7 +45,7 @@
         "type": "url",
         "target": "https://youtube.com"
       },
-      "img": "/icons/yt_1797047558.png"
+      "img": "/icons/yt_1797083187.png"
     },
     {
       "id": "vault",
@@ -79,7 +79,7 @@
         "type": "launch",
         "target": "\"C:\\Users\\User\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Steam\\Steam.lnk\""
       },
-      "img": "/icons/notepad_1797047577.png"
+      "img": "/icons/notepad_1797083179.png"
     },
     {
       "id": "play",
@@ -142,19 +142,7 @@
         "type": "open",
         "target": "/x/voicemod"
       },
-      "img": "/icons/pkgvoicemod_1797047254.png"
-    },
-    {
-      "id": "pkg-uimode",
-      "page": "Controls",
-      "label": "Interface",
-      "icon": "◐",
-      "color": "#64748b",
-      "feature": "pkg:uimode",
-      "action": {
-        "type": "open",
-        "target": "/x/uimode"
-      }
+      "img": "/icons/pkgvoicemod_1797083198.png"
     },
     {
       "id": "pkg-webcam",
@@ -166,18 +154,6 @@
       "action": {
         "type": "open",
         "target": "/x/webcam"
-      }
-    },
-    {
-      "id": "pkg-audiodev",
-      "page": "Controls",
-      "label": "Connectivity",
-      "icon": "📡",
-      "color": "#0ea5e9",
-      "feature": "pkg:audiodev",
-      "action": {
-        "type": "open",
-        "target": "/x/audiodev"
       }
     },
     {
@@ -218,6 +194,58 @@
         "target": "/x/crypto"
       },
       "img": "/icons/pkgcrypto_1797062560.png"
+    },
+    {
+      "id": "pkg-uimode",
+      "page": "Controls",
+      "label": "Interface",
+      "icon": "◐",
+      "color": "#64748b",
+      "feature": "pkg:uimode",
+      "action": {
+        "type": "open",
+        "target": "/x/uimode"
+      },
+      "img": "/icons/pkguimode_1797083861.png"
+    },
+    {
+      "id": "pkg-audiodev",
+      "page": "Controls",
+      "label": "Connectivity",
+      "icon": "📡",
+      "color": "#0ea5e9",
+      "feature": "pkg:audiodev",
+      "action": {
+        "type": "open",
+        "target": "/x/audiodev"
+      },
+      "img": "/icons/pkgaudiodev_1797085687.png"
+    },
+    {
+      "id": "pkg-fps",
+      "page": "Apps",
+      "label": "Live FPS",
+      "icon": "🎮",
+      "color": "#22c55e",
+      "feature": "pkg:fps",
+      "action": {
+        "type": "open",
+        "target": "/x/fps"
+      },
+      "img": "/icons/pkgfps_1797088348.png"
+    },
+    {
+      "id": "pkg-health",
+      "page": "Apps",
+      "label": "PC health",
+      "icon": "🛡️",
+      "color": "#10b981",
+      "feature": "pkg:health",
+      "action": {
+        "type": "open",
+        "target": "/x/health"
+      },
+      "img": "/icons/pkghealth_1797089756.png"
     }
   ]
 }

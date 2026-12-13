@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Live FPS</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/theme.js"></script>
+<style>
+body{margin:0;height:100vh;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 12px max(34px,env(safe-area-inset-left));box-sizing:border-box;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;gap:8px}
+.top{display:flex;gap:12px;align-items:center}h1{margin:0;font-size:18px}.m{color:var(--muted);font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button{border:0;border-radius:12px;padding:9px 16px;font:inherit;font-weight:700;background:var(--s2);color:var(--text)}
+.main{flex:1;display:flex;align-items:center;gap:24px;min-height:0}
+.big{font-size:min(34vh,150px);font-weight:300;line-height:1;font-variant-numeric:tabular-nums;min-width:2.2ch;text-align:right}.big small{font-size:.22em;color:var(--muted);margin-left:6px;font-weight:700;letter-spacing:.08em}
+.side{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.side b{font-size:18px}.side span{color:var(--muted);font-size:14px}
+canvas{width:100%;height:min(30vh,120px);background:var(--s1);border-radius:16px}
+.g{color:#34d399}.y{color:#fbbf24}.r{color:#f87171}.err{color:#f87171;font-size:15px;line-height:1.5;max-width:60ch}
+</style></head><body>
+<div class=top><h1>🎮 Live FPS</h1><div class=m id=m>Starting…</div><button onclick="history.back()">Back</button></div>
+<div class=main><div class=big id=f>–<small>FPS</small></div><div class=side><b id=a></b><span id=d></span><canvas id=c width=600 height=120></canvas></div></div>
+<script>
+const f=document.getElementById('f'),a=document.getElementById('a'),d=document.getElementById('d'),m=document.getElementById('m'),c=document.getElementById('c'),x=c.getContext('2d'),H=[];
+async function tick(){try{const j=await(await fetch('/api/x/fps')).json();
+ if(j.error){f.innerHTML='–<small>FPS</small>';a.innerHTML='<div class=err>'+j.error+'</div>';d.textContent='';m.textContent='';return}
+ if(j.starting||j.idle){m.textContent=j.idle?'No game is drawing frames right now':'Starting PresentMon…';f.innerHTML='–<small>FPS</small>';a.textContent='';d.textContent='';return}
+ m.textContent=j.app;f.className='big '+(j.fps>=60?'g':j.fps>=30?'y':'r');f.innerHTML=j.fps+'<small>FPS</small>';a.textContent=j.app;d.textContent='Frame time '+j.ft+' ms · 1% low '+j.low1+' FPS';
+ H.push(j.fps);if(H.length>90)H.shift();draw()}catch(e){m.textContent='PhoneDeck is not answering'}}
+function draw(){x.clearRect(0,0,600,120);const mx=Math.max(60,...H);x.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--accent')||'#818cf8';x.lineWidth=3;x.beginPath();H.forEach((v,i)=>{const px=i*(600/89),py=116-(v/mx)*108;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
+tick();setInterval(tick,1000);
+</script></body></html>

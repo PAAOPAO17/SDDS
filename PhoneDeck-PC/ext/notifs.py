@@ -1,73 +1,65 @@
-"""Phone notifications for the idle screen. GET /api/x/notifs -> {"items":[{k,pkg,app,title,text}]}.
-Reads the phone's notification shade over USB with `adb shell dumpsys notification` - no phone app update, no extra permission."""
-import json, os, re, subprocess
+"""PC notifications for the idle screen. GET /api/x/notifs -> {"items":[{k,g,app,title,text}]}.
+Reads the Windows notification database (the toasts you get on this PC, the same ones as in the Action Center) - no permission prompt, nothing to turn on."""
+import json, os, re, shutil, sqlite3, tempfile, time
+import xml.etree.ElementTree as ET
+from pathlib import Path
 
-ADB = os.environ.get("ADB", "adb")
-NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-SKIP = {"android", "com.android.systemui", "com.phonedeck.app", "com.android.providers.downloads"}
-NAMES = {"com.instagram.android": "Instagram", "com.google.android.gm": "Gmail", "com.facebook.orca": "Messenger",
-         "com.facebook.katana": "Facebook", "com.whatsapp": "WhatsApp", "org.telegram.messenger": "Telegram",
-         "com.discord": "Discord", "com.google.android.apps.messaging": "Messages", "com.samsung.android.messaging": "Messages",
-         "com.android.mms": "Messages", "com.twitter.android": "X", "com.zhiliaoapp.musically": "TikTok", "com.snapchat.android": "Snapchat"}
+DB = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft/Windows/Notifications/wpndatabase.db"
+MAX_AGE = 20 * 60                      # seconds: older toasts are not "new" any more
+SKIP = ("windows.systemtoast", "microsoft.windows.shell", "microsoft.windows.explorer", "windows.immersivecontrolpanel", "securityhealth")
+GROUPS = [("discord", "dc", "Discord"), ("whatsapp", "wa", "WhatsApp"), ("telegram", "tg", "Telegram"), ("instagram", "ig", "Instagram"),
+          ("messenger", "fb", "Messenger"), ("facebook", "fb", "Facebook"), ("gmail", "gm", "Gmail"), ("outlook", "gm", "Outlook"), ("mail", "gm", "Mail")]
 
-def _val(s):
-    s = s.strip()
-    m = re.fullmatch(r"[\w.$]+ \((.*)\)", s, re.S)   # Android 12+: "String (hello)"
-    s = m.group(1) if m else s
-    return "" if s == "null" else s
+def _app(pid):
+    low = pid.lower()
+    for k, g, n in GROUPS:
+        if k in low: return g, n
+    base = re.split(r"[!_]", pid)[0]
+    parts = [p for p in base.split(".") if p and not re.fullmatch(r"[0-9A-Za-z]{10,}", p)] or [base]
+    return "other", parts[-1][:24]
 
-def parse(txt):
-    txt = re.split(r"\n\s*(?:Snoozed notifications|Notification ranking|Archived notifications)", txt)[0]   # same entries are repeated below
-    out, seen = [], set()
-    for blk in re.split(r"^\s*NotificationRecord\(", txt, flags=re.M)[1:]:
-        pkg = re.search(r"pkg=(\S+)", blk)
-        if not pkg or pkg.group(1) in SKIP: continue
-        fl = re.search(r"flags=0x([0-9a-fA-F]+)", blk)
-        if fl and int(fl.group(1), 16) & 0x242: continue            # ongoing, foreground service, group summary
-        key = (re.search(r"key=(\S+?):", blk) or pkg).group(1)
-        if key in seen: continue
-        seen.add(key)
-        f = {n: _val(v.split("\n")[0]) for n, v in re.findall(r"^\s*android\.(title|text|bigText|conversationTitle)=(.*)$", blk, flags=re.M)}
-        title = f.get("conversationTitle") or f.get("title", "")
-        text = f.get("bigText") or f.get("text", "")
-        if not (title or text): continue
-        p = pkg.group(1)
-        out.append({"k": key, "pkg": p, "app": NAMES.get(p, p.split(".")[-1].capitalize()), "title": title[:80], "text": text[:160]})
+def _texts(payload):
+    if isinstance(payload, bytes): payload = payload.decode("utf-8", "ignore")
+    root = ET.fromstring(payload.lstrip("﻿ \r\n\x00"))
+    return [(t.text or "").strip() for t in root.iter("text") if (t.text or "").strip() and t.get("placement") != "attribution"]
+
+def read(db=DB, now=None):
+    ft = int(((now or time.time()) - MAX_AGE + 11644473600) * 1e7)          # FILETIME of the oldest toast we still show
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        for ext in ("", "-wal", "-shm"):                                    # copy: Windows keeps the original open; -wal holds the newest rows
+            if Path(str(db) + ext).exists(): shutil.copy(str(db) + ext, tmp / ("w.db" + ext))
+        c = sqlite3.connect(tmp / "w.db")
+        rows = c.execute("SELECT n.Id, h.PrimaryId, n.Payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId "
+                         "WHERE n.Type = 'toast' AND n.ArrivalTime >= ? ORDER BY n.ArrivalTime DESC LIMIT 40", (ft,)).fetchall()
+        c.close()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    out = []
+    for i, pid, payload in rows:
+        if any(s in (pid or "").lower() for s in SKIP): continue
+        try: t = _texts(payload)
+        except Exception: continue
+        if not t: continue
+        g, app = _app(pid or "")
+        out.append({"k": str(i), "g": g, "app": app, "title": t[0][:80], "text": " ".join(t[1:])[:160]})
     return out
 
 def handle(h, method):
     try:
-        r = subprocess.run([ADB, "shell", "dumpsys", "notification", "--noredact"], capture_output=True, timeout=10, creationflags=NOWIN)
-        if r.returncode: raise RuntimeError((r.stderr or r.stdout).decode("utf-8", "replace").strip()[:200] or "adb failed")
-        h.send(json.dumps({"items": parse(r.stdout.decode("utf-8", "replace").replace("\r", ""))}))
+        if os.name != "nt" or not DB.exists(): raise RuntimeError("Windows notification database not found (PC notifications need Windows)")
+        h.send(json.dumps({"items": read()}))
     except Exception as e:
         h.send(json.dumps({"error": str(e)}), code=500)
 
-if __name__ == "__main__":   # self-check
-    t = """  Notification List:
-    NotificationRecord(0x1: pkg=com.instagram.android user=UserHandle{0} id=1 tag=null importance=3 key=0|com.instagram.android|1|null|10215: Notification(channel=d pri=0 flags=0x18 category=msg))
-      extras={
-        android.title=String (alice)
-        android.text=SpannableString (hey there)
-      }
-    NotificationRecord(0x2: pkg=com.google.android.gm user=UserHandle{0} id=2 tag=x importance=3 key=0|com.google.android.gm|2|x|1: Notification(channel=m pri=0 flags=0x200 category=email))
-      extras={
-        android.title=String (3 new)
-      }
-    NotificationRecord(0x3: pkg=com.google.android.gm user=UserHandle{0} id=3 tag=x importance=3 key=0|com.google.android.gm|3|x|1: Notification(channel=m pri=0 flags=0x10 category=email))
-      extras={
-        android.title=String (Boss)
-        android.text=String (Report?)
-      }
-    NotificationRecord(0x4: pkg=com.phonedeck.app user=UserHandle{0} id=4 key=k: Notification(flags=0x62))
-      extras={
-        android.title=String (PhoneDeck)
-      }
-  Snoozed notifications:
-    NotificationRecord(0x5: pkg=com.facebook.orca key=z: Notification(flags=0x10))
-      extras={
-        android.title=String (dup)
-      }
-"""
-    r = parse(t); assert [(x["app"], x["title"], x["text"]) for x in r] == [("Instagram", "alice", "hey there"), ("Gmail", "Boss", "Report?")], r
+if __name__ == "__main__":   # self-check with a made-up database
+    d = Path(tempfile.mkdtemp()); p = d / "wpndatabase.db"; c = sqlite3.connect(p)
+    c.executescript("CREATE TABLE NotificationHandler(RecordId INTEGER, PrimaryId TEXT); CREATE TABLE Notification(Id INTEGER, HandlerId INTEGER, Type TEXT, Payload BLOB, ArrivalTime INTEGER);")
+    now = time.time(); F = lambda s: int((s + 11644473600) * 1e7)
+    c.executemany("INSERT INTO NotificationHandler VALUES(?,?)", [(1, "com.squirrel.Discord.Discord"), (2, "Microsoft.Windows.Explorer"), (3, "Brave.ABCDEFGHIJKLM")])
+    x = lambda *t: ("<toast><visual><binding template='ToastGeneric'>" + "".join(f"<text>{a}</text>" for a in t) + "<text placement='attribution'>via</text></binding></visual></toast>").encode()
+    c.executemany("INSERT INTO Notification VALUES(?,?,?,?,?)", [(1, 1, "toast", x("alice", "hi &amp; hello"), F(now - 30)), (2, 2, "toast", x("Skip me"), F(now - 10)),
+                 (3, 3, "toast", x("Site", "update"), F(now - 60)), (4, 1, "toast", x("old"), F(now - 3 * 3600)), (5, 1, "badge", x("nope"), F(now))])
+    c.commit(); c.close()
+    r = read(p, now); assert [(i["g"], i["app"], i["title"], i["text"]) for i in r] == [("dc", "Discord", "alice", "hi & hello"), ("other", "Brave", "Site", "update")], r
     print("ok", r)

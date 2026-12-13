@@ -1,5 +1,16 @@
 [
  {
+  "id": "pkg:fps",
+  "kind": "package",
+  "label": "Live FPS",
+  "icon": "🎮",
+  "path": "/x/fps",
+  "files": [
+   "pages/fps.html",
+   "ext/fps.py"
+  ]
+ },
+ {
   "id": "pkg:weather",
   "kind": "package",
   "label": "Weather",
@@ -99,11 +110,22 @@
  {
   "id": "pkg:notifs",
   "kind": "package",
-  "label": "Phone notifications",
+  "label": "PC notifications",
   "icon": "🔔",
   "path": "",
   "files": [
    "ext/notifs.py"
+  ]
+ },
+ {
+  "id": "pkg:health",
+  "kind": "package",
+  "label": "PC health",
+  "icon": "🛡️",
+  "path": "/x/health",
+  "files": [
+   "pages/health.html",
+   "ext/health.py"
   ]
  }
 ]

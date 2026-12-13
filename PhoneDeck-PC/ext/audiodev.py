@@ -7,8 +7,10 @@ from pathlib import Path
 
 # ---------------------------------------------------------------- server side
 def _helper(*args):
-    if getattr(sys, "frozen", False): raise RuntimeError("This needs the source-code version of PhoneDeck (run install.bat once).")
-    py = sys.executable.replace("pythonw.exe", "python.exe")
+    if getattr(sys, "frozen", False):          # running as PhoneDeck.exe: use the Python that PhoneDeck.bat > 4 installed
+        import shutil; py = shutil.which("python") or shutil.which("py")
+        if not py: raise RuntimeError("Python was not found. Run PhoneDeck.bat, press 4, then start PhoneDeck again (close PhoneDeck.exe first).")
+    else: py = sys.executable.replace("pythonw.exe", "python.exe")
     r = subprocess.run([py, str(Path(__file__).resolve()), *args], capture_output=True, text=True, timeout=12, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     try: out = json.loads(r.stdout.strip().splitlines()[-1])
     except Exception: raise RuntimeError((r.stderr or r.stdout or "the audio helper failed").strip()[-220:])
