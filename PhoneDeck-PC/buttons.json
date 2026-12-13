@@ -256,7 +256,8 @@
       "action": {
         "type": "launch",
         "target": ""
-      }
+      },
+      "img": "/icons/btn74427018_1797174506.png"
     }
   ]
 }
