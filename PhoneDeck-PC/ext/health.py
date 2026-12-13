@@ -1,7 +1,6 @@
 """PC health: is Windows Defender protecting this PC (and did it find anything), what is slowing it down right now, what takes the space, and which files are duplicated.
 GET ?act=quick (fast, cached)   GET ?act=scan_status   POST ?act=scan | stop | av (Defender quick scan) | open {path}
-POST (header X-PhoneDeck) act=dedupe {plan:[{keep,remove}]} | clean_temp | empty_bin | startup
-The storage/duplicate scan runs in a helper process (this same file) at low priority and writes cache/health_scan.json. The scan only READS. Deleting happens only on a button press: duplicates go to the Recycle Bin after a byte-for-byte check; temp cleaning removes files untouched for a day."""
+The storage/duplicate scan runs in a helper process (this same file) at low priority and writes cache/health_scan.json. It only READS: nothing is ever deleted."""
 import hashlib, heapq, json, os, re, shutil, subprocess, sys, time, urllib.parse
 from pathlib import Path
 
@@ -90,8 +89,7 @@ def quick(force=False):
         except psutil.Error: pass
     time.sleep(1); procs = []
     for p in ps:
-        try:
-            if (p.info["name"] or "").lower() != "system idle process": procs.append((p.info["name"] or "?", p.cpu_percent(None), p.memory_info().rss / 1048576))   # idle is not load
+        try: procs.append((p.info["name"] or "?", p.cpu_percent(None), p.memory_info().rss / 1048576))
         except psutil.Error: pass
     free = {}
     for d in psutil.disk_partitions():
@@ -219,68 +217,9 @@ def report():
         L += [("  Biggest folders:", "")] + [(f"    {_sz(f['size'])}  {f['path']}", "") for f in j.get("folders", [])[:10]]
         L += [("  Biggest files:", "")] + [(f"    {_sz(f['size'])}  {f['path']}", "") for f in j.get("files", [])[:10]]
         L += [("  Temp / cleanable:", "")] + [(f"    {_sz(f['size'])}  {f['name']}", "") for f in j.get("clean", [])]
-        L += [(f"  Duplicate files: {len(j.get('dups', []))} groups, {_sz(j.get('reclaim', 0))} could be freed (remove them on the phone: PC health > Duplicates)", "")]
+        L += [(f"  Duplicate files: {len(j.get('dups', []))} groups, {_sz(j.get('reclaim', 0))} could be freed (nothing is deleted)", "")]
         L += [(f"    {_sz(g['size'])} x {len(g['files'])}: {g['files'][0]}", "") for g in j.get("dups", [])[:8]]
     return L
-
-# ---------------------------------------------------------------- fixes (the only code here that removes anything)
-def _recycle(paths):
-    """Send files to the Recycle Bin (Windows). Returns (done, failed)."""
-    if os.name != "nt":                                                  # dev/test machines: move aside instead
-        trash = CACHE / "trash"; trash.mkdir(parents=True, exist_ok=True); done = []
-        for i, p in enumerate(paths): shutil.move(p, trash / f"{i}-{Path(p).name}"); done.append(p)
-        return done, []
-    lst = CACHE / "recycle_list.txt"; lst.write_text("\n".join(paths), encoding="utf-8")
-    out, err, rc = _ps("Add-Type -AssemblyName Microsoft.VisualBasic;foreach($p in Get-Content -LiteralPath '%s' -Encoding UTF8){try{[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($p,'OnlyErrorDialogs','SendToRecycleBin');'OK|'+$p}catch{'ERR|'+$p}}" % str(lst).replace("'", "''"), timeout=300)
-    lst.unlink(missing_ok=True)
-    ok = {l[3:] for l in out.splitlines() if l.startswith("OK|")}
-    return [p for p in paths if p in ok], [p for p in paths if p not in ok]
-
-def dedupe(plan):
-    """plan: [{keep, remove:[...]}]. Only files from the last scan's duplicate groups, only if the bytes are really identical to the kept copy."""
-    import filecmp
-    try: j = json.loads(SCAN.read_text())
-    except Exception: return {"ok": False, "msg": "Scan first"}
-    groups = [set(g["files"]) for g in j.get("dups", [])]
-    todo, skipped, freed = [], [], 0
-    for it in plan:
-        keep, rm = str(it.get("keep", "")), [str(x) for x in it.get("remove", [])]
-        grp = next((g for g in groups if keep in g), None)
-        if not grp or not os.path.isfile(keep): skipped += rm; continue
-        for p in rm:
-            if p == keep or p not in grp or not os.path.isfile(p): skipped.append(p); continue
-            try:
-                if os.path.getsize(p) == os.path.getsize(keep) and filecmp.cmp(keep, p, shallow=False): todo.append((p, os.path.getsize(p)))   # full byte compare, every time
-                else: skipped.append(p)
-            except OSError: skipped.append(p)
-    done, failed = _recycle([p for p, _ in todo]) if todo else ([], [])
-    sizes = dict(todo); freed = sum(sizes[p] for p in done)
-    gone = set(done)
-    for g in j.get("dups", []): g["files"] = [f for f in g["files"] if f not in gone]
-    j["dups"] = [g for g in j.get("dups", []) if len(g["files"]) > 1]; j["reclaim"] = sum(g["size"] * (len(g["files"]) - 1) for g in j["dups"])
-    if j.get("state") != "running": SCAN.write_text(json.dumps(j))
-    return {"ok": True, "removed": len(done), "freed": freed, "skipped": len(skipped) + len(failed), "msg": f"Moved {len(done)} duplicate file(s) to the Recycle Bin ({_sz(freed)})" + (f"; {len(skipped) + len(failed)} left alone (changed, locked or not identical)" if skipped or failed else "")}
-
-def clean_temp():
-    """Delete temp files not touched for a day (user Temp, Windows Temp). Locked/in-use files are skipped by Windows."""
-    import tempfile
-    n = freed = 0; cut = time.time() - 86400
-    for root in {tempfile.gettempdir(), os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "Temp")}:
-        for r, ds, fs in os.walk(root, topdown=False):
-            for f in fs:
-                p = os.path.join(r, f)
-                try:
-                    st = os.stat(p)
-                    if st.st_mtime < cut: os.remove(p); n += 1; freed += st.st_size
-                except OSError: pass
-            for d in ds:
-                try: os.rmdir(os.path.join(r, d))              # only succeeds when empty
-                except OSError: pass
-    return {"ok": True, "msg": f"Removed {n} old temp file(s), freed {_sz(freed)}"}
-
-def empty_bin():
-    out, err, rc = _ps("Clear-RecycleBin -Force -ErrorAction SilentlyContinue", timeout=120)
-    return {"ok": rc == 0, "msg": "Recycle Bin emptied" if rc == 0 else "Could not empty it: " + (err or "?")[:150]}
 
 # ---------------------------------------------------------------- web handler
 def handle(h, method):
@@ -296,11 +235,6 @@ def handle(h, method):
             except OSError: return h.send(json.dumps({"state": "none"}))
         if act == "scan":
             start_scan(); return h.send('{"ok":true}')
-        if act in ("dedupe", "clean_temp", "empty_bin", "startup"):
-            if method != "POST" or not h.headers.get("X-PhoneDeck"): return h.send(json.dumps({"ok": False, "msg": "Refused"}), code=403)   # a custom header makes a web page elsewhere unable to call this
-            if act == "startup":
-                subprocess.Popen(["taskmgr.exe", "/0", "/startup"], creationflags=NOWIN); return h.send('{"ok":true,"msg":"Task Manager opened: Startup apps tab"}')
-            return h.send(json.dumps(dedupe(body.get("plan", [])) if act == "dedupe" else clean_temp() if act == "clean_temp" else empty_bin()))
         if act == "stop":
             CACHE.mkdir(exist_ok=True); STOP.write_text("1")           # the helper looks for this file
             return h.send('{"ok":true}')

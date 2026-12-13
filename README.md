@@ -120,8 +120,8 @@ Drop one of these into Studio > Features:
 | 🔊 | Volume control | package | On |
 | 📷 | Phone webcam | package | On |
 | 🩺 | Diagnose | package | On |
+| 🛡️ | PC health | package | On |
 | ₿ | Crypto | package | On |
 | 📡 | Connectivity | package | On |
 | 🔔 | PC notifications | package | On |
-| 🛡️ | PC health | package | On |
 <!-- FEATURES:END -->

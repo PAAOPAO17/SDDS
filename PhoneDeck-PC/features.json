@@ -86,6 +86,17 @@
   ]
  },
  {
+  "id": "pkg:health",
+  "kind": "package",
+  "label": "PC health",
+  "icon": "🛡️",
+  "path": "/x/health",
+  "files": [
+   "pages/health.html",
+   "ext/health.py"
+  ]
+ },
+ {
   "id": "pkg:crypto",
   "kind": "package",
   "label": "Crypto",
@@ -115,17 +126,6 @@
   "path": "",
   "files": [
    "ext/notifs.py"
-  ]
- },
- {
-  "id": "pkg:health",
-  "kind": "package",
-  "label": "PC health",
-  "icon": "🛡️",
-  "path": "/x/health",
-  "files": [
-   "pages/health.html",
-   "ext/health.py"
   ]
  }
 ]

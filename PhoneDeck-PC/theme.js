@@ -39,9 +39,9 @@ ${M} #cover{border-radius:16px}${M} .bt #pp{width:64px;height:64px;font-size:32p
 ${M} .seg,${M} #bar #tog{background:var(--s1)}${M} #lyr p.on{filter:none}
 ${M} #fab{background:var(--s1);opacity:.5}${M} #fm{border-radius:14px}
 ${M} .ok{box-shadow:none}`;
-let UI=ls("uiMode")==="minimal"?"minimal":"classic";
+let UI=["minimal","classic"].includes(ls("uiMode"))?ls("uiMode"):"glass";   // glass (default), classic = the original colourful tiles, minimal
 function applyUi(){if(UI==="minimal"){root.dataset.ui="minimal";if(!document.getElementById("pd-min")){const s=document.createElement("style");s.id="pd-min";s.textContent=MINCSS;document.head.append(s)}}
-  else{delete root.dataset.ui;const s=document.getElementById("pd-min");s&&s.remove()}skin()}
+  else{root.dataset.ui=UI;const s=document.getElementById("pd-min");s&&s.remove()}skin()}
 
 // ---- themed skins: some palettes also change the SHAPE of the interface (original angular / tech styling, no logos or characters)
 const CH=n=>`polygon(${n}px 0,100% 0,100% calc(100% - ${n}px),calc(100% - ${n}px) 100%,0 100%,0 ${n}px)`,OC=n=>`polygon(${n}px 0,calc(100% - ${n}px) 0,100% ${n}px,100% calc(100% - ${n}px),calc(100% - ${n}px) 100%,${n}px 100%,0 calc(100% - ${n}px),0 ${n}px)`;
@@ -70,7 +70,7 @@ function skin(){const k=UI==="minimal"?null:SKEY[S.theme],old=document.getElemen
   s.textContent=SKIN[S.theme].replace(/\.[GA] /g,`html[data-skin=${k}] `);if(!old)document.head.append(s)}
 window.setTheme=k=>{save({theme:k,accent:null});vars();native()};
 window.uiMode=()=>UI;
-window.setUiMode=m=>{UI=m==="minimal"?"minimal":"classic";cache("uiMode",UI);applyUi();document.dispatchEvent(new CustomEvent("pduimode",{detail:UI}))};
+window.setUiMode=m=>{UI=["minimal","classic"].includes(m)?m:"glass";cache("uiMode",UI);applyUi();document.dispatchEvent(new CustomEvent("pduimode",{detail:UI}))};
 window.__sk=skin;applyUi();
 vars();native();
 // ---- vibration on every button press (switch in the menu or in Studio); and feature on/off switches
@@ -87,19 +87,19 @@ css.textContent=`@keyframes pdFwd{from{opacity:0;transform:translateX(8%)}to{opa
 @keyframes pdBack{from{opacity:0;transform:translateX(-8%)}to{opacity:1;transform:none}}
 @keyframes pdFade{from{opacity:0}to{opacity:1}}
 @keyframes pdHome{from{opacity:0;transform:scale(1.07) translateY(-3%)}to{opacity:1;transform:none}}
-@keyframes pdToIdle{from{opacity:0;transform:scale(1.1);filter:blur(12px)}to{opacity:1;transform:none;filter:none}}
+@keyframes pdToIdle{from{opacity:0;transform:scale(1.06)}to{opacity:1;transform:none}}
 @keyframes pdFromIdle{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
-html[data-enter=fwd] body{animation:pdFwd .4s cubic-bezier(.2,.8,.2,1) both}
-html[data-enter=back] body{animation:pdBack .4s cubic-bezier(.2,.8,.2,1) both}
-html[data-enter=fade] body{animation:pdFade .35s ease-out both}
-html[data-enter=down] body{animation:pdHome .45s cubic-bezier(.2,.8,.2,1) both}
-html[data-enter=toidle] body{animation:pdToIdle .8s cubic-bezier(.2,.7,.2,1) both}
-html[data-enter=fromidle] body{animation:pdFromIdle .5s cubic-bezier(.2,.8,.2,1) both}
-body.leaving{transition:opacity .26s ease-in,transform .26s ease-in,filter .26s ease-in;opacity:0}
+html[data-enter=fwd] body{animation:pdFwd .28s cubic-bezier(.2,.8,.2,1) both}
+html[data-enter=back] body{animation:pdBack .28s cubic-bezier(.2,.8,.2,1) both}
+html[data-enter=fade] body{animation:pdFade .22s ease-out both}
+html[data-enter=down] body{animation:pdHome .3s cubic-bezier(.2,.8,.2,1) both}
+html[data-enter=toidle] body{animation:pdToIdle .5s cubic-bezier(.2,.7,.2,1) both}
+html[data-enter=fromidle] body{animation:pdFromIdle .3s cubic-bezier(.2,.8,.2,1) both}
+body.leaving{transition:opacity .18s ease-in,transform .18s ease-in;opacity:0;will-change:opacity,transform}
 body.l-fwd{transform:translateX(-7%)}body.l-back{transform:translateX(7%)}
-body.l-down{transition-duration:.22s;transform:translateY(16%) scale(.9)}
-body.l-toidle{transition-duration:.45s;transform:scale(.88);filter:blur(10px)}
-body.l-fromidle{transition-duration:.32s;transform:scale(1.14);filter:blur(8px)}`;
+body.l-down{transition-duration:.16s;transform:translateY(16%) scale(.9)}
+body.l-toidle{transition-duration:.3s;transform:scale(.9)}
+body.l-fromidle{transition-duration:.2s;transform:scale(1.1)}`;
 document.head.append(css);
 const ORDER=["/","/music","/files","/tv","/edit"];
 window.go=(url,kind)=>{const from=location.pathname,to=url.split("?")[0];let k=kind||"fade";
@@ -174,10 +174,10 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.addEventListener("touchstart",wake,{passive:true});wake();
   function menu(){
     fm.innerHTML=navItems().filter(n=>n[0]!==location.pathname).map(n=>`<a href="${n[0]}"><span>${n[1]}</span>${n[2]}</a>`).join("")+
-      (featureOn("audio")?'<button id="pa"><span>🔊</span>Phone speaker: '+(phoneAudioOn()?"On":"Off")+'</button>':'')+'<button id="ui"><span>◐</span>Interface: '+(UI==="minimal"?"Minimal":"Original")+'</button><button id="hv"><span>📳</span>Vibration: '+(S.haptics?"On":"Off")+'</button><button id="thm"><span>🎨</span>Theme &amp; colors</button><div id="tp"></div>';
+      (featureOn("audio")?'<button id="pa"><span>🔊</span>Phone speaker: '+(phoneAudioOn()?"On":"Off")+'</button>':'')+'<button id="ui"><span>◐</span>Interface: '+(UI==="minimal"?"Minimal":UI==="classic"?"Original":"Glass")+'</button><button id="hv"><span>📳</span>Vibration: '+(S.haptics?"On":"Off")+'</button><button id="thm"><span>🎨</span>Theme &amp; colors</button><div id="tp"></div>';
     fm.querySelectorAll("a").forEach(a=>a.onclick=e=>{e.preventDefault();go(a.getAttribute("href"))});
     const pa=fm.querySelector("#pa");if(pa)pa.onclick=async()=>{await togglePhoneAudio();menu()};
-    fm.querySelector("#ui").onclick=()=>{setUiMode(UI==="minimal"?"classic":"minimal");menu()};
+    fm.querySelector("#ui").onclick=()=>{setUiMode({glass:"classic",classic:"minimal",minimal:"glass"}[UI]);menu()};
     fm.querySelector("#hv").onclick=()=>{save({haptics:!S.haptics});native();buzz(20);menu()};
     fm.querySelector("#thm").onclick=()=>{const p=fm.querySelector("#tp");p.style.display=p.style.display==="block"?"none":"block";if(p.style.display==="block")themes(p)}}
   function themes(p){
