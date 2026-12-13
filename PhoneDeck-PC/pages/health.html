@@ -20,7 +20,13 @@ button{border:0;border-radius:12px;padding:8px 14px;font:inherit;font-size:14px;
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";"),ICON={ok:"✅",warn:"⚠️",bad:"🛑"},GB=2**30;
 const fmt=n=>n>=GB?(n/GB).toFixed(1)+" GB":n>=2**20?Math.round(n/2**20)+" MB":Math.round(n/1024)+" KB";
-let tab="o",Q=null,S=null;
+let tab="o",Q=null,S=null,armed="",KEEP={},last="";
+const gkey=g=>g.files.join("|"),bad=p=>/\(\d+\)|[ -]copy|kopya/i.test(p.split(/[\\/]/).pop()),
+ keepOf=g=>{const k=KEEP[gkey(g)];if(k&&g.files.includes(k))return k;return [...g.files].sort((a,b)=>bad(a)-bad(b)||a.length-b.length)[0]};
+const armT=0;function arm(id,fn){if(armed===id){armed="";clearTimeout(window.at);fn();return}armed=id;draw();clearTimeout(window.at);window.at=setTimeout(()=>{armed="";draw()},5000)}
+const run=(a,b)=>fetch("/api/x/health?act="+a,{method:"POST",headers:{"X-PhoneDeck":"1"},body:JSON.stringify(b||{})}).then(r=>r.json());
+async function doRm(id){const G=S.dups||[],pl=(id==="all"?G:[G[+id]]).filter(Boolean).map(g=>({keep:keepOf(g),remove:g.files.filter(p=>p!==keepOf(g))}));toast("Checking the files and removing…");const j=await run("dedupe",{plan:pl});toast(j.msg||"Done");S=await api("scan_status");draw()}
+async function fix(a){toast("Working…");const j=await run(a);toast(j.msg||"Done");setTimeout(refresh,1500)}
 const toast=t=>{const m=$("#msg");m.textContent=t;m.style.display="block";clearTimeout(m.t);m.t=setTimeout(()=>m.style.display="none",5000)};
 const api=(a,o)=>fetch("/api/x/health?act="+a,o).then(r=>r.json());
 const post=(a,b)=>api(a,{method:"POST",body:JSON.stringify(b||{})});
@@ -30,8 +36,10 @@ function draw(){const v=$("#v");
   const d=Q.defender;v.innerHTML=`<div class="card hero ${Q.level}"><div class=dot>${ICON[Q.level]}</div><div><b>${Q.level==="ok"?"The PC looks healthy":Q.level==="warn"?"Something needs a look":"Needs attention"}</b><div class=m>CPU ${Math.round(Q.cpu)}% · RAM ${Math.round(Q.ram)}%</div></div></div>
   <div class=card><h3>Viruses · Windows Defender</h3><div class=li><i>${ICON[d.level]}</i><div>${d.details.map(esc).join("<br>")}</div></div><div style="margin-top:8px"><button id=av>Run a quick virus scan</button></div></div>
   <div class=card><h3>Why it may be slow</h3>${Q.reasons.map(r=>`<div class=li><i>${ICON[r.level]}</i><div>${esc(r.text)}</div></div>`).join("")}</div>
+  <div class=card><h3>Easy fixes</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button data-fix=clean_temp>${armed==="clean_temp"?"Tap again to clean":"Clean temp files"}</button><button data-fix=empty_bin>${armed==="empty_bin"?"Tap again to empty":"Empty Recycle Bin"}</button><button data-fix=startup>Open Startup apps</button></div><div class=m style="margin-top:6px">Temp cleaning only removes files untouched for a day. Duplicates are removed in the Duplicates tab.</div></div>
   <div class=card><h3>Busiest right now</h3>${Q.top.map(t=>`<div class=row><div class=p>${esc(t.name)}</div><div class=s>${t.cpu}% CPU · ${t.mb} MB</div></div>`).join("")}</div>
   <div class=card><h3>Drives</h3>${Q.drives.map(x=>`<div class=m>${esc(x.drive)} · ${x.free_gb} GB free of ${x.total_gb} GB</div><div class=bar><i style="width:${x.used_pct}%"></i></div>`).join("")}</div>`;
+  v.querySelectorAll("[data-fix]").forEach(b=>b.onclick=()=>b.dataset.fix==="startup"?fix("startup"):arm(b.dataset.fix,()=>fix(b.dataset.fix)));
   $("#av").onclick=async()=>{toast("Starting…");const j=await post("av");toast(j.msg||"Done");setTimeout(refresh,60000)}}
  else if(tab==="s"){if(!S||S.state==="none"){v.innerHTML="<div class=card>No storage scan yet. Press <b>Scan storage</b>: it reads the drives in the background at low priority (a few minutes) and changes nothing.</div>";return}
   const run=S.state==="running";v.innerHTML=`<div class=card><div class=m>${run?"⏳ ":"✅ "}${esc(S.progress||"")}${S.note?" · "+esc(S.note):""}</div></div>
@@ -39,11 +47,16 @@ function draw(){const v=$("#v");
   <div class=card><h3>Biggest files</h3>${(S.files||[]).map(f=>`<div class=row><div class=p>${esc(f.path)}</div><div class=s>${fmt(f.size)}</div><button data-o="${esc(f.path)}">Show</button></div>`).join("")||"<div class=m>…</div>"}</div>
   ${(S.clean||[]).length?`<div class=card><h3>Easy to clear</h3>${S.clean.map(f=>`<div class=row><div class=p>${esc(f.name)} · ${esc(f.path)}</div><div class=s>${fmt(f.size)}</div><button data-o="${esc(f.path)}">Show</button></div>`).join("")}</div>`:""}`;}
  else{if(!S||S.state==="none"){v.innerHTML="<div class=card>Press <b>Scan storage</b> first.</div>";return}
-  v.innerHTML=`<div class=card><h3>Duplicate files</h3><div class=m>${S.state==="running"?"Still scanning… ":""}${S.reclaim?`You could free about <b>${fmt(S.reclaim)}</b> by keeping one copy of each. Files under 1 MB, AppData and hidden folders are not checked. Nothing is deleted for you.`:"No duplicate files found yet."}</div></div>`+
-  (S.dups||[]).map(g=>`<div class=card><div class=grp><div class=t>${g.files.length} copies · ${fmt(g.size)} each · ${fmt(g.size*(g.files.length-1))} wasted</div>${g.files.map(p=>`<div class=row><div class=p>${esc(p)}</div><button data-o="${esc(p)}">Show</button></div>`).join("")}</div></div>`).join("")}
+  const G=S.dups||[],plan=G.map((g,i)=>({g,i,keep:keepOf(g),rm:g.files.filter(p=>p!==keepOf(g))})),n=plan.reduce((a,x)=>a+x.rm.length,0),sz=plan.reduce((a,x)=>a+x.rm.length*x.g.size,0);
+  v.innerHTML=`<div class=card><h3>Duplicate files</h3><div class=m>${S.state==="running"?"Still scanning… ":""}${G.length?`You could free about <b>${fmt(S.reclaim)}</b>. Pick the copy to <b>keep</b> in each group; the others go to the <b>Recycle Bin</b> after the PC checks they are byte-for-byte identical. Under 1 MB, AppData and hidden folders are not checked. Files inside OneDrive are removed from OneDrive too.`:"No duplicate files found."}</div>
+  ${n?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class=go data-rm=all>${armed==="all"?`Tap again: remove ${n} files (${fmt(sz)})`:`Remove all extras (${n} files, ${fmt(sz)})`}</button><button data-fix=empty_bin>${armed==="empty_bin"?"Tap again to empty":"Empty Recycle Bin (frees the space)"}</button></div>`:""}</div>`+
+  plan.map(({g,i,keep,rm})=>`<div class=card><div class=grp><div class=t>${g.files.length} copies · ${fmt(g.size)} each · ${fmt(g.size*(g.files.length-1))} wasted</div>${g.files.map(p=>`<div class=row><label style="display:flex;gap:8px;align-items:center;flex:1;min-width:0"><input type=radio name=k${i} data-k="${i}" value="${esc(p)}" ${p===keep?"checked":""}><span class=p>${esc(p)}</span></label><button data-o="${esc(p)}">Show</button></div>`).join("")}<div style="margin-top:8px"><button data-rm=${i}>${armed===String(i)?`Tap again: remove ${rm.length}`:`Keep the selected, remove ${rm.length}`}</button></div></div></div>`).join("")}
+ $("#v").querySelectorAll("[data-k]").forEach(r=>r.onchange=()=>{KEEP[gkey(S.dups[r.dataset.k])]=r.value;draw()});
+ $("#v").querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>arm(b.dataset.rm,()=>doRm(b.dataset.rm)));
+ $("#v").querySelectorAll("[data-fix]").forEach(b=>b.onclick=()=>arm(b.dataset.fix,()=>fix(b.dataset.fix)));
  $("#v").querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>show(b.dataset.o))}
 async function refresh(){try{Q=await api("quick");if(Q.error)throw new Error(Q.error)}catch(e){Q=null;$("#v").innerHTML="<div class=card>Could not read the PC: "+esc(e.message)+"</div>";return}draw()}
-async function poll(){try{S=await api("scan_status");$("#scan").textContent=S.state==="running"?"Scanning…":"Scan storage";if(tab!=="o")draw()}catch(e){}}
+async function poll(){try{const j=await api("scan_status"),js=JSON.stringify(j);if(js===last){S=j;return}last=js;S=j;$("#scan").textContent=S.state==="running"?"Scanning…":"Scan storage";if(tab!=="o")draw()}catch(e){}}
 document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x===b));draw()});
 $("#scan").onclick=async()=>{await post("scan");toast("Scan started: you can leave this page");tab="s";document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t==="s"));setTimeout(poll,800)};
 refresh();poll();setInterval(poll,3000);setInterval(refresh,60000);

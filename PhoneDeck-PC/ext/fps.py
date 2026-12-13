@@ -99,3 +99,8 @@ def handle(h, method):
 
 if __name__ == "__main__":
     if "--run" in sys.argv: run_helper()
+
+def selftest():
+    """Used by Studio > Diagnose > Test all features."""
+    if os.name != "nt": return "warn", "Windows only"
+    return ("ok", "PresentMon found") if find_exe() else ("warn", "PresentMon.exe not downloaded yet (see README)")
