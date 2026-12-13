@@ -67,7 +67,7 @@ def _run_helper(exe=None, args=None):
             with lock: frames[(app, pid)].append((time.monotonic(), ms))
     threading.Thread(target=reader, daemon=True).start()
     while True:
-        time.sleep(.5); now = time.monotonic()
+        time.sleep(.25); now = time.monotonic()
         if not BEAT.exists() or time.time() - BEAT.stat().st_mtime > 15: break          # nobody is looking: stop (and stop PresentMon)
         if proc.poll() is not None: return fail(NEED_ADMIN if state["err"] else "PresentMon stopped")
         apps = []
@@ -75,12 +75,16 @@ def _run_helper(exe=None, args=None):
             for k, d in list(frames.items()):
                 while d and now - d[0][0] > 5: d.popleft()
                 if not d: del frames[k]; continue
-                last = [m for t, m in d if now - t <= 1.0]
-                if last and not k[0].lower().startswith(IGNORE) and not k[0].lower().replace(".exe", "") in IGNORE:
+                if now - d[-1][0] > 1.0: continue                                  # no frame for a second: not drawing any more
+                acc, n = 0.0, 0
+                for t, m in reversed(d):                                           # the newest frames that add up to ~0.5 s of frame time; arrival times are bursty, frame times are not
+                    acc += m; n += 1
+                    if acc >= 500 or n >= 600: break
+                if n and acc > 0 and not k[0].lower().startswith(IGNORE) and not k[0].lower().replace(".exe", "") in IGNORE:
                     ms = sorted(m for _, m in d); worst = ms[max(0, int(len(ms) * .99) - 1):] or ms
-                    apps.append({"app": k[0], "pid": k[1], "fps": len(last), "ft": round(sum(last) / len(last), 1), "low1": round(1000 / (sum(worst) / len(worst)), 0) if worst and sum(worst) else 0})
+                    apps.append({"app": k[0], "pid": k[1], "fps": round(1000 * n / acc, 1), "ft": round(acc / n, 1), "low1": round(1000 / (sum(worst) / len(worst)), 0) if worst and sum(worst) else 0})
         fg = foreground_pid(); pick = next((a for a in apps if a["pid"] == fg), None) or (max(apps, key=lambda a: a["fps"]) if apps else None)
-        res = {"t": time.time(), "apps": sorted(({"app": a["app"], "fps": a["fps"]} for a in apps), key=lambda a: -a["fps"])[:5]}
+        res = {"t": time.time(), "apps": sorted(({"app": a["app"], "fps": round(a["fps"])} for a in apps), key=lambda a: -a["fps"])[:5]}
         res.update({k: pick[k] for k in ("app", "fps", "ft", "low1")} if pick else {"idle": True})
         OUT.write_text(json.dumps(res))
     proc.terminate()
@@ -88,10 +92,13 @@ def _run_helper(exe=None, args=None):
     except OSError: pass
 
 # ------------------------------------------------------------------ server side
+_AL = [0.0, False]
 def _alive():
+    if time.time() - _AL[0] < 2: return _AL[1]                          # the page asks 4x a second: look at the process list only now and then
     try:
-        import psutil; return psutil.pid_exists(int(PID.read_text()))
-    except Exception: return False
+        import psutil; v = psutil.pid_exists(int(PID.read_text()))
+    except Exception: v = False
+    _AL[:] = [time.time(), v]; return v
 
 def install():
     """Download Intel's official PresentMon console build from github.com/GameTechDev into <PhoneDeck>/tools. Only that repo's release URL is accepted."""
@@ -130,7 +137,7 @@ def handle(h, method):
         py = sys.executable.replace("pythonw.exe", "python.exe")
         if getattr(sys, "frozen", False): py = shutil.which("python") or shutil.which("py") or py
         subprocess.Popen([py, str(Path(__file__).resolve()), "--run"], stdout=open(LOG, "w"), stderr=subprocess.STDOUT, creationflags=(NOWIN | getattr(subprocess, "DETACHED_PROCESS", 0) | 0x4000) if os.name == "nt" else 0, cwd=str(CACHE))
-        STARTED.write_text(str(time.time()))
+        STARTED.write_text(str(time.time())); _AL[:] = [time.time(), True]      # the helper needs a moment to write its pid: do not start a second one
     try: return h.send(OUT.read_text())
     except OSError: pass
     try: late = time.time() - float(STARTED.read_text()) > 6
