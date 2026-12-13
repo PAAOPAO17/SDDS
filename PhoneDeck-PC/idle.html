@@ -146,7 +146,7 @@ const B={
      else{T=j.fps;sp.textContent=j.app+(o.detail!==false?" · "+j.ft+" ms · 1% low "+j.low1:"")}}catch(x){sp.textContent="Install the Live FPS feature"}setTimeout(poll,250)};
    const ease=()=>{if(!e.isConnected)return;if(T){D+=(T-D)*.3;const r=Math.round(D);if(r!==L){L=r;b.textContent=r;b.className=r>=60?"g":r>=30?"y":"r"}}requestAnimationFrame(ease)};
    e.tick=()=>{if(!e.on){e.on=1;poll();ease()}}},
- health(w,e){const o=w.opts||{};e.innerHTML="<div class=hl><div class=hd>🛡️</div><div class=ht><small>PC HEALTH</small><b>Checking…</b><span></span></div></div><div class=hr></div>";let ok=0;
+ health(w,e){const o=w.opts||{};e.innerHTML="<div class=hl><div class=hd>🛡️</div><div class=ht><small>PC HEALTH</small><b>Checking…</b><span>&nbsp;</span></div></div><div class=hr><div>&nbsp;</div><div>&nbsp;</div><div>&nbsp;</div></div>";let ok=0;
    e.tick=async c=>{if(ok&&c%60)return;try{const r=await fetch("/api/x/health?act=quick");if(r.status===404)throw 0;const q=await r.json();if(q.error)throw q.error;ok=1;
      const S=await fetch("/api/x/health?act=scan_status").then(x=>x.json()).catch(()=>({})),L=[],fm=n=>n>=2**30?(n/2**30).toFixed(1)+" GB":Math.round(n/2**20)+" MB";
      e.querySelector(".hd").textContent={ok:"✅",warn:"⚠️",bad:"🛑"}[q.level];e.querySelector("b").textContent=q.level==="ok"?"Healthy":q.level==="warn"?"Check this":"Needs attention";
@@ -265,19 +265,23 @@ const boxOf=w=>{const px=(SW-2*GM+GG)/GC,py=(SH-2*GM+GG)/GR;return{x:GM+w.gx*px,
 const autoSt=(e,t)=>{const z=e.dataset.sz;if(!z)return null;const gh=+e.dataset.gh,gw=+e.dataset.gw;
   return t==="weather"?(gh===1||z==="xs"?"compact":"card"):t==="stats"?(z==="xs"||z==="s"?"compact":z==="l"?"rings":"bars"):t==="music"?(gh===1||z==="xs"?"compact":gh>=2&&gw*gh>=4?"big":"card"):null};
 // Blocks: the widget is stretched to fill its box of cells (scaled to fit, the card fills what is left)
-function fit(b,e,w){const q=boxOf(w),ok=k=>{b.style.width=q.w/k+"px";e.style.minHeight="";return e.offsetHeight*k<=q.h+1&&e.scrollWidth<=e.clientWidth+1};
+function fit(b,e,w,again){const q=boxOf(w),ok=k=>{window.__fc=(window.__fc||0)+1;b.style.width=q.w/k+"px";e.style.minHeight="";return e.offsetHeight*k<=q.h+1&&e.scrollWidth<=e.clientWidth+1};
   // auto-size: the biggest scale at which the content still fits its box (the widget re-flows to the box width, so a small box still gets readable text)
-  let lo=.2,hi=2.5;if(ok(hi))lo=hi;else for(let i=0;i<9;i++){const m=(lo+hi)/2;ok(m)?lo=m:hi=m}
-  b.style.width=q.w/lo+"px";e.style.minHeight=q.h/lo+"px";b.style.left=q.x+"px";b.style.top=q.y+"px";b.style.transform=`scale(${lo})`}
+  // again: same box as the last time -> if the old scale still fits and ~12% more would not, keep it (2 layouts instead of ~10)
+  let lo=.2,hi=2;const p=again&&b._k;if(p&&ok(p)&&!ok(p*1.12))lo=p;else if(ok(hi))lo=hi;else for(let i=0;i<8;i++){const m=(lo+hi)/2;ok(m)?lo=m:hi=m}
+  b._k=lo;b.style.width=q.w/lo+"px";e.style.minHeight=q.h/lo+"px";b.style.left=q.x+"px";b.style.top=q.y+"px";b.style.transform=`scale(${lo})`}
 function render(){const g=$("#w"),f=free(),bk=f&&!!W.blocks;g.innerHTML="";g.classList.toggle("free",f);g.classList.toggle("blk",bk);W.widgets.filter(w=>w.on).forEach((w,i)=>{const e=document.createElement("div");e.style.setProperty("--i",i);
   e.className="wd "+w.type+" "+w.size;e.dataset.id=w.id;if(bk&&w.gx!=null){const a=w.gw*w.gh,q=boxOf(w);e.dataset.sz=a<=1?"xs":a<=2?"s":a<=4?"m":"l";e.dataset.gh=w.gh;e.dataset.gw=w.gw;e.dataset.vert=q.w/q.h<1.5?1:0}B[w.type](w,e);
   if(f){const b=document.createElement("div");b.className="fx";b.style.cssText=`left:${w.fx??(SW-BW(w))/2}px;top:${w.fy??12+i*100}px;width:${BW(w)}px;transform:scale(${w.fk||1})`;b.append(e);g.append(b);if(bk&&w.gx!=null){b.dataset.blk=1;fit(b,e,w)}}else g.append(e);
   if(e.tick)e.tick(0)});put();
   // Blocks: stay hidden until the widgets have been fitted (fonts and layout settle), so the un-fitted state is never seen
-  if(bk){g.style.visibility="hidden";refit();requestAnimationFrame(()=>{refit();requestAnimationFrame(()=>{refit();g.style.visibility=""})});document.fonts&&document.fonts.ready.then(refit);setTimeout(refit,1500);setTimeout(refit,4000)}else g.style.visibility=""}
+  if(bk){g.style.visibility="hidden";requestAnimationFrame(()=>requestAnimationFrame(()=>{refit();g.style.visibility=""}));document.fonts&&document.fonts.ready.then(refit);watch(g)}else g.style.visibility=""}
 let rsT;addEventListener("resize",()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(W&&!editing)render()},200)});
-const refit=()=>{document.querySelectorAll("#w.blk .fx[data-blk]").forEach(b=>{const e=b.firstChild,w=W.widgets.find(x=>x.id===e.dataset.id);if(w)fit(b,e,w)})};
-setInterval(()=>{if(!editing)refit()},20000);
+const refit=()=>{document.querySelectorAll("#w.blk .fx[data-blk]").forEach(b=>{const e=b.firstChild,w=W.widgets.find(x=>x.id===e.dataset.id);if(w)fit(b,e,w,true)})};
+// a widget whose content changes (data arrives, a line is added) is re-fitted by itself, 250 ms after the change, only that widget; fit() only changes styles, so this cannot loop
+let MO,moT;const dirty=new Set();
+function watch(g){if(MO)MO.disconnect();MO=new MutationObserver(ms=>{if(editing)return;for(const m of ms){const n=m.target.nodeType===1?m.target:m.target.parentElement,b=n&&n.closest(".fx[data-blk]");if(b)dirty.add(b)}clearTimeout(moT);moT=setTimeout(()=>{dirty.forEach(b=>{if(!b.isConnected)return;const e=b.firstChild,w=W.widgets.find(x=>x.id===e.dataset.id);if(w)fit(b,e,w,true)});dirty.clear()},250)});MO.observe(g,{childList:true,characterData:true,subtree:true})}
+setInterval(()=>{if(!editing)refit()},30000);
 setInterval(()=>{n++;document.querySelectorAll(".wd").forEach(e=>e.tick&&e.tick(n))},1000);
 setInterval(()=>{if(W&&W.drift&&!editing){dx=Math.random()*24-12;dy=Math.random()*24-12;put()}},60000);
 const FIELDS={
