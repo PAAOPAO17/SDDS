@@ -191,6 +191,7 @@ body[data-flow=spotify] #lyr p{text-align:left;font-size:clamp(27px,8.2vw,40px);
 body[data-flow=spotify] #lyr p.pl,body[data-flow=spotify] #lyr p.nl{font-size:18px;font-weight:500}
 body[data-flow=focus] #lyr p{text-align:center;transform-origin:center;font-size:clamp(16px,4.6vw,22px);font-weight:600;opacity:.25!important}
 body[data-flow=focus] #lyr p.on{font-size:clamp(30px,9vw,46px);font-weight:900;opacity:1!important}
+#sty #vibe{padding:6px 9px;display:flex;opacity:.55}#sty #vibe.v{opacity:1;color:var(--accent)}
 #sty #flook{margin-left:2px;padding-left:12px;position:relative;white-space:nowrap;opacity:.8}#sty #flook:before{content:'';position:absolute;left:0;top:25%;height:50%;width:1px;background:#ffffff22}
 #stage{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;opacity:0;pointer-events:none;transform:scale(1.08);
  transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.2,1);padding:max(env(safe-area-inset-top),20px) 26px max(env(safe-area-inset-bottom),20px)}
@@ -240,7 +241,7 @@ body[data-m=amb] #sft{position:absolute;left:0;right:0;margin:0;bottom:calc(50vh
  <div id="meta"><div id="cover" class="empty"></div><div id="txt"><div id="ti">Connecting…</div><div id="ar"></div></div></div>
  <div id="peek"></div>
  <div id="lywrap"><div id="tools">
-   <div class="seg" id="sty"><button data-s="auto">Auto</button><button data-s="flow">Flow</button><button data-s="stage">Stage</button><button id="flook">Classic</button></div>
+   <div class="seg" id="sty"><button data-s="auto">Auto</button><button data-s="flow">Flow</button><button data-s="stage">Stage</button><button id="vibe" title="Pick the lyric style from the song's vibe" aria-label="Auto style"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></svg></button><button id="flook">Classic</button></div>
 </div>
   <div id="lyr"></div></div>
  <div id="ctl"><div class="sk"><span id="tc">0:00</span><input type="range" id="sk" min="0" max="1000" value="0"><span id="td">0:00</span></div>
@@ -285,8 +286,19 @@ function flowLook(n){let c="classic";try{c=localStorage.pdFlow||c;if(n){c=n;loca
 $("#flook").onclick=()=>{let c="classic";try{c=localStorage.pdFlow||c}catch(e){}flowLook(FLOWS[(FLOWS.findIndex(x=>x[0]===c)+1)%FLOWS.length][0])};flowLook();
 const sgoUpd=()=>$("#sgo").style.display=curMode==="flow"&&L.length?"flex":"none";
 $("#sgo").onclick=()=>{force=true;suppress=-2};
-function look(){const l=PD.settings().stageLook||"classic",n=LOOKS.find(x=>x[0]===l)||LOOKS[0];body.dataset.look=n[0];$("#slook").textContent=n[1];if(SC[n[0]]!==SCENE)pickScene(n[0]);if(curMode!=="flow")fitStage()}
-$("#slook").onclick=e=>{e.stopPropagation();const l=PD.settings().stageLook||"classic",n=LOOKS[(LOOKS.findIndex(x=>x[0]===l)+1)%LOOKS.length][0];PD.save({stageLook:n});PD.settings().stageLook=n;look()};
+// ---- auto style: the genre (from the PC) picks the stage look for each song; picking a look by hand turns it off
+const vibeOn=()=>{try{return localStorage.pdVibe==="1"}catch(e){return false}};let vibeLook=null;
+const GENRE=[[/rap|hip.?hop|trap|drill/,"ransom"],[/metal|punk|rock|grunge|hardcore/,"glitch"],[/electro|dance|edm|house|techno|trance|dubstep|drum/,"board"],[/k-?pop|j-?pop|asian|anime/,"bubbles"],[/latin|reggae|reggaeton|dancehall|afro|salsa/,"ball"],
+ [/jazz|blues|classical|lounge|ambient|chill|new age|instrumental|meditation/,"aurora"],[/folk|country|acoustic|songwriter|bluegrass/,"type"],[/indie|alternative/,"cassette"],[/film|soundtrack|game|musical|score|cinema/,"cinema"],
+ [/oldies|retro|vintage|disco|swing|60s|70s|80s/,"vinyl"],[/kids|child|disney|comedy/,"comic"],[/gospel|christian|worship|spiritual/,"stars"],[/soul|funk|r&b|rnb/,"poster"],[/pop/,"spotify"]];
+async function vibeApply(my){vibeLook=null;if(!vibeOn())return;let g="";try{g=((await(await fetch(api+"vibe")).json()).genre||"").toLowerCase()}catch(e){}
+  if(my!==tid)return;let p=(GENRE.find(x=>x[0].test(g))||[])[1];
+  if(!p&&L.length>3){const gap=(L[L.length-1][0]-L[0][0])/(L.length-1);p=gap<2.6?"glitch":gap>5.5?"aurora":"spotify"}   // no genre found: fast lyrics = punchy, slow = calm
+  vibeLook=p||null;look()}
+$("#vibe").classList.toggle("v",vibeOn());
+$("#vibe").onclick=()=>{try{localStorage.pdVibe=vibeOn()?"0":"1"}catch(e){}$("#vibe").classList.toggle("v",vibeOn());vibeApply(tid);look()};
+function look(){const l=(vibeOn()&&vibeLook)||PD.settings().stageLook||"classic",n=LOOKS.find(x=>x[0]===l)||LOOKS[0];body.dataset.look=n[0];$("#slook").textContent=n[1];if(SC[n[0]]!==SCENE)pickScene(n[0]);if(curMode!=="flow")fitStage()}
+$("#slook").onclick=e=>{e.stopPropagation();try{localStorage.pdVibe="0"}catch(x){}vibeLook=null;$("#vibe").classList.remove("v");const l=PD.settings().stageLook||"classic",n=LOOKS[(LOOKS.findIndex(x=>x[0]===l)+1)%LOOKS.length][0];PD.save({stageLook:n});PD.settings().stageLook=n;look()};
 // shrink the line until the previous/current/next lines fit between the title and the bars
 function fitStage(){const sin=$("#sin"),c=sin.children;if(!c.length||curMode==="amb"||(SCENE&&!SCENE.ov))return;sin.style.setProperty("--sf",1);
   const h=()=>c[c.length-1].getBoundingClientRect().bottom-c[0].getBoundingClientRect().top+32;let f=1;
@@ -297,7 +309,7 @@ addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="Backspace")curMode=
 // ---- lyric style (saved on the PC, so every device agrees)
 function syncUI(){const s=PD.settings();look();document.querySelectorAll("#sty button").forEach(b=>b.classList.toggle("on",b.dataset.s===(s.lyricStyle||"auto")));
 }
-document.querySelectorAll("#sty button").forEach(b=>b.onclick=()=>{PD.save({lyricStyle:b.dataset.s});suppress=-2;syncUI()});
+document.querySelectorAll("#sty button[data-s]").forEach(b=>b.onclick=()=>{PD.save({lyricStyle:b.dataset.s});suppress=-2;syncUI()});
 document.addEventListener("pdsettings",()=>{syncUI();if(artTok)accent()});
 // ---- artwork (only ever shows the image that belongs to THIS song)
 let artUrl="";
@@ -336,7 +348,8 @@ async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=fa
     if(d.synced&&d.synced.length){L=d.synced;analyse()}
     else if(d.plain){box.innerHTML=`<p class="pl">${esc(d.plain).replace(/\n/g,"<br>")}</p>`;$("#peek").innerHTML="<small>Tap to read the lyrics</small>"}
     else box.innerHTML='<p class="nl">No lyrics found for this song</p>';
-    if(d.approx&&L.length)$("#peek").innerHTML="<small>Lyrics may be a different version.</small>"}
+    if(d.approx&&L.length)$("#peek").innerHTML="<small>Lyrics may be a different version.</small>";
+    vibeApply(my)}
   catch(e){box.innerHTML='<p class="nl">Lyrics unavailable</p>'}}
 // ---- the "director": decides how each part of the song is shown
 function modeFor(k,te){const s=PD.settings().lyricStyle||"auto";if(!L.length)return"flow";if(force&&k>=0)return"stage";if(s==="flow"||k<=suppress)return"flow";if(s==="stage")return k<0?"flow":"stage";
