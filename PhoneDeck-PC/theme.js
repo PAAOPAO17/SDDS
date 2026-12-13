@@ -107,7 +107,13 @@ window.go=(url,kind)=>{const from=location.pathname,to=url.split("?")[0];let k=k
   else{const a=ORDER.indexOf(from),b=ORDER.indexOf(to);if(a>=0&&b>=0)k=b>a?"fwd":"back"}
   try{sessionStorage.pdEnter=k}catch(e){}
   document.body.classList.add("leaving","l-"+k);
-  setTimeout(()=>{location.href=url},k==="toidle"?440:k==="down"?230:250)};
+  setTimeout(async()=>{if(await reach())location.href=url;else{document.body.classList.remove("leaving","l-"+k);waitPc(url)}},k==="toidle"?440:k==="down"?230:250)};
+// PC off / still booting / USB link not back yet: never navigate into a black error page; wait, then open
+const reach=async()=>{try{const c=new AbortController(),t=setTimeout(()=>c.abort(),2500);const r=await fetch("/api/sync",{cache:"no-store",signal:c.signal});clearTimeout(t);return r.ok}catch(e){return false}};
+function waitPc(url){if(document.getElementById("pd-wait"))return;const o=document.createElement("div");o.id="pd-wait";
+  o.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.86);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 18px system-ui";
+  o.innerHTML="<div>Waiting for the PC…</div><div style='font:400 13px system-ui;opacity:.7'>It opens by itself when the PC is back · tap to cancel</div>";document.body.append(o);
+  const t=setInterval(async()=>{if(await reach()){clearInterval(t);location.href=url}},1500);o.onclick=()=>{clearInterval(t);o.remove()}}
 // ---- slide down to leave an app and go home: pull the page down from anywhere that doesn't scroll, or from the top strip of the screen
 (()=>{const P=location.pathname;if(P==="/"||P==="/idle")return;let x0,y0,m,on,B=document.body;
 const scrolled=el=>{for(;el&&el.nodeType===1;el=el.parentElement){const o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll"||el===document.documentElement)&&el.scrollHeight>el.clientHeight+2&&el.scrollTop>0)return true}return false};
