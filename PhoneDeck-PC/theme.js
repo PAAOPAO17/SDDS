@@ -25,7 +25,7 @@ function save(patch){Object.assign(S,patch);for(const k in patch)if(patch[k]===n
 window.setAccent=(h,temp)=>{paint(h);if(!temp){save({accent:h});native()}};
 window.PD={settings:()=>S,save};
 
-const SDCSS="html.sd body{background:#000!important}html.sd #pd-wall,html.sd #glow,html.sd #shade{display:none!important}html.sd *{text-shadow:none!important}html.sd .key,html.sd .wd{opacity:.78}html.sd #stage{opacity:.78}";
+const SDCSS="html.sd body{background:#000!important}html.sd #pd-wall,html.sd #glow,html.sd #shade{display:none!important}html.sd *{text-shadow:none!important}html.sd .key,html.sd .wd{opacity:.78}html.sd body[data-m=stage] #stage,html.sd body[data-m=amb] #stage{opacity:.78}";
 function applySd(){root.classList.toggle("sd",SD);let e=document.getElementById("pd-sd");if(SD&&!e){e=document.createElement("style");e.id="pd-sd";e.textContent=SDCSS;document.head.append(e)}if(!SD&&e)e.remove()}
 window.superDark=()=>SD;
 window.setSuperDark=v=>{SD=!!v;cache("superDark",SD?"1":"0");applySd();vars();native();document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}))};
