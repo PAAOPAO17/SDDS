@@ -5,8 +5,10 @@ const root=document.documentElement;
 const ls=k=>{try{return localStorage[k]}catch(e){}},cache=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage[k]=v}catch(e){}};
 const S={theme:ls("theme")||"midnight",accent:ls("accent")||null,artAccent:ls("artAccent")!=="false",lyricStyle:ls("lyricStyle")||"auto",stageLook:ls("stageLook")||"classic",lyricOffsets:{},lyricLead:+(ls("lyricLead")||0.1),haptics:ls("haptics")!=="false",hapticMs:+(ls("hapticMs")||14),wallpaper:ls("wallpaper")||"",wallDim:+(ls("wallDim")||45),wallBlur:+(ls("wallBlur")||0),features:{}};
 const lum=h=>{const n=parseInt(h.slice(1),16);return(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255};
-const pal=()=>P[S.theme]||P.midnight||Object.values(P)[0];
-function paint(h){root.style.setProperty("--accent",h);root.style.setProperty("--on",lum(h)>.6?"#111":"#fff")}
+let SD=ls("superDark")==="1";   // super dark: pure black, near-black surfaces, softer text, dimmed accent, no glow/wallpaper; works on top of any theme
+const pal=()=>{const p=P[S.theme]||P.midnight||Object.values(P)[0];return SD?[p[0],"#000000","#070707","#101010","#c4c4c4","#686868",p[6]]:p};
+const dimc=h=>{const n=parseInt(h.slice(1),16),f=.78;return"#"+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*f).toString(16).padStart(2,"0")).join("")};
+function paint(h){if(SD&&/^#[0-9a-f]{6}$/i.test(h))h=dimc(h);root.style.setProperty("--accent",h);root.style.setProperty("--on",lum(h)>.6?"#111":"#fff")}
 function native(){const N=window.PhoneDeckNative,p=pal();if(N&&N.setPalette)try{N.setPalette([p[1],p[2],p[4],p[5],S.accent||p[6]].join(","))}catch(e){}
   if(N&&N.setHaptics)try{N.setHaptics(!!S.haptics)}catch(e){}}
 function wall(){let w=document.getElementById("pd-wall");
@@ -23,6 +25,10 @@ function save(patch){Object.assign(S,patch);for(const k in patch)if(patch[k]===n
 window.setAccent=(h,temp)=>{paint(h);if(!temp){save({accent:h});native()}};
 window.PD={settings:()=>S,save};
 
+const SDCSS="html.sd body{background:#000!important}html.sd #pd-wall,html.sd #glow,html.sd #shade{display:none!important}html.sd *{text-shadow:none!important}html.sd .key,html.sd .wd{filter:brightness(.74) saturate(.88)}html.sd #stage{filter:brightness(.7)}html.sd img{filter:brightness(.88)}";
+function applySd(){root.classList.toggle("sd",SD);let e=document.getElementById("pd-sd");if(SD&&!e){e=document.createElement("style");e.id="pd-sd";e.textContent=SDCSS;document.head.append(e)}if(!SD&&e)e.remove()}
+window.superDark=()=>SD;
+window.setSuperDark=v=>{SD=!!v;cache("superDark",SD?"1":"0");applySd();vars();native();document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}))};
 const M="html[data-ui=minimal]";
 const MINCSS=`${M} *{animation:none!important;transition-duration:.1s!important;box-shadow:none!important;text-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 ${M} button{background-image:none!important}
@@ -71,7 +77,7 @@ function skin(){const k=UI==="minimal"?null:SKEY[S.theme],old=document.getElemen
 window.setTheme=k=>{save({theme:k,accent:null});vars();native()};
 window.uiMode=()=>UI;
 window.setUiMode=m=>{UI=["minimal","classic"].includes(m)?m:"glass";cache("uiMode",UI);applyUi();document.dispatchEvent(new CustomEvent("pduimode",{detail:UI}))};
-window.__sk=skin;applyUi();
+window.__sk=skin;applyUi();applySd();
 vars();native();
 // ---- vibration on every button press (switch in the menu or in Studio); and feature on/off switches
 window.buzz=ms=>{if(!S.haptics)return;const m=ms||S.hapticMs||14;
@@ -180,10 +186,11 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.addEventListener("touchstart",wake,{passive:true});wake();
   function menu(){
     fm.innerHTML=navItems().filter(n=>n[0]!==location.pathname).map(n=>`<a href="${n[0]}"><span>${n[1]}</span>${n[2]}</a>`).join("")+
-      (featureOn("audio")?'<button id="pa"><span>🔊</span>Phone speaker: '+(phoneAudioOn()?"On":"Off")+'</button>':'')+'<button id="ui"><span>◐</span>Interface: '+(UI==="minimal"?"Minimal":UI==="classic"?"Original":"Glass")+'</button><button id="hv"><span>📳</span>Vibration: '+(S.haptics?"On":"Off")+'</button><button id="thm"><span>🎨</span>Theme &amp; colors</button><div id="tp"></div>';
+      (featureOn("audio")?'<button id="pa"><span>🔊</span>Phone speaker: '+(phoneAudioOn()?"On":"Off")+'</button>':'')+'<button id="ui"><span>◐</span>Interface: '+(UI==="minimal"?"Minimal":UI==="classic"?"Original":"Glass")+'</button><button id="sd"><span>●</span>Super dark: '+(SD?"On":"Off")+'</button><button id="hv"><span>📳</span>Vibration: '+(S.haptics?"On":"Off")+'</button><button id="thm"><span>🎨</span>Theme &amp; colors</button><div id="tp"></div>';
     fm.querySelectorAll("a").forEach(a=>a.onclick=e=>{e.preventDefault();go(a.getAttribute("href"))});
     const pa=fm.querySelector("#pa");if(pa)pa.onclick=async()=>{await togglePhoneAudio();menu()};
     fm.querySelector("#ui").onclick=()=>{setUiMode({glass:"classic",classic:"minimal",minimal:"glass"}[UI]);menu()};
+    fm.querySelector("#sd").onclick=()=>{setSuperDark(!SD);menu()};
     fm.querySelector("#hv").onclick=()=>{save({haptics:!S.haptics});native();buzz(20);menu()};
     fm.querySelector("#thm").onclick=()=>{const p=fm.querySelector("#tp");p.style.display=p.style.display==="block"?"none":"block";if(p.style.display==="block")themes(p)}}
   function themes(p){
