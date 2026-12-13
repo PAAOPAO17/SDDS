@@ -112,7 +112,6 @@ Drop one of these into Studio > Features:
 | 📺 | TV remote | Built-in | On |
 | 🌙 | Idle screen | Built-in | On |
 | 🔊 | Phone speaker audio | Built-in | On |
-| 🎮 | Live FPS | package | On |
 | 🌤️ | Weather | package | On |
 | 🎙️ | Voicemod | package | On |
 | 🖥️ | PC screen / second monitor | package | On |
@@ -124,4 +123,5 @@ Drop one of these into Studio > Features:
 | ₿ | Crypto | package | On |
 | 📡 | Connectivity | package | On |
 | 🔔 | PC notifications | package | On |
+| 🎮 | Live FPS | package | On |
 <!-- FEATURES:END -->

@@ -1,16 +1,5 @@
 [
  {
-  "id": "pkg:fps",
-  "kind": "package",
-  "label": "Live FPS",
-  "icon": "🎮",
-  "path": "/x/fps",
-  "files": [
-   "pages/fps.html",
-   "ext/fps.py"
-  ]
- },
- {
   "id": "pkg:weather",
   "kind": "package",
   "label": "Weather",
@@ -126,6 +115,17 @@
   "path": "",
   "files": [
    "ext/notifs.py"
+  ]
+ },
+ {
+  "id": "pkg:fps",
+  "kind": "package",
+  "label": "Live FPS",
+  "icon": "🎮",
+  "path": "/x/fps",
+  "files": [
+   "pages/fps.html",
+   "ext/fps.py"
   ]
  }
 ]

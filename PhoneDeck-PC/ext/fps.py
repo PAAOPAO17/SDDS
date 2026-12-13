@@ -85,7 +85,33 @@ def _alive():
         import psutil; return psutil.pid_exists(int(PID.read_text()))
     except Exception: return False
 
+def install():
+    """Download Intel's official PresentMon console build from github.com/GameTechDev into <PhoneDeck>/tools. Only that repo's release URL is accepted."""
+    import re, urllib.request
+    dest = Path(__file__).resolve().parent.parent / "tools"; dest.mkdir(exist_ok=True)
+    urls = []
+    try:
+        j = json.load(urllib.request.urlopen(urllib.request.Request("https://api.github.com/repos/GameTechDev/PresentMon/releases/latest", headers={"User-Agent": "PhoneDeck"}), timeout=15))
+        urls += [a["browser_download_url"] for a in j.get("assets", []) if re.fullmatch(r"PresentMon-[\d.]+-x64\.exe", a.get("name", ""))]
+    except Exception: pass
+    urls.append("https://github.com/GameTechDev/PresentMon/releases/download/v2.3.1/PresentMon-2.3.1-x64.exe")     # known good fallback
+    err = ""
+    for u in urls:
+        if not u.startswith("https://github.com/GameTechDev/PresentMon/releases/download/"): continue
+        try:
+            data = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "PhoneDeck"}), timeout=180).read()
+            if data[:2] != b"MZ" or len(data) < 200_000: err = "the download was not a program"; continue
+            tmp = dest / "PresentMon.part"; tmp.write_bytes(data); tmp.replace(dest / "PresentMon.exe")
+            try: OUT.unlink()
+            except OSError: pass
+            return {"ok": True, "msg": "PresentMon downloaded (" + u.rsplit("/", 1)[-1] + ")"}
+        except Exception as e: err = f"{type(e).__name__}: {e}"[:140]
+    return {"ok": False, "msg": "Could not download PresentMon: " + (err or "no release found") + ". Download it by hand: github.com/GameTechDev/PresentMon/releases"}
+
 def handle(h, method):
+    if "act=install" in h.path:
+        if method != "POST" or not h.headers.get("X-PhoneDeck"): return h.send(json.dumps({"ok": False, "msg": "Refused"}), code=403)
+        return h.send(json.dumps(install()))
     CACHE.mkdir(exist_ok=True); BEAT.write_text(str(time.time()))
     if os.name != "nt": return h.send(json.dumps({"error": "Live FPS works on Windows only"}), code=500)
     if not _alive():

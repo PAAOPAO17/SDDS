@@ -222,19 +222,6 @@
       "img": "/icons/pkgaudiodev_1797085687.png"
     },
     {
-      "id": "pkg-fps",
-      "page": "Apps",
-      "label": "Live FPS",
-      "icon": "🎮",
-      "color": "#22c55e",
-      "feature": "pkg:fps",
-      "action": {
-        "type": "open",
-        "target": "/x/fps"
-      },
-      "img": "/icons/pkgfps_1797088348.png"
-    },
-    {
       "id": "pkg-health",
       "page": "Apps",
       "label": "PC health",
@@ -246,6 +233,19 @@
         "target": "/x/health"
       },
       "img": "/icons/pkghealth_1797089756.png"
+    },
+    {
+      "id": "pkg-fps",
+      "page": "Apps",
+      "label": "Live FPS",
+      "icon": "🎮",
+      "color": "#22c55e",
+      "feature": "pkg:fps",
+      "action": {
+        "type": "open",
+        "target": "/x/fps"
+      },
+      "img": "/icons/pkgfps_1797128304.png"
     }
   ]
 }
