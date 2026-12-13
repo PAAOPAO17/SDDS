@@ -6,6 +6,7 @@ from pathlib import Path
 
 CACHE = Path(__file__).resolve().parent.parent / "cache"
 OUT, BEAT, PID = CACHE / "fps.json", CACHE / "fps.beat", CACHE / "fps.pid"
+LOG, STARTED = CACHE / "fps.log", CACHE / "fps.start"
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 IGNORE = ("dwm", "explorer", "shellexperiencehost", "searchhost", "startmenuexperiencehost", "textinputhost", "pythonw", "python", "phonedeck", "applicationframehost", "systemsettings")
 NEED_ADMIN = ("PresentMon needs administrator rights. Easiest: run PhoneDeck.bat > 5 once. Or, in an administrator Command Prompt: "
@@ -28,7 +29,14 @@ def foreground_pid():
 
 # ------------------------------------------------------------------ helper (runs while the widget is shown)
 def run_helper(exe=None, args=None):
-    exe = exe or find_exe(); CACHE.mkdir(exist_ok=True); PID.write_text(str(os.getpid()))
+    CACHE.mkdir(exist_ok=True)
+    try: _run_helper(exe, args)
+    except Exception as e:                                            # never die silently: the page would say "Starting…" forever
+        m = f"{type(e).__name__}: {e}"
+        OUT.write_text(json.dumps({"error": NEED_ADMIN if ("740" in m or "elevat" in m.lower() or "denied" in m.lower()) else "Live FPS helper crashed - " + m[:200], "t": time.time()}))
+
+def _run_helper(exe=None, args=None):
+    exe = exe or find_exe(); PID.write_text(str(os.getpid()))
     def fail(m): OUT.write_text(json.dumps({"error": m, "t": time.time()}))
     if not exe: return fail("PresentMon not found. Download PresentMon (free, github.com/GameTechDev/PresentMon/releases), and put PresentMon*.exe in the PhoneDeck folder.")
     frames = collections.defaultdict(collections.deque)          # (app, pid) -> deque of (arrival time, frame ms)
@@ -114,14 +122,24 @@ def handle(h, method):
         return h.send(json.dumps(install()))
     CACHE.mkdir(exist_ok=True); BEAT.write_text(str(time.time()))
     if os.name != "nt": return h.send(json.dumps({"error": "Live FPS works on Windows only"}), code=500)
-    if not _alive():
+    try: fresh_err = "error" in json.loads(OUT.read_text()) and time.time() - OUT.stat().st_mtime < 10      # show a failure for 10 s before trying again (else the page only ever says "Starting…")
+    except Exception: fresh_err = False
+    if not _alive() and not fresh_err:
         try: OUT.unlink()
         except OSError: pass
         py = sys.executable.replace("pythonw.exe", "python.exe")
         if getattr(sys, "frozen", False): py = shutil.which("python") or shutil.which("py") or py
-        subprocess.Popen([py, str(Path(__file__).resolve()), "--run"], creationflags=(NOWIN | getattr(subprocess, "DETACHED_PROCESS", 0) | 0x4000) if os.name == "nt" else 0, cwd=str(CACHE))
-    try: h.send(OUT.read_text())
-    except OSError: h.send(json.dumps({"starting": True}))
+        subprocess.Popen([py, str(Path(__file__).resolve()), "--run"], stdout=open(LOG, "w"), stderr=subprocess.STDOUT, creationflags=(NOWIN | getattr(subprocess, "DETACHED_PROCESS", 0) | 0x4000) if os.name == "nt" else 0, cwd=str(CACHE))
+        STARTED.write_text(str(time.time()))
+    try: return h.send(OUT.read_text())
+    except OSError: pass
+    try: late = time.time() - float(STARTED.read_text()) > 6
+    except Exception: late = False
+    if late and not _alive():                                            # started, but nothing ever came out: show why
+        try: why = LOG.read_text(errors="replace").strip().splitlines()[-1][:200]
+        except Exception: why = "no details"
+        return h.send(json.dumps({"error": "Live FPS helper did not start: " + why}))
+    h.send(json.dumps({"starting": True}))
 
 if __name__ == "__main__":
     if "--run" in sys.argv: run_helper()
