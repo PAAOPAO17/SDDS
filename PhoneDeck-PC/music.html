@@ -332,6 +332,7 @@ function setProg(spans,k,te){const a=L[k][0],b=L[k+1]?L[k+1][0]:a+4,d=Math.min(M
 async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=false;$("#peek").innerHTML="";setMode("flow");
   box.innerHTML='<p class="nl">Finding lyrics…</p>';const my=tid;
   try{const d=await(await fetch(api+"lyrics")).json();if(my!==tid)return;key=d.key||key;syncUI();
+    off=d.offset||0;
     if(d.synced&&d.synced.length){L=d.synced;analyse()}
     else if(d.plain){box.innerHTML=`<p class="pl">${esc(d.plain).replace(/\n/g,"<br>")}</p>`;$("#peek").innerHTML="<small>Tap to read the lyrics</small>"}
     else box.innerHTML='<p class="nl">No lyrics found for this song</p>';
