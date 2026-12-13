@@ -246,6 +246,17 @@
         "target": "/x/fps"
       },
       "img": "/icons/pkgfps_1797128934.png"
+    },
+    {
+      "id": "btn74427018",
+      "page": "Apps",
+      "label": "TESTINGS LANG TO",
+      "icon": "⭐",
+      "color": "#2563eb",
+      "action": {
+        "type": "launch",
+        "target": ""
+      }
     }
   ]
 }
