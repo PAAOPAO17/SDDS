@@ -119,7 +119,8 @@
       "action": {
         "type": "cmd",
         "target": "rundll32.exe user32.dll,LockWorkStation"
-      }
+      },
+      "lock": true
     },
     {
       "id": "phoneaudio",
@@ -246,19 +247,6 @@
         "target": "/x/fps"
       },
       "img": "/icons/pkgfps_1797128934.png"
-    },
-    {
-      "id": "pkg-lockpc",
-      "page": "Controls",
-      "label": "Lock PC",
-      "icon": "🔒",
-      "color": "#64748b",
-      "feature": "pkg:lockpc",
-      "action": {
-        "type": "plugin",
-        "name": "lockpc"
-      },
-      "img": "/icons/pkglockpc_1797232031.png"
     },
     {
       "id": "pkg-restartpc",
