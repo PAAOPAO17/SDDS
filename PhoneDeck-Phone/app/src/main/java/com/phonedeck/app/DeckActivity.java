@@ -13,6 +13,9 @@ import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.webkit.JavascriptInterface;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
+import android.os.CancellationSignal;
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.net.HttpURLConnection;
@@ -96,6 +99,39 @@ public class DeckActivity extends Activity {
 
         /** The PC's theme (bg,surface,text,muted,accent as #rrggbb) so the native launcher always matches. */
         @JavascriptInterface public void setPalette(String csv) { sp.edit().putString("pal", csv).apply(); }
+
+        /** Fingerprint or face (or the phone's screen-lock PIN) before a locked button runs. Needs Android 11+. */
+        @JavascriptInterface public boolean authAvailable() {
+            if (android.os.Build.VERSION.SDK_INT < 30) return false;
+            try {
+                BiometricManager m = getSystemService(BiometricManager.class);
+                return m != null && m.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK
+                    | BiometricManager.Authenticators.DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS;
+            } catch (Exception e) { return false; }
+        }
+
+        /** Shows the system prompt; the answer goes back to the page as window.__pdAuth(id, true|false). */
+        @JavascriptInterface public void authenticate(final String id, final String title) {
+            final String rid = id.replaceAll("[^0-9]", "");
+            runOnUiThread(() -> {
+                try {
+                    BiometricPrompt bp = new BiometricPrompt.Builder(DeckActivity.this)
+                        .setTitle(title == null || title.isEmpty() ? "Confirm it's you" : title)
+                        .setSubtitle("PhoneDeck")
+                        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK
+                            | BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                        .build();
+                    bp.authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { authReply(rid, true); }
+                        @Override public void onAuthenticationError(int code, CharSequence msg) { authReply(rid, false); }
+                    });
+                } catch (Exception e) { authReply(rid, false); }
+            });
+        }
+
+        void authReply(String rid, boolean ok) {
+            web.evaluateJavascript("window.__pdAuth&&window.__pdAuth('" + rid + "'," + ok + ")", null);
+        }
 
         @JavascriptInterface public void setHaptics(boolean on) { sp.edit().putBoolean("haptics", on).apply(); }
 
