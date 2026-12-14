@@ -313,6 +313,8 @@ body[data-m=amb] #sft{position:absolute;left:0;right:0;margin:0;bottom:calc(50vh
  #lyr p{font-size:clamp(22px,3.6vw,38px)}.bt{gap:18px}.bt button{width:50px;height:50px;font-size:26px}.bt #pp{width:62px;height:62px;font-size:32px}
  #sc,#sg{font-size:calc(clamp(30px,7.4vw,66px)*var(--sf,1))}
 }
+/* punch-hole camera: in landscape it sits on the left or the right edge, so keep every lyric clear of both sides whichever way the phone is turned */
+@media (orientation:landscape){#app,#stage{padding-left:max(calc(max(env(safe-area-inset-left),env(safe-area-inset-right)) + 30px),92px);padding-right:max(calc(max(env(safe-area-inset-left),env(safe-area-inset-right)) + 30px),92px)}}   /* the front camera sits at the left or the right edge when the phone is on its side: keep every lyric clear of it, whichever way it is turned */
 @media (max-height:520px){.sl{margin:6px 0}#sin{margin-bottom:17vh}#sbars{height:16vh}#sft{margin-top:calc(max(env(safe-area-inset-top),10px) + 44px)}}
 #sgo{width:42px;height:42px;border-radius:50%;font-size:22px}#sgo svg{width:20px;height:20px}
 </style></head><body data-m="flow">
