@@ -58,7 +58,12 @@ body[data-look=poster] #stage{text-align:left}body[data-look=poster] #sin{justif
 body[data-look=poster] #sglow{background:linear-gradient(#000b,#000e),var(--art,none) center/cover;opacity:1!important}
 /* more stage looks: Spotify (album colour, big left-aligned) */
 body[data-look=spotify] #stage{background:color-mix(in srgb,var(--artc,#3a3a52) 62%,#000);text-align:left}body[data-look=spotify] #sglow,body[data-look=spotify] #sbars,body[data-look=spotify] #sg{display:none}
-body[data-look=spotify] #sft{text-align:left;padding-left:6px}body[data-look=spotify] #sc{font-weight:800;letter-spacing:-.03em}body[data-look=spotify] .sl{opacity:.45;font-size:clamp(20px,5.4vw,30px)}
+body[data-look=spotify] #sft{text-align:left;padding-left:6px}body[data-look=spotify] #sin{margin-bottom:0}body[data-look=spotify] #scn{height:100%}body[data-scene="1"] #scn.spotify{display:block;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 80%,transparent)}
+/* Spotify: just a list of lyrics that scrolls up; nothing grows, the line being sung fills with white */
+#scn.spotify .lst{position:relative;will-change:transform;transition:transform .6s cubic-bezier(.25,.8,.25,1)}
+#scn.spotify p{margin:.45em 0;text-align:left;font-weight:800;font-size:clamp(24px,6.4vw,40px);line-height:1.2;letter-spacing:-.02em}
+#scn.spotify .w{--text:#fff;--dim:#ffffff55}
+body[data-look=spotify] #sc{font-weight:800;letter-spacing:-.03em}body[data-look=spotify] .sl{opacity:.45;font-size:clamp(20px,5.4vw,30px)}
 /* ---------- more stage looks (tap the look button in the middle of the top row to cycle) ---------- */
 /* each word keeps its own --p (0..1, how much of it is sung) and --n (its position in the line); everything below is driven by those two numbers */
 /* Glitch: neon RGB split, scan lines, the line twitches now and then, words snap in */
@@ -269,7 +274,7 @@ body.lite #scn *{animation-iteration-count:1!important}
 body{transition:background-color .8s}
 body[data-flow=spotify]{background:color-mix(in srgb,var(--artc,#3a3a52) 58%,#000)}body[data-flow=spotify] #glow,body[data-flow=spotify] #shade{display:none}
 body[data-flow=spotify] #lyr p{text-align:left;font-size:clamp(27px,8.2vw,40px);font-weight:800;line-height:1.18;opacity:.42!important}body[data-flow=spotify] #lyr p.on{opacity:1!important}
-body[data-flow=spotify] #lyr p.pl,body[data-flow=spotify] #lyr p.nl{font-size:18px;font-weight:500}
+body[data-flow=spotify] #lyr p.pl,body[data-flow=spotify] #lyr p.nl{font-size:18px;font-weight:500}body[data-flow=spotify] #lyr p,body[data-flow=spotify] #lyr p.on{transform:none!important;filter:none!important}
 body[data-flow=focus] #lyr p{text-align:center;transform-origin:center;font-size:clamp(16px,4.6vw,22px);font-weight:600;opacity:.25!important}
 body[data-flow=focus] #lyr p.on{font-size:clamp(30px,9vw,46px);font-weight:900;opacity:1!important}
 #sty #vibe{padding:6px 9px;display:flex;opacity:.55}#sty #vibe.v{opacity:1;color:var(--accent)}
@@ -521,6 +526,12 @@ SC.snow={line(k,cur){mk(scn(),"snow",'<div class="bgd">'+rep(26,i=>`<i class="fk
  prog(sp){spP(this.w||[],sp);const c=Math.round(avg(sp)*this.bb.length);if(c!==this.c){this.c=c;this.bb.forEach((b,i)=>b.classList.toggle("on",i<c))}}};
 SC.gold={line(k,cur){const s=scn();mk(s,"gold",'<div class="orn"><i></i><b>❖</b><i></i></div><div class="lt"></div><div class="orn"><i></i><b>❖</b><i></i></div>');
   const t=lt(this,cur);[...s.querySelectorAll(".orn"),t].forEach(e=>{e.classList.remove("go");void e.offsetWidth;e.classList.add("go")})},prog(sp){spP(this.w||[],sp)}};
+SC.spotify={line(k,cur){const s=scn();
+  if(s.className!=="spotify"||this.L!==L||this.n!==L.length){this.L=L;this.n=L.length;s.className="spotify";s.innerHTML='<div class="lst">'+L.map(l=>`<p>${wordsHTML(l[1])}</p>`).join("")+'</div>';this.lst=s.firstChild;this.ps=[...this.lst.children];this.k=-1;this.first=true}
+  const o=this.ps[this.k];if(o&&this.k!==k)[...o.children].forEach(w=>{w.style.setProperty("--p",0);w._v=null});
+  this.k=k;const e=this.ps[k];this.w=e?[...e.children]:[];
+  const y=e?e.offsetTop-s.clientHeight*.3:0,l=this.lst;if(this.first){l.style.transition="none";this.first=false;l.style.transform=`translate3d(0,${-y}px,0)`;void l.offsetWidth;l.style.transition=""}else l.style.transform=`translate3d(0,${-y}px,0)`},
+ prog(sp){spP(this.w||[],sp)}};
 function pickScene(n){SCENE=SC[n]||null;body.dataset.scene=SCENE&&!SCENE.ov?"1":"0";if(!SCENE||SCENE.ov){$("#scn").innerHTML="";$("#scn").className=""}else if(curMode!=="flow")fillStage()}
 function fillStage(){const k=act,cur=L[k];E.sg.textContent=cur?(cur[1].trim()||"♪"):"";$("#sp").textContent=L[k-1]?L[k-1][1]:"";$("#sn").textContent=L[k+1]?L[k+1][1]:"";
   const sc=$("#sc");sc.innerHTML=cur?wordsHTML(cur[1]):"";sc.classList.remove("in");void sc.offsetWidth;sc.classList.add("in");if(SCENE)SCENE.line(k,cur);fitStage()}
