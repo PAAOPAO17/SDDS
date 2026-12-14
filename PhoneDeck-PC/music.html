@@ -13,7 +13,7 @@ button{border:0;background:none;color:var(--text);font-size:24px;display:flex;al
 #bar button{width:42px;height:42px;border-radius:50%;font-size:22px}
 #bar #tog{width:auto;padding:0 14px;border-radius:999px;background:#ffffff1a;font-size:14px;font-weight:700;gap:6px;margin-left:6px}
 #meta{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:22px}
-#cover{align-self:center;width:min(78vw,38vh);aspect-ratio:1;border-radius:26px;background:var(--s2) center/cover;box-shadow:0 24px 60px #0008;transition:width .45s cubic-bezier(.2,.8,.2,1),border-radius .45s,opacity .4s;will-change:transform}
+#cover{align-self:center;flex:1 1 0;min-height:40px;max-height:min(78vw,38vh);width:auto;aspect-ratio:1;border-radius:26px;background:var(--s2) center/cover;box-shadow:0 24px 60px #0008;transition:width .45s cubic-bezier(.2,.8,.2,1),border-radius .45s,opacity .4s;will-change:transform}
 #cover.empty{opacity:.55}#cover.pop{animation:pop .55s cubic-bezier(.2,.9,.3,1.2)}@keyframes pop{from{transform:scale(.88);opacity:.2}to{transform:none;opacity:1}}
 #txt{min-width:0}#ti{font-size:23px;font-weight:800;line-height:1.2;letter-spacing:-.01em}
 #ar{color:var(--muted);font-size:16px;margin-top:3px;font-weight:500}
@@ -21,7 +21,7 @@ button{border:0;background:none;color:var(--text);font-size:24px;display:flex;al
 #peek small{display:block;color:var(--muted);font-size:16px;font-weight:600;margin-top:6px}
 #lywrap{display:none;position:relative;min-height:0}
 #lyr{height:100%;overflow-y:auto;scroll-behavior:smooth;position:relative;scrollbar-width:none;padding:30vh 2px 40vh;
- -webkit-mask-image:linear-gradient(transparent,#000 14%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 80%,transparent)}
+ -webkit-mask-image:linear-gradient(transparent 0,transparent 56px,#000 calc(56px + 12%),#000 80%,transparent);mask-image:linear-gradient(transparent 0,transparent 56px,#000 calc(56px + 12%),#000 80%,transparent)}   /* the top 56px sits under the Auto / Flow / Stage buttons: no lyric shows through them */
 #lyr::-webkit-scrollbar{display:none}
 #lyr p{margin:.5em 0;font-size:clamp(25px,7.4vw,34px);font-weight:800;line-height:1.25;letter-spacing:-.01em;opacity:.28;transform:scale(.95);transform-origin:left center;transition:opacity .45s,transform .45s}
 #lyr p.on{transform:scale(1);filter:drop-shadow(0 0 14px #ffffff30)}
@@ -200,7 +200,7 @@ body[data-scene="1"] #scn.ball{display:flex;align-items:center;justify-content:c
 #scn .ba{position:absolute;left:0;top:0;width:.42em;height:.42em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--accent) 60%);box-shadow:0 .5em .6em -.1em #0008,0 0 .7em var(--accent);will-change:transform;pointer-events:none}
 /* Vinyl: the lyric curves over a spinning record that wears the album cover */
 body[data-look=vinyl] #stage{background:radial-gradient(circle at 50% 70%,#2a1a14,#0b0706 70%)}body[data-look=vinyl] #sglow,body[data-look=vinyl] #sg,body[data-look=vinyl] #sbars{display:none}
-body[data-look=vinyl] #sin{margin-bottom:0}body[data-look=vinyl] #scn{height:100%}
+body[data-look=vinyl] #sin{margin-bottom:0;margin-top:2.5vh}body[data-look=vinyl] #scn{height:100%}
 #scn .vn{position:absolute;inset:0}#scn .vn svg{position:absolute;inset:0;width:100%;height:100%}
 #scn .disc{position:absolute;left:50%;top:64%;width:min(50vh,44vw);aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:repeating-radial-gradient(circle,#111 0 2px,#1d1d1d 2.5px 3.5px);box-shadow:0 20px 50px #000a,inset 0 0 0 3px #000;animation:spin 6s linear infinite}
 #scn .disc:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 30deg,#fff0 0 20%,#ffffff14 25%,#fff0 30% 70%,#ffffff14 75%,#fff0 80%)}
@@ -264,7 +264,7 @@ body[data-scene="1"] #scn.board{display:flex;flex-direction:column;align-items:c
 /* Comic: the line is a speech bubble on halftone paper */
 body[data-look=comic] #stage{background:radial-gradient(#0003 1.4px,#0000 1.9px) 0 0/11px 11px,#ffd23f}body[data-look=comic] #sglow,body[data-look=comic] #sg,body[data-look=comic] #sbars,body[data-look=comic] #sp,body[data-look=comic] #sn{display:none}
 body[data-look=comic] #sgrp{justify-items:center;padding-bottom:34px}
-body[data-look=comic] #sc{position:relative;width:fit-content;max-width:94%;background:#fff;border:4px solid #111;border-radius:30px;padding:.28em .6em .34em;box-shadow:7px 7px 0 #111;font-family:"Comic Sans MS","Chalkboard SE",cursive;font-weight:900;text-transform:uppercase;letter-spacing:0;line-height:1.15;font-size:calc(clamp(24px,6.4vw,46px)*var(--sf,1))}
+body[data-look=comic] #sin{margin-top:1.8vh}body[data-look=comic] #sft,body[data-look=comic] .sbtn{color:#111;text-shadow:none}body[data-look=comic] #sc{position:relative;width:fit-content;max-width:94%;background:#fff;border:4px solid #111;border-radius:30px;padding:.28em .6em .34em;box-shadow:7px 7px 0 #111;font-family:"Comic Sans MS","Chalkboard SE",cursive;font-weight:900;text-transform:uppercase;letter-spacing:0;line-height:1.15;font-size:calc(clamp(24px,6.4vw,46px)*var(--sf,1))}
 body[data-look=comic] #sc:before,body[data-look=comic] #sc:after{content:"";position:absolute;left:14%;border-style:solid;border-color:transparent;border-top-color:#111}
 body[data-look=comic] #sc:before{bottom:-36px;border-width:36px 6px 0 26px}body[data-look=comic] #sc:after{bottom:-24px;left:calc(14% + 4px);border-width:26px 4px 0 18px;border-top-color:#fff}
 body[data-look=comic] #sc .w{--dim:#11111150;background:linear-gradient(90deg,#111 calc(var(--p)*100%),var(--dim) calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text}
@@ -305,7 +305,7 @@ body[data-m=amb] #sin{opacity:0}body[data-m=amb] #sbars{height:46vh;opacity:.9}
 body[data-m=amb] #sft{position:absolute;left:0;right:0;margin:0;bottom:calc(50vh + 6px);font-size:18px}
 @media (orientation:portrait){
  .lm #meta{flex:none;flex-direction:row;align-items:center;gap:14px;justify-content:flex-start}
- .lm #cover{width:56px;border-radius:14px;align-self:auto;flex:none}
+ .lm #cover{width:56px;max-height:none;min-height:0;border-radius:14px;align-self:auto;flex:none}
  .lm #ti{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lm #ar{font-size:14px}
  .lm #txt{flex:1;min-width:0}.lm #peek{display:none}.lm #lywrap{display:block;flex:1}
 }
@@ -314,7 +314,7 @@ body[data-m=amb] #sft{position:absolute;left:0;right:0;margin:0;bottom:calc(50vh
   grid-template-areas:"bar lyw" "meta lyw" "ctl lyw";padding-left:max(env(safe-area-inset-left),22px);padding-right:max(env(safe-area-inset-right),22px)}
  #bar{grid-area:bar}#meta{grid-area:meta;gap:12px}#ctl{grid-area:ctl}#lywrap{grid-area:lyw;display:block}
  #lyr{padding:28vh 2px 40vh}
- #cover{width:min(24vw,34vh)}#peek,#tog{display:none}#ti{font-size:19px}
+ #cover{max-height:min(24vw,34vh)}#peek,#tog{display:none}#ti{font-size:19px}
  #lyr p{font-size:clamp(22px,3.6vw,38px)}.bt{gap:18px}.bt button{width:50px;height:50px;font-size:26px}.bt #pp{width:62px;height:62px;font-size:32px}
  #sc,#sg{font-size:calc(clamp(30px,7.4vw,66px)*var(--sf,1))}
 }
