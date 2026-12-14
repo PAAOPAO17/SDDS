@@ -11,7 +11,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
 .wd{position:relative;background:linear-gradient(160deg,var(--s2),var(--s1));border:1px solid #ffffff14;border-radius:26px;padding:18px;box-shadow:inset 0 1px 0 #ffffff12,0 3px 8px #0004}.wd::after{content:"";position:absolute;left:18px;right:18px;bottom:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.55;pointer-events:none}body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(900px 380px at 100% -12%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 65%)}html[data-ui=classic] .wd,html[data-ui=minimal] .wd{background:var(--s1);border:0;box-shadow:none}html[data-ui] .clock,html[data-ui] .date{background:none}html[data-ui=classic] .wd::after,html[data-ui=classic] body::before{display:none}html[data-ui=minimal] .wd::after,html[data-ui=minimal] body::before{display:none}#nt,#nn{border:1px solid #ffffff14;box-shadow:inset 0 1px 0 #ffffff12,0 10px 24px #0007}
 #w.free{display:block;position:relative;width:var(--sw,937px);height:var(--sh,411px);flex:none;gap:0}
 .fx{position:absolute;transform-origin:0 0}
-#w.free .big{font-size:110px}#w.free .sub{font-size:30px!important}#w.free .tw{font-size:22px}.gf{display:block;width:300px;height:210px;border-radius:22px;background:var(--s1)}.gf0{width:300px;height:210px;border-radius:22px;background:var(--s1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:44px}.gf0 small{font-size:15px;color:var(--muted)}
+#w.free .big{font-size:110px}#w.free .sub{font-size:30px!important}#w.free .tw{font-size:22px}.gf{display:block;width:300px;height:210px;border-radius:22px;background:var(--s1)}.gsw{cursor:pointer}.gh{display:none}.gf0{width:300px;height:210px;border-radius:22px;background:var(--s1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:44px}.gf0 small{font-size:15px;color:var(--muted)}
 #w.free .ring b{font-size:20px}#w.free .pill b{font-size:36px}#w.free .ms-big .cv{width:150px;height:150px}
 .clock,.date{background:none;border:0;box-shadow:none;text-align:center;padding:0}.clock::after,.date::after{display:none}
 .big{font-size:clamp(64px,19vw,180px);font-weight:200;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
@@ -232,10 +232,15 @@ const B={
      if(s===last)return;last=s;const[tm,a]=s.split("|");e.firstChild.innerHTML=esc(tm)+(a?`<span class=ap>${a}</span>`:"")}},
  date(w,e){const f={long:{weekday:"long",day:"numeric",month:"long"},short:{weekday:"short",day:"numeric",month:"short"},numeric:{day:"2-digit",month:"2-digit",year:"numeric"}}[(w.opts||{}).fmt]||{weekday:"long",day:"numeric",month:"long"};
    e.innerHTML="<div class=sub style='font-size:clamp(18px,4vw,34px)'></div>";e.tick=()=>e.firstChild.textContent=new Date().toLocaleDateString(undefined,f)},
- gif(w,e){const o=w.opts||{},s=(o.url||o.file||"").trim(),hh=W.blocks&&w.gw&&w.gh?Math.max(80,Math.round(300*(w.gh*SH/GR)/(w.gw*SW/GC))-24):210;   // in Blocks the picture takes the shape of its box   // a link, or a file from the gifs folder on the PC
-  if(!s){e.innerHTML="<div class=gf0>🎞️<small>Choose a GIF in Studio</small></div>";return}
-  e.innerHTML=`<img class=gf alt="" style="height:${hh}px;object-fit:${o.fit==="contain"?"contain":"cover"}" src="${esc(/^https?:\/\//i.test(s)?s:"/gifs/"+encodeURIComponent(s))}">`;
-  e.firstChild.onerror=()=>{e.innerHTML="<div class=gf0>⚠️<small>Can't load this GIF</small></div>"}},
+ gif(w,e){const o=w.opts||{},A=(o.url||o.file||"").trim(),B=(o.url2||o.file2||"").trim(),hh=W.blocks&&w.gw&&w.gh?Math.max(80,Math.round(300*(w.gh*SH/GR)/(w.gw*SW/GC))-24):210;   // in Blocks the picture takes the shape of its box
+  const src=x=>esc(/^https?:\/\//i.test(x)?x:"/gifs/"+encodeURIComponent(x)),st=`height:${hh}px;object-fit:${o.fit==="contain"?"contain":"cover"}`;   // a link, or a file from the gifs folder on the PC
+  if(!A&&!B){e.innerHTML="<div class=gf0>🎞️<small>Choose a GIF in Studio</small></div>";return}
+  if(!A||!B){e.innerHTML=`<img class=gf alt="" style="${st}" src="${src(A||B)}">`;e.firstChild.onerror=()=>{e.innerHTML="<div class=gf0>⚠️<small>Can't load this GIF</small></div>"};return}
+  // two pictures: a tap switches between them (the shy one stays hidden until you touch it); an optional timer flips back to the first
+  const G=window.__gsw||(window.__gsw={}),g=G[w.id]||(G[w.id]={b:0,t:0}),show=()=>e.querySelectorAll("img").forEach((im,i)=>im.classList.toggle("gh",i!==g.b));
+  e.innerHTML=`<div class=gsw><img class=gf alt="" style="${st}" src="${src(A)}"><img class=gf alt="" style="${st}" src="${src(B)}"></div>`;show();
+  e.querySelectorAll("img").forEach(im=>im.onerror=()=>{im.style.opacity=.3});
+  e.firstChild.onclick=()=>{if(editing)return;g.b=g.b?0:1;clearTimeout(g.t);show();const n=+o.back;if(g.b&&n>0)g.t=setTimeout(()=>{g.b=0;show()},n*1000)}},
  text(w,e){e.innerHTML="<div class=tw>"+esc((w.opts||{}).text||"Your text here")+"</div>"},
  volume(w,e){e.className+=" volume";if(!window.PDVolume){e.innerHTML="<div class=sub style='font-size:14px;text-align:center'>Install the Volume control feature to use this.</div>";return}
    PDVolume.mount(e,{style:(w.opts||{}).style==="knob"?"knob":"slider",size:{s:1.2,m:1.7,l:2.3}[w.size]||1.7})},
@@ -305,7 +310,7 @@ const FIELDS={
  gauge:[["sel","stat","Shows",[["cpu","CPU"],["ram","RAM"],["disk","Disk"]]]],
  ticker:[["txt","text","Message","Anything you like"]],
  fps:[["chk","detail","Frame time and 1% low",1]],
- get gif(){return[["sel","file","GIF from the PC",[["","— none —"],...GIFS.map(n=>[n,n])]],["txt","url","…or a link to a GIF","https://…"],["sel","fit","Fit",[["cover","Fill the box"],["contain","Whole picture"]]]]},
+ get gif(){return[["sel","file","GIF from the PC",[["","— none —"],...GIFS.map(n=>[n,n])]],["txt","url","…or a link to a GIF","https://…"],["sel","file2","2nd picture (a tap switches to it)",[["","— none —"],...GIFS.map(n=>[n,n])]],["txt","url2","…or its link","https://…"],["txt","back","Back to the 1st after (seconds)","empty = stays"],["sel","fit","Fit",[["cover","Fill the box"],["contain","Whole picture"]]]]},
  health:[["chk","why","Why it may be slow",1],["chk","store","Storage and duplicates",1]],
  notif:[["chk","ig","Instagram",1],["chk","gm","Gmail",1],["chk","fb","Messenger / Facebook",1],["chk","wa","WhatsApp",1],["chk","tg","Telegram",1],["chk","dc","Discord",1],["chk","other","Other apps"],["sel","max","Show",[["3","3"],["5","5"],["8","8"]]],["chk","pop","Pop-up on new",1],["chk","hide","Hide message text"]]};
 let selw=null,GIFS=[];fetch("/api/gifs").then(r=>r.json()).then(a=>GIFS=a).catch(()=>{});
@@ -344,7 +349,8 @@ function edit(){editing=true;const d=$("#ed");d.style.display="block";const nf=W
      r.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{const[a,c]=b.dataset.g.split(",").map(Number);put(Math.min(w.gx,GC-a),Math.min(w.gy,GR-c),a,c)});
      r.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{const[a,c]=b.dataset.s.split(",").map(Number);put(w.gx,w.gy,w.gw+a,w.gh+c)});
      r.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{const[a,c]=b.dataset.m.split(",").map(Number);put(w.gx+a,w.gy+c,w.gw,w.gh)});
-     const gifx=c=>{if(w.type!=="gif")return;const k=c.dataset.k;if(k==="file"&&o.file){delete o.url;const u=r.querySelector("input[data-k=url]");if(u)u.value=""}else if(k==="url"&&o.url){delete o.file;const f=r.querySelector("select[data-k=file]");if(f)f.value=""}};   // a GIF is a file OR a link
+     const gifx=c=>{const m=/^(file|url)(2?)$/.exec(c.dataset.k||"");if(w.type!=="gif"||!m)return;const n=m[2];   // each picture is a file OR a link
+       if(m[1]==="file"&&o["file"+n]){delete o["url"+n];const u=r.querySelector(`input[data-k=url${n}]`);if(u)u.value=""}else if(m[1]==="url"&&o["url"+n]){delete o["file"+n];const f=r.querySelector(`select[data-k=file${n}]`);if(f)f.value=""}};
      r.querySelectorAll("select[data-k]").forEach(c=>c.onchange=()=>{o[c.dataset.k]=c.dataset.t==="b"?c.value==="1":c.value;gifx(c)});
      r.querySelectorAll("input[data-k]").forEach(c=>c.onchange=()=>{o[c.dataset.k]=c.type==="checkbox"?c.checked:c.value.trim();gifx(c)});
      if(q("[data-text]"))q("[data-text]").oninput=ev=>o.text=ev.target.value;
@@ -361,7 +367,7 @@ setInterval(async()=>{if(!W||!W.notify||!W.notify.on||editing)return;try{const s
   if(nTrack!==null&&s.id!==nTrack){const n=$("#nt");n.querySelector("b").textContent=s.title;n.querySelector("span").textContent=s.artist;
     n.querySelector(".cv").style.backgroundImage=s.art?`url(/api/music/art?k=${s.id}&v=${s.artv})`:"none";n.classList.add("on");clearTimeout(nTimer);nTimer=setTimeout(()=>n.classList.remove("on"),(W.notify.secs||5)*1000)}
   nTrack=s.id}catch(x){}},2000);
-const own=ev=>ev.target.closest&&ev.target.closest(".pdv,#nt,#nn,.tmb"),down=ev=>{if(own(ev))return;tm=setTimeout(()=>{lp=true;edit()},700)},up=()=>{clearTimeout(tm);setTimeout(()=>lp=false,400)};
+const own=ev=>ev.target.closest&&ev.target.closest(".pdv,#nt,#nn,.tmb,.gsw"),down=ev=>{if(own(ev))return;tm=setTimeout(()=>{lp=true;edit()},700)},up=()=>{clearTimeout(tm);setTimeout(()=>lp=false,400)};
 ["touchstart","mousedown"].forEach(e=>document.addEventListener(e,ev=>{if(!editing)down(ev)}));
 ["touchend","mouseup","touchmove"].forEach(e=>document.addEventListener(e,up));
 document.addEventListener("click",ev=>{if(editing||lp||own(ev))return;go("/")});
