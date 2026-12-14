@@ -117,8 +117,8 @@
       "icon": "🔒",
       "color": "#475569",
       "action": {
-        "type": "cmd",
-        "target": "rundll32.exe user32.dll,LockWorkStation"
+        "type": "plugin",
+        "name": "lockpc"
       },
       "lock": true
     },

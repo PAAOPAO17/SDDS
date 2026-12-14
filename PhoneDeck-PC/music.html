@@ -424,7 +424,7 @@ function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN+
   const now=performance.now();
   if(!lite&&lastF&&playing&&!document.hidden){const d=now-lastF;slow=d>45?Math.min(slow+1,90):Math.max(slow-1,0);if(slow>=60){liteA=1;setLite();try{localStorage.pdLite=1}catch(e){}}}lastF=now;
   const t=playing?est+(now-tEst)/1000:est,te=t+lead()+off;
-  if(!drag){const pc=st.dur?t/st.dur*100:0;E.sk.value=pc*10;E.sk.style.setProperty("--p",pc+"%")}
+  if(!drag&&fN%6===0){const pc=st.dur?t/st.dur*100:0;E.sk.value=pc*10;E.sk.style.setProperty("--p",pc.toFixed(1)+"%")}
   const sec=t|0;if(sec!==lastSec){lastSec=sec;E.tc.textContent=mmss(t);E.td.textContent=mmss(st.dur)}
   if(L.length){let k=act<0?-1:act;while(k+1<L.length&&L[k+1][0]<=te)k++;while(k>=0&&L[k][0]>te)k--;
     if(k!==act)lineChange(k);
@@ -441,17 +441,17 @@ let lvTick=0;setInterval(async()=>{if(document.hidden||!playing||((lite||curMode
   if(lvRaw>0)lvSeen=performance.now();lvAvg=lvAvg*.94+lvRaw*.06;if(lvRaw>lvAvg*1.35&&lvRaw>.03)beat=1}catch(e){}},130);
 // ---- polling: the PC clock is blended in smoothly, so lyrics never jump or lag
 // PC clock -> phone clock, NTP style: every poll gives one (offset, round-trip) sample; only the quickest round trips are trusted, so a slow Wi-Fi/USB hiccup can't shift the lyrics
-let smp=[];
+let smp=[],settle=0;
 async function poll(){
   try{const t0=performance.now(),s=await(await fetch(api+"now")).json(),now=performance.now();
     if(s.error){$("#ti").textContent="Setup needed";$("#ar").textContent=s.error;st=s;return}
     if(!s.active){st=s;$("#ti").textContent="Nothing playing";$("#ar").textContent="Start YT Music on the PC";return}
-    const was=playing,cur=est+(was?(now-tEst)/1000:0),rtt=now-t0,mid=(t0+now)/2;
-    if(!s.playing||!was||s.id!==tid){smp=[];est=s.pos;if(s.playing)smp.push({o:s.pos-mid/1000,r:rtt})}     // pause / new song: jump straight to the PC clock
+    const was=playing,cur=est+(was?(now-tEst)/1000:0),w=Math.min(s.w||0,now-t0),rtt=now-t0-w,mid=now-rtt/2;   // the clock was read after w ms of PC work: only the network part is split in two
+    if(!s.playing||!was||s.id!==tid){smp=[];settle=now;est=s.pos+(s.playing?(now-mid)/1000:0);if(s.playing)smp.push({o:s.pos-mid/1000,r:rtt})}     // pause / new song: jump straight to the PC clock
     else{const o=s.pos-mid/1000;
-      if(Math.abs(o+now/1000-cur)>.4){smp=[{o,r:rtt}];est=o+now/1000}                                     // a seek: forget the old samples
+      if(Math.abs(o+now/1000-cur)>(now-settle<3000?.4:1.2)){smp=[{o,r:rtt}];est=o+now/1000}              // a seek: forget the old samples
       else{smp.push({o,r:rtt});if(smp.length>12)smp.shift();const q=Math.min(...smp.map(x=>x.r))+12,g=smp.filter(x=>x.r<=q).map(x=>x.o).sort((a,b)=>a-b);
-        est=cur+(g[g.length>>1]+now/1000-cur)*.35}}                                                        // otherwise ease toward the best estimate
+        est=cur+Math.max(-.2,Math.min(.2,(g[g.length>>1]+now/1000-cur)*.35))}}                              // otherwise glide toward the best estimate (max 20 ms per 100 ms: no visible jump)
     tEst=now;playing=s.playing;const newTrack=s.id!==tid;st=s;
     $("#pp").innerHTML=playing?ICON.pause:ICON.play;
     if(newTrack){tid=s.id;key=s.key;lastArt="";artTok++;artUrl="";const c=$("#cover");c.style.backgroundImage="none";c.classList.add("empty");$("#glow").style.backgroundImage="none";
