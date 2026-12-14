@@ -51,6 +51,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;heigh
 #slook:active{transform:translateX(-50%)}
 #slook span{font-size:12px;font-weight:600;opacity:.5;white-space:nowrap;overflow:hidden;text-align:right}#slook .wn{text-align:left}
 #slook b{font-size:17px;font-weight:700;white-space:nowrap;letter-spacing:0}
+#lkf{position:absolute;inset:0;z-index:2;background:#000;opacity:0;pointer-events:none;transition:opacity .34s ease}#lkf.on{opacity:.92;transition-duration:.15s}   /* a look change dips through black: the old look fades out, the new one fades in */
 @keyframes wl{from{transform:translateX(26px);opacity:.15}}@keyframes wr{from{transform:translateX(-26px);opacity:.15}}   /* the wheel turns: only transform + opacity move */
 #slook.dl>*{animation:wl .18s ease-out}#slook.dr>*{animation:wr .18s ease-out}
 body[data-look=poster] #stage{text-align:left}body[data-look=poster] #sin{justify-content:flex-end}body[data-look=poster] #sft{text-align:left;padding-left:6px}
@@ -271,7 +272,7 @@ body[data-m=amb] #sft{position:absolute;left:0;right:0;margin:0;bottom:calc(50vh
  <div id="ctl"><div class="sk"><span id="tc">0:00</span><input type="range" id="sk" min="0" max="1000" value="0"><span id="td">0:00</span></div>
   <div class="bt"><button id="pv"></button><button id="pp"></button><button id="nx"></button></div></div>
 </div>
-<div id="stage"><div id="sglow"></div><div id="sbars"></div>
+<div id="stage"><div id="sglow"></div><div id="sbars"></div><div id="lkf"></div>
  <button class="sbtn" id="sexit" aria-label="Exit full-screen lyrics" title="Exit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="sbtn" id="sdeck" aria-label="Back to the deck" title="Deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7M6 10v9h12v-9"/></svg></button><div class="sbtn" id="slook" data-noswipe role="slider" aria-label="Lyric look: swipe left or right"><span class="wp"></span><b class="wc"></b><span class="wn"></span></div>
  <div id="sft"><b id="sti"></b> · <span id="sar"></span></div>
  <div id="sin"><div id="sp" class="sl"></div><div id="sgrp"><div id="sg" aria-hidden="true"></div><div id="sc"></div></div><div id="scn"></div><div id="sn" class="sl"></div></div>
@@ -321,10 +322,15 @@ async function vibeApply(my){vibeLook=null;if(!vibeOn())return;let g="";try{g=((
   vibeLook=p||null;look()}
 $("#vibe").classList.toggle("v",vibeOn());
 $("#vibe").onclick=()=>{try{localStorage.pdVibe=vibeOn()?"0":"1"}catch(e){}$("#vibe").classList.toggle("v",vibeOn());vibeApply(tid);look()};
-function look(){const l=(vibeOn()&&vibeLook)||PD.settings().stageLook||"classic",n=LOOKS.find(x=>x[0]===l)||LOOKS[0];body.dataset.look=n[0];{const i=LOOKS.indexOf(n),q=$("#slook");q.children[0].textContent=LOOKS[(i+LOOKS.length-1)%LOOKS.length][1];q.children[1].textContent=n[1];q.children[2].textContent=LOOKS[(i+1)%LOOKS.length][1]}if(SC[n[0]]!==SCENE)pickScene(n[0]);if(curMode!=="flow")fitStage()}
+function wheel(n){const i=LOOKS.indexOf(n),q=$("#slook");q.children[0].textContent=LOOKS[(i+LOOKS.length-1)%LOOKS.length][1];q.children[1].textContent=n[1];q.children[2].textContent=LOOKS[(i+1)%LOOKS.length][1]}
+function look(){const l=(vibeOn()&&vibeLook)||PD.settings().stageLook||"classic",n=LOOKS.find(x=>x[0]===l)||LOOKS[0];body.dataset.look=n[0];wheel(n);if(SC[n[0]]!==SCENE)pickScene(n[0]);if(curMode!=="flow")fitStage()}
 // the look wheel: swipe left / right (or tap a side name) to turn it; a manual pick turns auto-style off
-function stepLook(d){try{localStorage.pdVibe="0"}catch(x){}vibeLook=null;$("#vibe").classList.remove("v");const i=Math.max(0,LOOKS.findIndex(x=>x[0]===body.dataset.look)),n=LOOKS[(i+d+LOOKS.length)%LOOKS.length][0],w=$("#slook");
-  PD.save({stageLook:n});PD.settings().stageLook=n;w.classList.remove("dl","dr");void w.offsetWidth;w.classList.add(d>0?"dl":"dr");look()}
+let lkT=0,wl=null;
+function stepLook(d){try{localStorage.pdVibe="0"}catch(x){}vibeLook=null;$("#vibe").classList.remove("v");
+  const i=Math.max(0,LOOKS.findIndex(x=>x[0]===(wl||body.dataset.look))),n=LOOKS[(i+d+LOOKS.length)%LOOKS.length],w=$("#slook");wl=n[0];
+  PD.save({stageLook:n[0]});PD.settings().stageLook=n[0];w.classList.remove("dl","dr");void w.offsetWidth;w.classList.add(d>0?"dl":"dr");wheel(n);   // the wheel turns at once ...
+  if(lkT)return;const f=$("#lkf");f.classList.add("on");   // ... the stage dips to black, switches while hidden, then fades in (swiping on only restarts the last step)
+  lkT=setTimeout(()=>{lkT=0;wl=null;look();f.classList.remove("on")},170)}
 (()=>{const w=$("#slook");let x0=null,moved=0;
 w.addEventListener("pointerdown",e=>{e.stopPropagation();x0=e.clientX;moved=0;try{w.setPointerCapture(e.pointerId)}catch(x){}});
 w.addEventListener("pointermove",e=>{if(x0==null)return;const dx=e.clientX-x0;if(Math.abs(dx)>=34){moved=1;x0=e.clientX;stepLook(dx<0?1:-1)}});
