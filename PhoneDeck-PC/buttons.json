@@ -259,7 +259,8 @@
         "type": "plugin",
         "name": "restartpc"
       },
-      "img": "/icons/pkgrestartpc_1797232031.png"
+      "img": "/icons/pkgrestartpc_1797232031.png",
+      "lock": true
     },
     {
       "id": "pkg-shutdownpc",
@@ -272,7 +273,8 @@
         "type": "plugin",
         "name": "shutdownpc"
       },
-      "img": "/icons/pkgshutdownpc_1797232031.png"
+      "img": "/icons/pkgshutdownpc_1797232031.png",
+      "lock": true
     },
     {
       "id": "pkg-wakescreen",
@@ -285,7 +287,8 @@
         "type": "plugin",
         "name": "wakescreen"
       },
-      "img": "/icons/pkgwakescreen_1797232031.png"
+      "img": "/icons/pkgwakescreen_1797232031.png",
+      "lock": true
     },
     {
       "id": "pkg-rgbsync",

@@ -146,7 +146,8 @@ let _au=0,_ap={},_al=0;
 window.PD.auth=(title)=>new Promise(res=>{
   if(Date.now()-_al<15000)return res(true);   // one fingerprint covers the next presses for 15 s
   const N=window.PhoneDeckNative;
-  if(!N||!N.authAvailable||!N.authAvailable()){toast("Fingerprint / face lock needs the updated phone app and a screen lock on the phone");return res(false)}
+  if(!N||!N.authAvailable){toast("The phone app is the old version: install the new APK to use fingerprint / face");return res(false)}
+  if(!N.authAvailable()){toast("No fingerprint, face or PIN is available to the app: check Settings > Security on the phone");return res(false)}
   const id=String(++_au);_ap[id]=res;
   window.__pdAuth=(i,ok)=>{const r=_ap[i];delete _ap[i];if(ok)_al=Date.now();r&&r(!!ok)};
   try{N.authenticate(id,title||"Confirm it's you")}catch(e){delete _ap[id];res(false)}
