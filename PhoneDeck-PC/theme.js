@@ -141,13 +141,13 @@ window.ICON={
  mute:svg(SPK+'<path d="M16 9.5l5 5m0-5l-5 5" '+ST+'/>'),
  back:svg('<path d="M15 5l-7 7 7 7" '+ST+' stroke-width="2.4" stroke-linejoin="round"/>'),
  lyrics:svg('<path d="M4 6h16M4 12h10M4 18h13" '+ST+' stroke-width="2.2"/>')};
-// Fingerprint (or screen-lock PIN) from the phone app. Resolves true only when the phone confirmed it; with no phone app / no screen lock it is false (a locked button stays locked).
+// Fingerprint or face from the phone app. Resolves true only when the phone confirmed it; with no phone app / no screen lock it is false (a locked button stays locked).
 let _au=0,_ap={},_al=0;
 window.PD.auth=(title)=>new Promise(res=>{
   if(Date.now()-_al<15000)return res(true);   // one fingerprint covers the next presses for 15 s
   const N=window.PhoneDeckNative;
   if(!N||!N.authAvailable){toast("The phone app is the old version: install the new APK to use fingerprint / face");return res(false)}
-  if(!N.authAvailable()){toast("No fingerprint, face or PIN is available to the app: check Settings > Security on the phone");return res(false)}
+  if(!N.authAvailable()){toast("No fingerprint or face is set up on the phone: check Settings > Security");return res(false)}
   const id=String(++_au);_ap[id]=res;
   window.__pdAuth=(i,ok)=>{const r=_ap[i];delete _ap[i];if(ok)_al=Date.now();r&&r(!!ok)};
   try{N.authenticate(id,title||"Confirm it's you")}catch(e){delete _ap[id];res(false)}
@@ -215,3 +215,14 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.addEventListener("click",e=>{if(open&&!fm.contains(e.target)&&e.target!==fab)fab.click()});
 });
 })();
+
+// PC lock screen (Lock PC button): while the PC is locked the phone shows an Unlock button that asks for fingerprint / face.
+(function(){var off=0,el=null,busy=0;
+function show(on){if(!on){if(el){el.remove();el=null}return}
+ if(el)return;el=document.createElement("div");el.id="pd-lk";
+ el.style.cssText="position:fixed;inset:0;z-index:99999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#e8ecf4;font:600 20px system-ui,sans-serif";
+ el.innerHTML='<svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><div>PC locked</div><button style="all:unset;padding:12px 26px;border-radius:14px;background:rgba(255,255,255,.1);font-size:16px">Unlock with fingerprint / face</button>';
+ el.querySelector("button").onclick=function(){if(busy)return;busy=1;PD.auth("Unlock PC").then(function(ok){busy=0;if(ok)fetch("/api/x/lockpc?act=unlock",{method:"POST",headers:{"X-PhoneDeck":"1"}}).then(function(){show(false)}).catch(function(){})})};
+ document.body.appendChild(el)}
+function tick(){if(off||document.hidden||!window.PD)return;fetch("/api/x/lockpc?act=state",{cache:"no-store"}).then(function(r){if(r.status==404){off=1;return}return r.json()}).then(function(j){if(j)show(!!j.locked)}).catch(function(){})}
+setInterval(tick,2500)})();

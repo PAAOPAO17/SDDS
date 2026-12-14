@@ -1,10 +1,9 @@
-"""Locks Windows. Unlocking it again is done on the PC (the phone cannot type your password for you)."""
-import os, subprocess
-
+"""Lock PC: covers the PC with the PhoneDeck lock screen. It opens with the phone's fingerprint / face (or the password set in Studio)."""
 def run(args):
-    if os.name != "nt": raise RuntimeError("Lock only works on Windows")
-    subprocess.Popen(["rundll32.exe", "user32.dll,LockWorkStation"], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-
+    try: import pclock
+    except ImportError: raise RuntimeError("Update PhoneDeck first (PhoneDeck-Update.zip), then lock again")
+    pclock.lock()
 
 def selftest():     # never runs the real action during Test-all-features
-    return ("ok", "ready") if callable(run) else ("fail", "no run()")
+    try: import pclock; return ("ok", "ready" + ("" if pclock.has_password() else " (no unlock password set)"))
+    except ImportError: return ("warn", "pclock.py missing: drag PhoneDeck-Update.zip onto Studio")

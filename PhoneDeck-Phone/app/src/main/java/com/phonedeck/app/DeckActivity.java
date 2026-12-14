@@ -100,13 +100,12 @@ public class DeckActivity extends Activity {
         /** The PC's theme (bg,surface,text,muted,accent as #rrggbb) so the native launcher always matches. */
         @JavascriptInterface public void setPalette(String csv) { sp.edit().putString("pal", csv).apply(); }
 
-        /** Fingerprint or face (or the phone's screen-lock PIN) before a locked button runs. Needs Android 11+. */
+        /** Fingerprint or face before a locked button runs. Needs Android 11+. */
         @JavascriptInterface public boolean authAvailable() {
             if (android.os.Build.VERSION.SDK_INT < 30) return false;
             try {
                 BiometricManager m = getSystemService(BiometricManager.class);
-                return m != null && m.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK
-                    | BiometricManager.Authenticators.DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS;
+                return m != null && m.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS;
             } catch (Exception e) { return false; }
         }
 
@@ -118,8 +117,8 @@ public class DeckActivity extends Activity {
                     BiometricPrompt bp = new BiometricPrompt.Builder(DeckActivity.this)
                         .setTitle(title == null || title.isEmpty() ? "Confirm it's you" : title)
                         .setSubtitle("PhoneDeck")
-                        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK
-                            | BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                        .setNegativeButton("Cancel", getMainExecutor(), (d, w) -> authReply(rid, false))
                         .build();
                     bp.authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                         @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { authReply(rid, true); }

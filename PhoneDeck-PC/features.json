@@ -135,7 +135,8 @@
   "icon": "🔒",
   "path": "",
   "files": [
-   "plugins/lockpc.py"
+   "plugins/lockpc.py",
+   "ext/lockpc.py"
   ]
  },
  {
