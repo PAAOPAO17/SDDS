@@ -344,8 +344,9 @@ function edit(){editing=true;const d=$("#ed");d.style.display="block";const nf=W
      r.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{const[a,c]=b.dataset.g.split(",").map(Number);put(Math.min(w.gx,GC-a),Math.min(w.gy,GR-c),a,c)});
      r.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{const[a,c]=b.dataset.s.split(",").map(Number);put(w.gx,w.gy,w.gw+a,w.gh+c)});
      r.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{const[a,c]=b.dataset.m.split(",").map(Number);put(w.gx+a,w.gy+c,w.gw,w.gh)});
-     r.querySelectorAll("select[data-k]").forEach(c=>c.onchange=()=>{o[c.dataset.k]=c.dataset.t==="b"?c.value==="1":c.value});
-     r.querySelectorAll("input[data-k]").forEach(c=>c.onchange=()=>{o[c.dataset.k]=c.type==="checkbox"?c.checked:c.value.trim()});
+     const gifx=c=>{if(w.type!=="gif")return;const k=c.dataset.k;if(k==="file"&&o.file){delete o.url;const u=r.querySelector("input[data-k=url]");if(u)u.value=""}else if(k==="url"&&o.url){delete o.file;const f=r.querySelector("select[data-k=file]");if(f)f.value=""}};   // a GIF is a file OR a link
+     r.querySelectorAll("select[data-k]").forEach(c=>c.onchange=()=>{o[c.dataset.k]=c.dataset.t==="b"?c.value==="1":c.value;gifx(c)});
+     r.querySelectorAll("input[data-k]").forEach(c=>c.onchange=()=>{o[c.dataset.k]=c.type==="checkbox"?c.checked:c.value.trim();gifx(c)});
      if(q("[data-text]"))q("[data-text]").oninput=ev=>o.text=ev.target.value;
      if(q("[data-x]"))q("[data-x]").onclick=()=>{if(confirm("Remove "+(NAMES[w.type]||"this widget")+"?")){W.widgets.splice(i,1);selw=null;draw()}};
      L.append(r)});
