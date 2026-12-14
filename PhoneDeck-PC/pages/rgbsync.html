@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Keyboard lights</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/theme.js"></script>
+<style>
+body{margin:0;height:100vh;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 12px max(34px,env(safe-area-inset-left));box-sizing:border-box;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
+.top{display:flex;gap:12px;align-items:center}h1{margin:0;font-size:18px;flex:1}
+button{border:0;border-radius:12px;padding:9px 16px;font:inherit;font-weight:700;background:var(--s2);color:var(--text)}button.go{background:var(--accent);color:#fff}
+.main{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:12px 0}
+.card{background:var(--s1);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.m{color:var(--muted);font-size:13px}
+.step{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4}.step i{font-style:normal;width:22px;text-align:center}
+.bar{height:14px;border-radius:9px;background:var(--s2);overflow:hidden}.bar b{display:block;height:100%;width:0;background:var(--accent);transition:width .08s}
+input[type=range]{flex:1;min-width:120px;accent-color:var(--accent)}input[type=color]{border:0;width:40px;height:32px;background:none;padding:0}
+select{background:var(--s2);color:var(--text);border:0;border-radius:10px;padding:8px}label{display:flex;gap:6px;align-items:center}
+</style></head><body>
+<div class=top><h1>⌨️ Keyboard lights</h1><button class=go id=go>Start</button><button onclick="history.back()">Back</button></div>
+<div class=main id=m></div>
+<script>
+const $=s=>document.querySelector(s),H={'X-PhoneDeck':'1'};let S=null,edit=0;
+const post=(a,b)=>fetch('/api/x/rgbsync?act='+a,{method:'POST',headers:H,body:b?JSON.stringify(b):undefined}).then(r=>r.json());
+function step(ok,t){return `<div class=step><i>${ok?'✅':'⬜'}</i><div>${t}</div></div>`}
+function draw(){const s=S,c=s.cfg;let h='';
+ if(!s.lib||!s.server||!s.devices.length){
+  h+=`<div class=card><b>Set up (one time)</b>`+step(s.lib,'Helper installed '+(s.lib?'':'<button id=ins>Install helper</button>'))
+   +step(s.server,'OpenRGB is running with its server on. Get it free from openrgb.org, open it, go to <b>SDK Server</b> and press <b>Start Server</b>.'+(s.err?'<div class=m>'+s.err+'</div>':''))
+   +step(s.devices.length>0,'Your keyboard shows up in OpenRGB\'s device list. If it does not, OpenRGB does not support it yet: its page lists supported keyboards.')+`</div>`}
+ else{
+  h+=`<div class=card><b>Lights follow the music</b><div class=bar><b id=lv></b></div><div class=m>${s.running?'Running: quiet music = calm lights, loud music = lively lights':'Stopped'}${s.msg?' · '+s.msg:''}</div></div>`;
+  h+=`<div class=card><div class=row><label>Style <select id=st><option value=pulse ${c.style=='pulse'?'selected':''}>Pulse (my color)</option><option value=effect ${c.style=='effect'?'selected':''}>Keep keyboard effect, change speed + brightness</option></select></label>
+   <label>Color <input type=color id=co value="${c.color}"></label></div>
+   <div class=row><label style="flex:1">Sensitivity <input type=range id=se min=0.2 max=4 step=0.1 value="${c.sens}"></label></div>
+   <div class=row>${s.devices.map(d=>`<label><input type=checkbox class=dv data-i="${d.i}" ${(!c.devices.length||c.devices.includes(d.i))?'checked':''}>${d.name}</label>`).join('')}</div></div>`}
+ if(!edit)$('#m').innerHTML=h;$('#go').textContent=s.running?'Stop':'Start';$('#go').style.display=s.server&&s.devices.length?'':'none';
+ const i=$('#ins');if(i)i.onclick=async()=>{i.disabled=true;i.textContent='Installing…';const r=await post('install');i.textContent=r.msg;tick()};
+ ['st','co','se'].forEach(id=>{const e=$('#'+id);if(e)e.onchange=send});document.querySelectorAll('.dv').forEach(e=>e.onchange=send)}
+function send(){post('set',{style:$('#st').value,color:$('#co').value,sens:+$('#se').value,devices:[...document.querySelectorAll('.dv')].filter(e=>e.checked).map(e=>+e.dataset.i)})}
+$('#go').onclick=async()=>{S=await post(S.running?'stop':'start');draw()};
+async function tick(){try{S=await(await fetch('/api/x/rgbsync')).json();draw()}catch(e){}}
+tick();setInterval(async()=>{try{const s=await(await fetch('/api/x/rgbsync')).json();const k=JSON.stringify([s.running,s.lib,s.server,s.devices.length,s.msg]);const o=S&&JSON.stringify([S.running,S.lib,S.server,S.devices.length,S.msg]);S=s;if(k!==o)draw();const l=$('#lv');if(l)l.style.width=Math.round(s.level*100)+'%'}catch(e){}},300);
+</script></body></html>

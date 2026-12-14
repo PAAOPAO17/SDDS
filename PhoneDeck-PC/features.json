@@ -167,5 +167,16 @@
   "files": [
    "plugins/wakescreen.py"
   ]
+ },
+ {
+  "id": "pkg:rgbsync",
+  "kind": "package",
+  "label": "Keyboard lights",
+  "icon": "⌨️",
+  "path": "/x/rgbsync",
+  "files": [
+   "pages/rgbsync.html",
+   "ext/rgbsync.py"
+  ]
  }
 ]

@@ -298,6 +298,19 @@
         "name": "wakescreen"
       },
       "img": "/icons/pkgwakescreen_1797232031.png"
+    },
+    {
+      "id": "pkg-rgbsync",
+      "page": "Controls",
+      "label": "Keyboard lights",
+      "icon": "⌨️",
+      "color": "#8b5cf6",
+      "feature": "pkg:rgbsync",
+      "action": {
+        "type": "open",
+        "target": "/x/rgbsync"
+      },
+      "img": "/icons/pkgrgbsync_1797232172.png"
     }
   ]
 }

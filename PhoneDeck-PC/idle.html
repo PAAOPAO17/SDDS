@@ -11,7 +11,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
 .wd{position:relative;background:linear-gradient(160deg,var(--s2),var(--s1));border:1px solid #ffffff14;border-radius:26px;padding:18px;box-shadow:inset 0 1px 0 #ffffff12,0 3px 8px #0004}.wd::after{content:"";position:absolute;left:18px;right:18px;bottom:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.55;pointer-events:none}body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(900px 380px at 100% -12%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 65%)}html[data-ui=classic] .wd,html[data-ui=minimal] .wd{background:var(--s1);border:0;box-shadow:none}html[data-ui] .clock,html[data-ui] .date{background:none}html[data-ui=classic] .wd::after,html[data-ui=classic] body::before{display:none}html[data-ui=minimal] .wd::after,html[data-ui=minimal] body::before{display:none}#nt,#nn{border:1px solid #ffffff14;box-shadow:inset 0 1px 0 #ffffff12,0 10px 24px #0007}
 #w.free{display:block;position:relative;width:var(--sw,937px);height:var(--sh,411px);flex:none;gap:0}
 .fx{position:absolute;transform-origin:0 0}
-#w.free .big{font-size:110px}#w.free .sub{font-size:30px!important}#w.free .tw{font-size:22px}
+#w.free .big{font-size:110px}#w.free .sub{font-size:30px!important}#w.free .tw{font-size:22px}.gf{display:block;width:300px;height:210px;border-radius:22px;background:var(--s1)}.gf0{width:300px;height:210px;border-radius:22px;background:var(--s1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:44px}.gf0 small{font-size:15px;color:var(--muted)}
 #w.free .ring b{font-size:20px}#w.free .pill b{font-size:36px}#w.free .ms-big .cv{width:150px;height:150px}
 .clock,.date{background:none;border:0;box-shadow:none;text-align:center;padding:0}.clock::after,.date::after{display:none}
 .big{font-size:clamp(64px,19vw,180px);font-weight:200;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
@@ -126,7 +126,7 @@ const CAT=[["clock","🕒","Clock","Big time"],["date","📅","Date","Today's da
  ["music","🎵","Now playing","Song and cover"],["stats","📊","PC stats","CPU, RAM, disk"],["phonebat","🔋","Phone battery","Level and charging"],["worldclock","🌍","World clock","Time in other cities"],
  ["countdown","⏳","Countdown","Days until a date"],["calendar","🗓️","Calendar","This month"],["volume","🔊","Volume","Slider or knob"],["text","✏️","Text","Your own words"],
  ["analog","🕰️","Analog clock","Round clock face"],["timer","⏱️","Timer","Stopwatch or countdown, tap to run"],["progress","📆","Progress","Day, week, month, year"],["gauge","🎯","PC gauge","One big CPU / RAM / disk ring"],["ticker","📢","Ticker","Scrolling message"],
- ["fps","🎮","Live FPS","FPS of the game on the PC"],["health","🛡️","PC health","Viruses, slowdowns, storage"]];
+ ["fps","🎮","Live FPS","FPS of the game on the PC"],["health","🛡️","PC health","Viruses, slowdowns, storage"],["gif","🎞️","GIF","Animated picture"]];
 const NAMES=Object.fromEntries(CAT.map(c=>[c[0],c[2]])),ICON=Object.fromEntries(CAT.map(c=>[c[0],c[1]])),DESC=Object.fromEntries(CAT.map(c=>[c[0],c[3]]));
 const WX={0:["☀️","Clear"],1:["🌤️","Mostly clear"],2:["⛅","Partly cloudy"],3:["☁️","Cloudy"],45:["🌫️","Fog"],48:["🌫️","Fog"],51:["🌦️","Light drizzle"],53:["🌦️","Drizzle"],55:["🌧️","Heavy drizzle"],56:["🌧️","Freezing drizzle"],57:["🌧️","Freezing drizzle"],
  61:["🌧️","Light rain"],63:["🌧️","Rain"],65:["🌧️","Heavy rain"],66:["🌧️","Freezing rain"],67:["🌧️","Freezing rain"],71:["🌨️","Light snow"],73:["🌨️","Snow"],75:["🌨️","Heavy snow"],77:["🌨️","Snow grains"],80:["🌦️","Showers"],81:["🌧️","Showers"],82:["⛈️","Heavy showers"],85:["🌨️","Snow showers"],86:["🌨️","Snow showers"],95:["⛈️","Thunderstorm"],96:["⛈️","Thunderstorm"],99:["⛈️","Thunderstorm"]};
@@ -232,6 +232,10 @@ const B={
      if(s===last)return;last=s;const[tm,a]=s.split("|");e.firstChild.innerHTML=esc(tm)+(a?`<span class=ap>${a}</span>`:"")}},
  date(w,e){const f={long:{weekday:"long",day:"numeric",month:"long"},short:{weekday:"short",day:"numeric",month:"short"},numeric:{day:"2-digit",month:"2-digit",year:"numeric"}}[(w.opts||{}).fmt]||{weekday:"long",day:"numeric",month:"long"};
    e.innerHTML="<div class=sub style='font-size:clamp(18px,4vw,34px)'></div>";e.tick=()=>e.firstChild.textContent=new Date().toLocaleDateString(undefined,f)},
+ gif(w,e){const o=w.opts||{},s=(o.url||o.file||"").trim(),hh=W.blocks&&w.gw&&w.gh?Math.max(80,Math.round(300*(w.gh*SH/GR)/(w.gw*SW/GC))-24):210;   // in Blocks the picture takes the shape of its box   // a link, or a file from the gifs folder on the PC
+  if(!s){e.innerHTML="<div class=gf0>🎞️<small>Choose a GIF in Studio</small></div>";return}
+  e.innerHTML=`<img class=gf alt="" style="height:${hh}px;object-fit:${o.fit==="contain"?"contain":"cover"}" src="${esc(/^https?:\/\//i.test(s)?s:"/gifs/"+encodeURIComponent(s))}">`;
+  e.firstChild.onerror=()=>{e.innerHTML="<div class=gf0>⚠️<small>Can't load this GIF</small></div>"}},
  text(w,e){e.innerHTML="<div class=tw>"+esc((w.opts||{}).text||"Your text here")+"</div>"},
  volume(w,e){e.className+=" volume";if(!window.PDVolume){e.innerHTML="<div class=sub style='font-size:14px;text-align:center'>Install the Volume control feature to use this.</div>";return}
    PDVolume.mount(e,{style:(w.opts||{}).style==="knob"?"knob":"slider",size:{s:1.2,m:1.7,l:2.3}[w.size]||1.7})},
@@ -256,7 +260,7 @@ const B={
      const ak=s.art?s.id+":"+s.artv:"";if(ak!==id){id=ak;e.querySelector(".cv").style.backgroundImage=ak?`url(/api/music/art?k=${s.id}&v=${s.artv})`:"none"}}catch(x){}}}
 };
 // free layout (set in Studio > Idle screen): a stage the size of THIS phone's landscape screen (reported by the phone, 937x411 until it has); each widget has fx,fy (position) and fk (scale)
-const BASE={fps:300,health:400,analog:260,timer:300,progress:360,gauge:220,ticker:520,clock:520,date:520,stats:400,music:400,volume:320,text:400,notif:400,weather:400,crypto:400,phonebat:260,worldclock:360,countdown:360,calendar:340};let dx=0,dy=0,SW=937,SH=411;const BW=w=>w.type==='weather'&&(w.opts||{}).style==='compact'?260:BASE[w.type];
+const BASE={gif:300,fps:300,health:400,analog:260,timer:300,progress:360,gauge:220,ticker:520,clock:520,date:520,stats:400,music:400,volume:320,text:400,notif:400,weather:400,crypto:400,phonebat:260,worldclock:360,countdown:360,calendar:340};let dx=0,dy=0,SW=937,SH=411;const BW=w=>w.type==='weather'&&(w.opts||{}).style==='compact'?260:BASE[w.type];
 const free=()=>W&&W.free&&innerWidth>innerHeight;
 function put(){const g=$("#w"),f=g.classList.contains("free");g.style.transform=`translate(${dx}px,${dy}px)`+(f?` scale(${Math.min(innerWidth/SW,innerHeight/SH)})`:"")}
 const GC=8,GR=4,GM=8,GG=6;
@@ -301,9 +305,10 @@ const FIELDS={
  gauge:[["sel","stat","Shows",[["cpu","CPU"],["ram","RAM"],["disk","Disk"]]]],
  ticker:[["txt","text","Message","Anything you like"]],
  fps:[["chk","detail","Frame time and 1% low",1]],
+ get gif(){return[["sel","file","GIF from the PC",[["","— none —"],...GIFS.map(n=>[n,n])]],["txt","url","…or a link to a GIF","https://…"],["sel","fit","Fit",[["cover","Fill the box"],["contain","Whole picture"]]]]},
  health:[["chk","why","Why it may be slow",1],["chk","store","Storage and duplicates",1]],
  notif:[["chk","ig","Instagram",1],["chk","gm","Gmail",1],["chk","fb","Messenger / Facebook",1],["chk","wa","WhatsApp",1],["chk","tg","Telegram",1],["chk","dc","Discord",1],["chk","other","Other apps"],["sel","max","Show",[["3","3"],["5","5"],["8","8"]]],["chk","pop","Pop-up on new",1],["chk","hide","Hide message text"]]};
-let selw=null;
+let selw=null,GIFS=[];fetch("/api/gifs").then(r=>r.json()).then(a=>GIFS=a).catch(()=>{});
 const fitsB=(w,gx,gy,gw,gh)=>gw>=1&&gh>=1&&gx>=0&&gy>=0&&gx+gw<=GC&&gy+gh<=GR&&!W.widgets.some(x=>x!==w&&x.on&&x.gx!=null&&gx<x.gx+x.gw&&x.gx<gx+gw&&gy<x.gy+x.gh&&x.gy<gy+gh);
 function edit(){editing=true;const d=$("#ed");d.style.display="block";const nf=W.notify||(W.notify={on:false,secs:5});
   const draw=()=>{const top=d.scrollTop;

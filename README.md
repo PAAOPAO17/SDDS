@@ -128,4 +128,5 @@ Drop one of these into Studio > Features:
 | 🔄 | Restart | package | On |
 | ⏻ | Shut down | package | On |
 | 🖥️ | Wake screen | package | On |
+| ⌨️ | Keyboard lights | package | On |
 <!-- FEATURES:END -->
