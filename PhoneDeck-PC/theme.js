@@ -141,6 +141,16 @@ window.ICON={
  mute:svg(SPK+'<path d="M16 9.5l5 5m0-5l-5 5" '+ST+'/>'),
  back:svg('<path d="M15 5l-7 7 7 7" '+ST+' stroke-width="2.4" stroke-linejoin="round"/>'),
  lyrics:svg('<path d="M4 6h16M4 12h10M4 18h13" '+ST+' stroke-width="2.2"/>')};
+// Fingerprint (or screen-lock PIN) from the phone app. Resolves true only when the phone confirmed it; with no phone app / no screen lock it is false (a locked button stays locked).
+let _au=0,_ap={},_al=0;
+window.PD.auth=(title)=>new Promise(res=>{
+  if(Date.now()-_al<15000)return res(true);   // one fingerprint covers the next presses for 15 s
+  const N=window.PhoneDeckNative;
+  if(!N||!N.authAvailable||!N.authAvailable()){toast("Fingerprint / face lock needs the updated phone app and a screen lock on the phone");return res(false)}
+  const id=String(++_au);_ap[id]=res;
+  window.__pdAuth=(i,ok)=>{const r=_ap[i];delete _ap[i];if(ok)_al=Date.now();r&&r(!!ok)};
+  try{N.authenticate(id,title||"Confirm it's you")}catch(e){delete _ap[id];res(false)}
+});
 function toast(t){let e=document.getElementById("pdt");if(!e){e=document.createElement("div");e.id="pdt";
   e.style.cssText="position:fixed;top:max(env(safe-area-inset-top),14px);left:50%;transform:translateX(-50%);background:var(--accent);color:var(--on);padding:10px 18px;border-radius:999px;font:600 14px system-ui;z-index:99;max-width:90vw;text-align:center";document.body.append(e)}
   e.textContent=t;e.style.display="block";clearTimeout(e.t);e.t=setTimeout(()=>e.style.display="none",2800)}

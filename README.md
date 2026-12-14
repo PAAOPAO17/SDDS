@@ -124,4 +124,8 @@ Drop one of these into Studio > Features:
 | 📡 | Connectivity | package | On |
 | 🔔 | PC notifications | package | On |
 | 🎮 | Live FPS | package | On |
+| 🔒 | Lock PC | package | On |
+| 🔄 | Restart | package | On |
+| ⏻ | Shut down | package | On |
+| 🖥️ | Wake screen | package | On |
 <!-- FEATURES:END -->

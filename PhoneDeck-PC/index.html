@@ -18,6 +18,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,
 .key::after{content:"";position:absolute;left:10%;right:10%;bottom:0;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--c,#334155),transparent)}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(900px 380px at 100% -12%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 65%)}
 .key:active{transform:scale(.94);opacity:.82}
+.key.lk:before{content:"";position:absolute;right:9px;top:9px;width:12px;height:12px;opacity:.75;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2' fill='white'/%3E%3Cpath d='M8 11V7a4 4 0 018 0v4'/%3E%3C/svg%3E")}
 .ic{font-size:clamp(30px,8vmin,48px);line-height:1}
 .kn{position:relative;background:var(--s1);color:var(--text);overflow:hidden}
 .ic-img{width:min(58%,19vh);aspect-ratio:1;object-fit:contain;border-radius:18px;pointer-events:none}
@@ -66,12 +67,12 @@ function render(){
   rows2();
   g.style.gridTemplateColumns=`repeat(${cols},1fr)`;g.innerHTML="";
   cfg.buttons.filter(b=>visible(b)&&(b.page||"Main")===page).forEach((b,i)=>{
-    const k=document.createElement("button");k.className="key";k.style.setProperty("--i",i);const c=b.color||"#374151";
+    const k=document.createElement("button");k.className="key"+(b.lock?" lk":"");k.style.setProperty("--i",i);const c=b.color||"#374151";
     k.style.setProperty("--c",c);
     k.innerHTML=`<span class="ic">${b.icon||"⬛"}</span><span class="lb"></span>`;
     if(b.img){const im=document.createElement("img");im.className="ic-img";im.alt="";const old=k.firstChild;   // image failed to load (PC busy / link not ready): retry once, then show the emoji again instead of a broken picture
 im.onerror=()=>{if(!im.r){im.r=1;setTimeout(()=>{im.src=b.img+"?r="+Date.now()},1500)}else if(im.parentNode)im.replaceWith(old)};im.src=b.img;k.replaceChild(im,old)}k.querySelector(".lb").textContent=b.label+(b.action.type==="audio"&&phoneAudioOn()?" · on":"");
-    k.onclick=()=>{if(b.action.type==="audio")return togglePhoneAudio();if(b.action.type==="open")return go(b.action.target);if(b.action.type==="pc")return go("/x/monitor?m=0");
+    k.onclick=async()=>{if(b.lock&&!(await PD.auth(b.label)))return;if(b.action.type==="audio")return togglePhoneAudio();if(b.action.type==="open")return go(b.action.target);if(b.action.type==="pc")return go("/x/monitor?m=0");
       fetch("/api/press",{method:"POST",body:JSON.stringify({id:b.id})})};
     g.append(k)});
   if(page==="Controls"&&window.PDVolume&&knob){const k=document.createElement("div");k.className="key kn";k.style.setProperty("--c","var(--accent)");g.prepend(k);kc=PDVolume.mount(k,{tile:true,onSwitch:()=>{vstyle("slider");render()}})}

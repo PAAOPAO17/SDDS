@@ -246,6 +246,58 @@
         "target": "/x/fps"
       },
       "img": "/icons/pkgfps_1797128934.png"
+    },
+    {
+      "id": "pkg-lockpc",
+      "page": "Controls",
+      "label": "Lock PC",
+      "icon": "🔒",
+      "color": "#64748b",
+      "feature": "pkg:lockpc",
+      "action": {
+        "type": "plugin",
+        "name": "lockpc"
+      },
+      "img": "/icons/pkglockpc_1797232031.png"
+    },
+    {
+      "id": "pkg-restartpc",
+      "page": "Controls",
+      "label": "Restart",
+      "icon": "🔄",
+      "color": "#f59e0b",
+      "feature": "pkg:restartpc",
+      "action": {
+        "type": "plugin",
+        "name": "restartpc"
+      },
+      "img": "/icons/pkgrestartpc_1797232031.png"
+    },
+    {
+      "id": "pkg-shutdownpc",
+      "page": "Controls",
+      "label": "Shut down",
+      "icon": "⏻",
+      "color": "#ef4444",
+      "feature": "pkg:shutdownpc",
+      "action": {
+        "type": "plugin",
+        "name": "shutdownpc"
+      },
+      "img": "/icons/pkgshutdownpc_1797232031.png"
+    },
+    {
+      "id": "pkg-wakescreen",
+      "page": "Controls",
+      "label": "Wake screen",
+      "icon": "🖥️",
+      "color": "#22c55e",
+      "feature": "pkg:wakescreen",
+      "action": {
+        "type": "plugin",
+        "name": "wakescreen"
+      },
+      "img": "/icons/pkgwakescreen_1797232031.png"
     }
   ]
 }

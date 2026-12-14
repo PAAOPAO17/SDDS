@@ -127,5 +127,45 @@
    "pages/fps.html",
    "ext/fps.py"
   ]
+ },
+ {
+  "id": "pkg:lockpc",
+  "kind": "package",
+  "label": "Lock PC",
+  "icon": "🔒",
+  "path": "",
+  "files": [
+   "plugins/lockpc.py"
+  ]
+ },
+ {
+  "id": "pkg:restartpc",
+  "kind": "package",
+  "label": "Restart",
+  "icon": "🔄",
+  "path": "",
+  "files": [
+   "plugins/restartpc.py"
+  ]
+ },
+ {
+  "id": "pkg:shutdownpc",
+  "kind": "package",
+  "label": "Shut down",
+  "icon": "⏻",
+  "path": "",
+  "files": [
+   "plugins/shutdownpc.py"
+  ]
+ },
+ {
+  "id": "pkg:wakescreen",
+  "kind": "package",
+  "label": "Wake screen",
+  "icon": "🖥️",
+  "path": "",
+  "files": [
+   "plugins/wakescreen.py"
+  ]
  }
 ]
