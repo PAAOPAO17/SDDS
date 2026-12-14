@@ -452,7 +452,7 @@ async function poll(){
       if(Math.abs(o+now/1000-cur)>(now-settle<3000?.4:1.2)){smp=[{o,r:rtt}];est=o+now/1000}              // a seek: forget the old samples
       else{smp.push({o,r:rtt});if(smp.length>12)smp.shift();const q=Math.min(...smp.map(x=>x.r))+12,g=smp.filter(x=>x.r<=q).map(x=>x.o).sort((a,b)=>a-b);
         est=cur+Math.max(-.2,Math.min(.2,(g[g.length>>1]+now/1000-cur)*.35))}}                              // otherwise glide toward the best estimate (max 20 ms per 100 ms: no visible jump)
-    tEst=now;playing=s.playing;const newTrack=s.id!==tid;st=s;
+    tEst=now;playing=s.playing;const newTrack=s.id!==tid;st=s;if(s.off!=null&&!newTrack)off=s.off;     // the PC just worked out the real timing by listening to the song
     $("#pp").innerHTML=playing?ICON.pause:ICON.play;
     if(newTrack){tid=s.id;key=s.key;lastArt="";artTok++;artUrl="";const c=$("#cover");c.style.backgroundImage="none";c.classList.add("empty");$("#glow").style.backgroundImage="none";
       $("#ti").textContent=s.title;$("#ar").textContent=s.artist;$("#sti").textContent=s.title;$("#sar").textContent=s.artist;lastSec=-1;syncUI();loadLyrics()}
