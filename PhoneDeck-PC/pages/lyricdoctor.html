@@ -1,0 +1,26 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Lyric doctor</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/theme.js"></script>
+<style>
+body{margin:0;height:100vh;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 12px max(34px,env(safe-area-inset-left));box-sizing:border-box;background:var(--bg);color:var(--text);font:15px system-ui,sans-serif}
+.top{display:flex;gap:12px;align-items:center}h1{margin:0;font-size:18px;flex:1}
+button{border:0;border-radius:12px;padding:9px 16px;font:inherit;font-weight:700;background:var(--s2);color:var(--text)}button.go{background:var(--accent);color:#fff}button:disabled{opacity:.5}
+.main{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px 0}
+.card{background:var(--s1);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.m{color:var(--muted);font-size:13px}.f{display:flex;gap:10px;line-height:1.4}.f i{font-style:normal;width:22px;text-align:center}
+</style></head><body>
+<div class=top><h1>🩺 Lyric doctor</h1><button class=go id=go>Check this song</button><button onclick="history.back()">Back</button></div>
+<div class=main id=m><div class=card><div class=m>Play a song with the Music page open, wait until the singing starts, then press <b>Check this song</b>. The PC listens for about 20 seconds and tells you what is wrong with the lyrics. Nothing heavy runs on the phone.</div></div></div>
+<script>
+const $=s=>document.querySelector(s),ic={ok:'✅',warn:'⚠️',bad:'❌'};let t=0;
+const esc=x=>String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function draw(s){let h='';
+ if(s.song)h+=`<div class=card><div class=m>Now playing</div><b>${esc(s.song)}</b></div>`;
+ if(s.state=='listening')h+=`<div class=card><div class=f><i>🎧</i><div>${esc(s.msg||'listening')}…</div></div></div>`;
+ if(s.state=='done'){h+=`<div class=card>${s.find.map(f=>`<div class=f><i>${ic[f[0]]||'•'}</i><div>${esc(f[1])}</div></div>`).join('')}</div>`;
+  if(s.facts.length)h+=`<div class=card><div class=m>${s.facts.map(esc).join('<br>')}</div></div>`}
+ if(h)$('#m').innerHTML=h;$('#go').disabled=s.state=='listening'}
+async function get(act,post){const r=await fetch('/api/x/lyricdoctor'+(act?'?act='+act:''),{method:post?'POST':'GET',headers:post?{'X-PhoneDeck':'1'}:{}});return r.json()}
+async function poll(){const s=await get();draw(s);if(s.state=='listening')t=setTimeout(poll,1500)}
+$('#go').onclick=async()=>{$('#go').disabled=true;draw(await get('run',1));clearTimeout(t);t=setTimeout(poll,1500)};
+poll();
+</script></body></html>

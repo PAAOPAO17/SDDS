@@ -302,6 +302,19 @@
         "target": "/x/rgbsync"
       },
       "img": "/icons/pkgrgbsync_1797232172.png"
+    },
+    {
+      "id": "pkg-lyricdoctor",
+      "page": "Apps",
+      "label": "Lyric doctor",
+      "icon": "🩺",
+      "color": "#f59e0b",
+      "feature": "pkg:lyricdoctor",
+      "action": {
+        "type": "open",
+        "target": "/x/lyricdoctor"
+      },
+      "img": "/icons/pkglyricdoctor_1797250185.png"
     }
   ]
 }

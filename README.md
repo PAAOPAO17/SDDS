@@ -129,4 +129,5 @@ Drop one of these into Studio > Features:
 | ⏻ | Shut down | package | On |
 | 🖥️ | Wake screen | package | On |
 | ⌨️ | Keyboard lights | package | On |
+| 🩺 | Lyric doctor | package | On |
 <!-- FEATURES:END -->

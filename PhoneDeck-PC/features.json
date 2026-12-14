@@ -179,5 +179,16 @@
    "pages/rgbsync.html",
    "ext/rgbsync.py"
   ]
+ },
+ {
+  "id": "pkg:lyricdoctor",
+  "kind": "package",
+  "label": "Lyric doctor",
+  "icon": "🩺",
+  "path": "/x/lyricdoctor",
+  "files": [
+   "pages/lyricdoctor.html",
+   "ext/lyricdoctor.py"
+  ]
  }
 ]
