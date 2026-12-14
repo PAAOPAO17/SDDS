@@ -23,10 +23,10 @@ button{border:0;background:none;color:var(--text);font-size:24px;display:flex;al
 #lyr{height:100%;overflow-y:auto;scroll-behavior:smooth;position:relative;scrollbar-width:none;padding:30vh 2px 40vh;
  -webkit-mask-image:linear-gradient(transparent 0,transparent 56px,#000 calc(56px + 12%),#000 80%,transparent);mask-image:linear-gradient(transparent 0,transparent 56px,#000 calc(56px + 12%),#000 80%,transparent)}   /* the top 56px sits under the Auto / Flow / Stage buttons: no lyric shows through them */
 #lyr::-webkit-scrollbar{display:none}
-#lyr p{margin:.5em 0;font-size:clamp(25px,7.4vw,34px);font-weight:800;line-height:1.25;letter-spacing:-.01em;opacity:.28;transform:scale(.95);transform-origin:left center;transition:opacity .45s,transform .45s}
-#lyr p.on{transform:scale(1);filter:drop-shadow(0 0 14px #ffffff30)}
+#lyr p{margin:.5em 0;font-size:clamp(25px,7.4vw,34px);font-weight:800;line-height:1.25;letter-spacing:-.01em;opacity:.28;transition:opacity .45s}
+#lyr p.on{transform:none;filter:none}
 #lyr p.ch{font-weight:900}
-#lyr p.pl,#lyr p.nl{font-size:18px;font-weight:500;opacity:.7;transform:none;line-height:1.6;filter:none}
+#lyr p.pl,#lyr p.nl{font-size:18px;font-weight:500;opacity:.7;line-height:1.6}
 /* word-by-word fill */
 .w{--p:0;display:inline-block;margin-right:.26em;background:linear-gradient(90deg,var(--text) calc(var(--p)*100%),var(--dim,#ffffff55) calc(var(--p)*100%));
  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
@@ -58,11 +58,25 @@ body[data-look=poster] #stage{text-align:left}body[data-look=poster] #sin{justif
 body[data-look=poster] #sglow{background:linear-gradient(#000b,#000e),var(--art,none) center/cover;opacity:1!important}
 /* more stage looks: Spotify (album colour, big left-aligned) */
 body[data-look=spotify] #stage{background:color-mix(in srgb,var(--artc,#3a3a52) 62%,#000);text-align:left}body[data-look=spotify] #sglow,body[data-look=spotify] #sbars,body[data-look=spotify] #sg{display:none}
-body[data-look=spotify] #sft{text-align:left;padding-left:6px}body[data-look=spotify] #sin{margin-bottom:0}body[data-look=spotify] #scn{height:100%}body[data-scene="1"] #scn.spotify{display:block;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 80%,transparent)}
-/* Spotify: just a list of lyrics that scrolls up; nothing grows, the line being sung fills with white */
-#scn.spotify .lst{position:relative;will-change:transform;transition:transform .6s cubic-bezier(.25,.8,.25,1)}
-#scn.spotify p{margin:.45em 0;text-align:left;font-weight:800;font-size:clamp(24px,6.4vw,40px);line-height:1.2;letter-spacing:-.02em}
-#scn.spotify .w{--text:#fff;--dim:#ffffff55}
+body[data-look=spotify] #sft{text-align:left;padding-left:6px}
+/* scrolling lyrics: one list that glides up; the line being sung fills in (nothing grows) */
+body[data-scene="1"] #scn.scroll{display:block;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,transparent 6%,#000 24%,#000 78%,transparent);mask-image:linear-gradient(transparent,transparent 6%,#000 24%,#000 78%,transparent)}
+#scn.scroll .lst{position:relative;will-change:transform;transition:transform .6s cubic-bezier(.25,.8,.25,1)}
+#scn.scroll p{margin:.45em 0;text-align:center;font-weight:800;font-size:clamp(24px,6.4vw,40px);line-height:1.2;letter-spacing:-.02em}
+#scn.scroll .w{--text:#fff;--dim:#ffffff55}
+body[data-look=spotify] #scn,body[data-look=classic] #scn,body[data-look=poster] #scn,body[data-look=aurora] #scn,body[data-look=cinema] #scn,body[data-look=synth] #scn,body[data-look=script] #scn,body[data-look=news] #scn,body[data-look=chalk] #scn,body[data-look=arcade] #scn,body[data-look=blue] #scn{height:100%}
+body[data-look=spotify] #sin,body[data-look=script] #sin,body[data-look=news] #sin,body[data-look=chalk] #sin{margin-bottom:0}   /* these looks have no sound bars at the bottom */
+body[data-look=cinema] #sin{margin-bottom:12vh}
+body[data-look=spotify] #scn.scroll p,body[data-look=poster] #scn.scroll p{text-align:left}
+body[data-look=poster] #scn.scroll p{font-weight:900;text-transform:uppercase;line-height:1.08}
+body[data-look=aurora] #scn.scroll p.on .w{background-image:linear-gradient(100deg,#6ee7ff,#b794ff,#ff8ad8,#ffd27a,#7dffb8,#6ee7ff);background-size:300% 100%;-webkit-mask-image:linear-gradient(90deg,#000 calc(var(--p)*100%),#0000004d calc(var(--p)*100%));mask-image:linear-gradient(90deg,#000 calc(var(--p)*100%),#0000004d calc(var(--p)*100%));animation:aur 7s linear infinite}
+body[data-look=cinema] #scn.scroll p{font-size:clamp(22px,6vw,40px);font-weight:300;text-transform:uppercase;letter-spacing:.16em;line-height:1.25}
+body[data-look=synth] #scn.scroll p{font-style:italic;text-transform:uppercase;letter-spacing:.03em;font-weight:900}body[data-look=synth] #scn.scroll .w{--dim:#ffffff30;text-shadow:0 .05em 0 #ff3d81,0 .1em 0 #5b1a86}
+body[data-look=script] #scn.scroll p{font-family:"Segoe Script","Brush Script MT","Lucida Handwriting",cursive;font-weight:400;letter-spacing:0;line-height:1.3;font-size:clamp(26px,7.4vw,46px)}body[data-look=script] #scn.scroll .w{--text:#fff1d0;--dim:#ffffff2e}
+body[data-look=news] #scn.scroll p{font-family:Georgia,"Times New Roman",serif;font-weight:900;text-transform:uppercase;letter-spacing:-.01em;line-height:1.05;border-bottom:.05em solid #11111133;padding-bottom:.25em}body[data-look=news] #scn.scroll p.on{border-bottom-color:#111}body[data-look=news] #scn.scroll .w{--text:#111;--dim:#11111130}
+body[data-look=chalk] #scn.scroll p{font-family:"Chalkboard SE","Comic Sans MS","Marker Felt",cursive;font-weight:700;letter-spacing:.01em}body[data-look=chalk] #scn.scroll .w{--text:#f6f3e8;--dim:#f6f3e82e}
+body[data-look=arcade] #scn.scroll p{font-family:ui-monospace,Consolas,"Courier New",monospace;font-weight:900;text-transform:uppercase;letter-spacing:.08em;font-size:clamp(22px,6.4vw,40px)}body[data-look=arcade] #scn.scroll .w{--text:#ffe14d;--dim:#ffe14d2e;text-shadow:.06em .06em 0 #ff2bd6}
+body[data-look=blue] #scn.scroll p{font-family:ui-monospace,Consolas,"Courier New",monospace;font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(22px,6.4vw,40px)}body[data-look=blue] #scn.scroll .w{--text:#e8f6ff;--dim:#8fc4ff40}
 body[data-look=spotify] #sc{font-weight:800;letter-spacing:-.03em}body[data-look=spotify] .sl{opacity:.45;font-size:clamp(20px,5.4vw,30px)}
 /* ---------- more stage looks (tap the look button in the middle of the top row to cycle) ---------- */
 /* each word keeps its own --p (0..1, how much of it is sung) and --n (its position in the line); everything below is driven by those two numbers */
@@ -101,7 +115,7 @@ body[data-look=script] #stage{background:#14110f}body[data-look=script] #sglow,b
 body[data-look=script] #sc{font-family:"Segoe Script","Brush Script MT","Lucida Handwriting",cursive;font-weight:400;letter-spacing:0;line-height:1.3;font-size:calc(clamp(30px,9.6vw,58px)*var(--sf,1))}body[data-look=script] #sc .w{--text:#fff1d0;--dim:#ffffff2e}
 body[data-look=news] #stage{background:#ece5d3}body[data-look=news] #sglow,body[data-look=news] #sg,body[data-look=news] #sbars{display:none}
 body[data-look=news] #sc{font-family:Georgia,"Times New Roman",serif;font-weight:900;text-transform:uppercase;letter-spacing:-.01em;line-height:1.05;border-top:.07em solid #111;border-bottom:.07em solid #111;padding:.22em 0;font-size:calc(clamp(30px,9.4vw,60px)*var(--sf,1))}
-body[data-look=news] #sc .w{--text:#111;--dim:#11111130}body[data-look=news] .sl{color:#1119}body[data-look=news] #sft{color:#333}body[data-look=news] .sbtn{color:#111;text-shadow:none}
+body[data-look=news] #sc .w{--text:#111;--dim:#11111130}body[data-look=news] .sl{color:#1119}body[data-look=news] #sft,body[data-look=news] #sft b{color:#222}body[data-look=news] .sbtn{color:#111;text-shadow:none}
 body[data-look=chalk] #stage{background:#1f3a2e;box-shadow:inset 0 0 14vh #000a}body[data-look=chalk] #sglow,body[data-look=chalk] #sg,body[data-look=chalk] #sbars{display:none}
 body[data-look=chalk] #sc{font-family:"Chalkboard SE","Comic Sans MS","Marker Felt",cursive;font-weight:700;letter-spacing:.01em}body[data-look=chalk] #sc .w{--text:#f6f3e8;--dim:#f6f3e82e}body[data-look=chalk] .sl{color:#c6d3c8}
 body[data-look=arcade] #stage{background:#07070d}body[data-look=arcade] #sglow,body[data-look=arcade] #sg{display:none}
@@ -264,7 +278,7 @@ body[data-scene="1"] #scn.board{display:flex;flex-direction:column;align-items:c
 /* Comic: the line is a speech bubble on halftone paper */
 body[data-look=comic] #stage{background:radial-gradient(#0003 1.4px,#0000 1.9px) 0 0/11px 11px,#ffd23f}body[data-look=comic] #sglow,body[data-look=comic] #sg,body[data-look=comic] #sbars,body[data-look=comic] #sp,body[data-look=comic] #sn{display:none}
 body[data-look=comic] #sgrp{justify-items:center;padding-bottom:34px}
-body[data-look=comic] #sin{margin-top:1.8vh}body[data-look=comic] #sft,body[data-look=comic] .sbtn{color:#111;text-shadow:none}body[data-look=comic] #sc{position:relative;width:fit-content;max-width:94%;background:#fff;border:4px solid #111;border-radius:30px;padding:.28em .6em .34em;box-shadow:7px 7px 0 #111;font-family:"Comic Sans MS","Chalkboard SE",cursive;font-weight:900;text-transform:uppercase;letter-spacing:0;line-height:1.15;font-size:calc(clamp(24px,6.4vw,46px)*var(--sf,1))}
+body[data-look=comic] #sin{margin-top:1.8vh}body[data-look=comic] #sft,body[data-look=comic] #sft b,body[data-look=comic] .sbtn{color:#111;text-shadow:none}body[data-look=comic] #sc{position:relative;width:fit-content;max-width:94%;background:#fff;border:4px solid #111;border-radius:30px;padding:.28em .6em .34em;box-shadow:7px 7px 0 #111;font-family:"Comic Sans MS","Chalkboard SE",cursive;font-weight:900;text-transform:uppercase;letter-spacing:0;line-height:1.15;font-size:calc(clamp(24px,6.4vw,46px)*var(--sf,1))}
 body[data-look=comic] #sc:before,body[data-look=comic] #sc:after{content:"";position:absolute;left:14%;border-style:solid;border-color:transparent;border-top-color:#111}
 body[data-look=comic] #sc:before{bottom:-36px;border-width:36px 6px 0 26px}body[data-look=comic] #sc:after{bottom:-24px;left:calc(14% + 4px);border-width:26px 4px 0 18px;border-top-color:#fff}
 body[data-look=comic] #sc .w{--dim:#11111150;background:linear-gradient(90deg,#111 calc(var(--p)*100%),var(--dim) calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text}
@@ -291,7 +305,7 @@ body.lite #sg,body.lite #sbars,body.lite #shade{display:none}body.lite *{transit
 /* the glow is its own blurred copy of the line: it is drawn once per line and only its opacity pulses (cheap), instead of re-blurring the text every frame */
 #sg{color:var(--accent);filter:blur(10px);opacity:.4;word-spacing:.26em;pointer-events:none;will-change:opacity}
 #sc.in .w{animation:wIn .6s cubic-bezier(.2,.9,.3,1.25) both;animation-delay:calc(var(--n)*55ms)}
-@keyframes wIn{from{opacity:0;transform:translateY(.45em) scale(.7) rotate(-3deg)}to{opacity:1;transform:none}}
+@keyframes wIn{from{opacity:0;transform:translateY(.45em)}to{opacity:1;transform:none}}
 .sl{font-size:clamp(15px,4vw,22px);font-weight:700;color:var(--muted);margin:16px 0;min-height:1.3em;opacity:.8;transition:opacity .4s}
 #sbars{position:absolute;left:0;right:0;bottom:max(env(safe-area-inset-bottom),14px);height:22vh;display:flex;gap:4px;align-items:flex-end;justify-content:center;padding:0 20px;opacity:.5;transition:opacity .6s,height .6s}
 #sbars i{flex:1;max-width:18px;height:100%;border-radius:6px 6px 2px 2px;background:var(--accent);transform-origin:bottom;transform:scaleY(.08)}
@@ -526,13 +540,15 @@ SC.snow={line(k,cur){mk(scn(),"snow",'<div class="bgd">'+rep(26,i=>`<i class="fk
  prog(sp){spP(this.w||[],sp);const c=Math.round(avg(sp)*this.bb.length);if(c!==this.c){this.c=c;this.bb.forEach((b,i)=>b.classList.toggle("on",i<c))}}};
 SC.gold={line(k,cur){const s=scn();mk(s,"gold",'<div class="orn"><i></i><b>❖</b><i></i></div><div class="lt"></div><div class="orn"><i></i><b>❖</b><i></i></div>');
   const t=lt(this,cur);[...s.querySelectorAll(".orn"),t].forEach(e=>{e.classList.remove("go");void e.offsetWidth;e.classList.add("go")})},prog(sp){spP(this.w||[],sp)}};
-SC.spotify={line(k,cur){const s=scn();
-  if(s.className!=="spotify"||this.L!==L||this.n!==L.length){this.L=L;this.n=L.length;s.className="spotify";s.innerHTML='<div class="lst">'+L.map(l=>`<p>${wordsHTML(l[1])}</p>`).join("")+'</div>';this.lst=s.firstChild;this.ps=[...this.lst.children];this.k=-1;this.first=true}
-  const o=this.ps[this.k];if(o&&this.k!==k)[...o.children].forEach(w=>{w.style.setProperty("--p",0);w._v=null});
-  this.k=k;const e=this.ps[k];this.w=e?[...e.children]:[];
+// scrolling lyrics (Spotify, Classic, Poster, Aurora, Cinema, Retro wave, Handwritten, Newspaper, Chalkboard, Arcade, Blueprint): every line is on screen, the list glides up, nothing grows
+const scroller=()=>({line(k,cur){const s=scn();
+  if(s.className!=="scroll"||this.L!==L||this.n!==L.length){this.L=L;this.n=L.length;s.className="scroll";s.innerHTML='<div class="lst">'+L.map(l=>`<p>${wordsHTML(l[1])}</p>`).join("")+'</div>';this.lst=s.firstChild;this.ps=[...this.lst.children];this.k=-1;this.first=true}
+  const o=this.ps[this.k];if(o&&this.k!==k){o.classList.remove("on");[...o.children].forEach(w=>{w.style.setProperty("--p",0);w._v=null})}
+  this.k=k;const e=this.ps[k];this.w=e?[...e.children]:[];if(e)e.classList.add("on");
   const y=e?e.offsetTop-s.clientHeight*.3:0,l=this.lst;if(this.first){l.style.transition="none";this.first=false;l.style.transform=`translate3d(0,${-y}px,0)`;void l.offsetWidth;l.style.transition=""}else l.style.transform=`translate3d(0,${-y}px,0)`},
- prog(sp){spP(this.w||[],sp)}};
-function pickScene(n){SCENE=SC[n]||null;body.dataset.scene=SCENE&&!SCENE.ov?"1":"0";if(!SCENE||SCENE.ov){$("#scn").innerHTML="";$("#scn").className=""}else if(curMode!=="flow")fillStage()}
+ prog(sp){spP(this.w||[],sp)}});
+["spotify","classic","poster","aurora","cinema","synth","script","news","chalk","arcade","blue"].forEach(n=>SC[n]=scroller());
+function pickScene(n){$("#scn").innerHTML="";$("#scn").className="";SCENE=SC[n]||null;body.dataset.scene=SCENE&&!SCENE.ov?"1":"0";if(!SCENE||SCENE.ov){$("#scn").innerHTML="";$("#scn").className=""}else if(curMode!=="flow")fillStage()}
 function fillStage(){const k=act,cur=L[k];E.sg.textContent=cur?(cur[1].trim()||"♪"):"";$("#sp").textContent=L[k-1]?L[k-1][1]:"";$("#sn").textContent=L[k+1]?L[k+1][1]:"";
   const sc=$("#sc");sc.innerHTML=cur?wordsHTML(cur[1]):"";sc.classList.remove("in");void sc.offsetWidth;sc.classList.add("in");if(SCENE)SCENE.line(k,cur);fitStage()}
 function lineChange(k){const box=E.lyr,ps=box.children,o=ps[act];if(o)for(const s of o.children){s.style.removeProperty("--p");s._v=null}
