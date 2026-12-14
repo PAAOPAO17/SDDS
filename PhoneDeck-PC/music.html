@@ -442,7 +442,7 @@ let lvTick=0;setInterval(async()=>{if(document.hidden||!playing||((lite||curMode
 // ---- polling: the PC clock is blended in smoothly, so lyrics never jump or lag
 // PC clock -> phone clock, NTP style: every poll gives one (offset, round-trip) sample; only the quickest round trips are trusted, so a slow Wi-Fi/USB hiccup can't shift the lyrics
 let smp=[],settle=0,lyv=null,cv=null;
-const offAt=t=>{if(!cv)return off;let a=cv[0];if(t<=a[0])return a[1];for(let i=1;i<cv.length;i++){const b=cv[i];if(t<=b[0])return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]||1);a=b}return a[1]};   // timing curve: the lyric offset at each point of the song
+const offAt=t=>{if(!cv||!cv.length)return off;let a=cv[0];if(t<=a[0])return a[1];for(let i=1;i<cv.length;i++){const b=cv[i];if(t<=b[0])return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]||1);a=b}return a[1]};   // timing curve: the lyric offset at each point of the song
 async function poll(){
   try{const t0=performance.now(),s=await(await fetch(api+"now")).json(),now=performance.now();
     if(s.error){$("#ti").textContent="Setup needed";$("#ar").textContent=s.error;st=s;return}
@@ -453,7 +453,7 @@ async function poll(){
       if(Math.abs(o+now/1000-cur)>(now-settle<3000?.4:1.2)){smp=[{o,r:rtt}];est=o+now/1000}              // a seek: forget the old samples
       else{smp.push({o,r:rtt});if(smp.length>12)smp.shift();const q=Math.min(...smp.map(x=>x.r))+12,g=smp.filter(x=>x.r<=q).map(x=>x.o).sort((a,b)=>a-b);
         est=cur+Math.max(-.2,Math.min(.2,(g[g.length>>1]+now/1000-cur)*.35))}}                              // otherwise glide toward the best estimate (max 20 ms per 100 ms: no visible jump)
-    tEst=now;playing=s.playing;const newTrack=s.id!==tid;st=s;if(s.curve&&!newTrack)cv=s.curve;if(newTrack)lyv=s.lyv;else if(s.lyv!==lyv){lyv=s.lyv;loadLyrics()}     // the Lyric doctor switched to a better version: reload;     // the PC just worked out the real timing by listening to the song
+    tEst=now;playing=s.playing;const newTrack=s.id!==tid;st=s;if(!newTrack)cv=s.curve&&s.curve.length?s.curve:null;if(newTrack)lyv=s.lyv;else if(s.lyv!==lyv){lyv=s.lyv;loadLyrics()}     // the Lyric doctor switched to a better version: reload;     // the PC just worked out the real timing by listening to the song
     $("#pp").innerHTML=playing?ICON.pause:ICON.play;
     if(newTrack){tid=s.id;key=s.key;lastArt="";artTok++;artUrl="";const c=$("#cover");c.style.backgroundImage="none";c.classList.add("empty");$("#glow").style.backgroundImage="none";
       $("#ti").textContent=s.title;$("#ar").textContent=s.artist;$("#sti").textContent=s.title;$("#sar").textContent=s.artist;lastSec=-1;syncUI();loadLyrics()}
