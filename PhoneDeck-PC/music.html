@@ -171,16 +171,6 @@ body[data-look=lofi] .sl{color:#d9b99f}
 #scn.lofi .lt{position:relative;max-width:90%;text-align:center;font:500 clamp(22px,6vw,40px)/1.5 ui-monospace,Consolas,"Courier New",monospace;text-transform:lowercase;letter-spacing:.03em}
 #scn.lofi .lt .w{--text:#f6dcc4;--dim:#f6dcc440;animation:lfBob 4.4s ease-in-out infinite;animation-delay:calc(var(--n)*-.55s)}
 @keyframes lfBob{50%{transform:translateY(.2em)}}
-body[data-look=goth] #stage{background:radial-gradient(#2c060b,#0a0204 72%)}body[data-look=goth] #sglow,body[data-look=goth] #sg,body[data-look=goth] #sbars{display:none}body[data-look=goth] #sin{margin-bottom:0}body[data-look=goth] #scn{height:100%}body[data-scene="1"] #scn.goth{display:flex;align-items:center;justify-content:center;position:relative}
-body[data-look=goth] .sl{color:#a56a6f}
-#scn.goth .arch{position:absolute;left:50%;bottom:0;translate:-50% 0;width:min(80%,700px);height:96%;border:.6vh solid #5a0f1a;border-bottom:0;border-radius:50% 50% 0 0/34% 34% 0 0;background:radial-gradient(#1a0508,#0a0204);box-shadow:inset 0 0 6vh #000}
-#scn.goth .cd{position:absolute;bottom:0;width:3vh;height:22vh;background:linear-gradient(90deg,#c9bfae,#efe6d4 50%,#a89e8c);border-radius:.5vh .5vh 0 0}#scn.goth .cd.l{left:6%}#scn.goth .cd.r{right:6%}
-#scn.goth .cd b{position:absolute;left:50%;top:-4.2vh;width:1.8vh;height:3.8vh;translate:-50% 0;border-radius:50%/62% 62% 38% 38%;background:radial-gradient(#fff6c8 20%,#ffb02e 55%,#e2531b);box-shadow:0 0 2.4vh #ff8a1f;transform-origin:50% 100%;animation:ghFl .7s ease-in-out infinite alternate}
-#scn.goth .cd.r b{animation-duration:.55s;animation-delay:-.3s}
-@keyframes ghFl{from{transform:scale(1,.9) skewX(-5deg);opacity:.9}to{transform:scale(.9,1.12) skewX(6deg);opacity:1}}
-#scn.goth .lt{position:relative;max-width:62%;text-align:center;font:400 clamp(28px,7vw,50px)/1.35 "Pirata One","Palatino Linotype",serif;letter-spacing:.04em}
-#scn.goth .lt .w{--text:#f3e6dd;--dim:#f3e6dd3d;position:relative}
-#scn.goth .lt .w:after{content:"";position:absolute;left:50%;top:92%;width:.1em;height:.6em;margin-left:-.05em;border-radius:0 0 .1em .1em;background:linear-gradient(#a3121f,#5d0912);transform-origin:50% 0;transform:scaleY(var(--p))}
 body[data-look=tropic] #stage{background:linear-gradient(#2a1a5e,#d6336c 48%,#ff9d3c 78%)}body[data-look=tropic] #sglow,body[data-look=tropic] #sg,body[data-look=tropic] #sbars{display:none}body[data-look=tropic] #sin{margin-bottom:0}body[data-look=tropic] #scn{height:100%}body[data-scene="1"] #scn.tropic{display:flex;align-items:center;justify-content:center;position:relative}
 body[data-look=tropic] .sl{color:#ffe9c9}
 #scn.tropic .sun{position:absolute;left:50%;bottom:20%;width:22vh;height:22vh;margin-left:-11vh;border-radius:50%;background:radial-gradient(circle at 50% 40%,#fff3b0,#ffd86b 55%,#ff9d3c);translate:0 calc(var(--lp,0)*9vh);transition:translate .6s linear}
@@ -400,7 +390,7 @@ const tl=()=>{app.classList.toggle("lm");localStorage.lm=app.classList.contains(
 function exitStage(){if(curMode==="flow")return;if(curMode==="viz"&&!L.length){vizOff=true;setMode("flow");return}const s=PD.settings().lyricStyle||"auto",was=force;force=false;suppress=s==="auto"&&!was?(runEnd[act]??act):L.length;setMode("flow")}   // the top-bar button brings the stage back any time
 $("#stage").onclick=exitStage;
 const SC={};let SCENE=null;   // scene looks (filled in below)
-const LOOKS=[["classic","Classic"],["poster","Poster"],["spotify","Spotify"],["glitch","Glitch"],["type","Typewriter"],["aurora","Aurora"],["cinema","Cinema"],["chat","Messages"],["stars","Stars"],["ball","Ball"],["vinyl","Vinyl"],["ransom","Ransom"],["spot","Spotlight"],["sticky","Sticky notes"],["cassette","Cassette"],["comic","Comic"],["synth","Retro wave"],["script","Handwritten"],["news","Newspaper"],["chalk","Chalkboard"],["arcade","Arcade"],["sub","Subtitles"],["blue","Blueprint"],["love","Romance"],["lofi","Lo-fi"],["goth","Gothic"],["tropic","Sunset"],["snow","Christmas"],["gold","Elegant"]];
+const LOOKS=[["classic","Classic"],["poster","Poster"],["spotify","Spotify"],["glitch","Glitch"],["type","Typewriter"],["aurora","Aurora"],["cinema","Cinema"],["chat","Messages"],["stars","Stars"],["ball","Ball"],["vinyl","Vinyl"],["ransom","Ransom"],["spot","Spotlight"],["sticky","Sticky notes"],["cassette","Cassette"],["comic","Comic"],["synth","Retro wave"],["script","Handwritten"],["news","Newspaper"],["chalk","Chalkboard"],["arcade","Arcade"],["sub","Subtitles"],["blue","Blueprint"],["love","Romance"],["lofi","Lo-fi"],["tropic","Sunset"],["snow","Christmas"],["gold","Elegant"]];
 const FLOWS=[["classic","Classic"],["spotify","Spotify"],["focus","Focus"]];let force=false;
 function flowLook(n){let c="classic";try{c=localStorage.pdFlow||c;if(n){c=n;localStorage.pdFlow=n}}catch(e){}const f=FLOWS.find(x=>x[0]===c)||FLOWS[0];body.dataset.flow=f[0];$("#flook").textContent=f[1]}
 $("#flook").onclick=()=>{let c="classic";try{c=localStorage.pdFlow||c}catch(e){}flowLook(FLOWS[(FLOWS.findIndex(x=>x[0]===c)+1)%FLOWS.length][0])};flowLook();
@@ -410,8 +400,8 @@ $("#sgo").onclick=()=>{vizOff=false;force=true;suppress=-2};
 // ---- auto style: the genre (from the PC) picks the stage look for each song; picking a look by hand turns it off
 try{if(!localStorage.pdVibe2){localStorage.pdVibe2="1";localStorage.pdVibe="1"}}catch(e){}   // one-time: auto-style by genre/energy starts on
 const vibeOn=()=>{try{return localStorage.pdVibe==="1"}catch(e){return false}};let vibeLook=null;
-const GENRE=[[/christmas|xmas|holiday|noel|carol|navidad|pasko/,"snow"],[/lo-?fi|chill ?hop|study beats|sleep/,"lofi"],[/goth|dark ?wave|industrial|horror|emo|post.?punk|doom/,"goth"],[/opm|pinoy|filipino|tagalog|p-?pop|bisaya|visayan|tropical|island|surf|hawaii/,"tropic"],
- [/ballad|love song|romantic|romance|wedding|bolero|easy listening|adult contemporary|soft rock/,"love"],[/classical|opera|orchestra|baroque|symphon|choral|chamber/,"gold"],[/synth|vapor|retro ?wave|new wave|city pop/,"synth"],[/rap|hip.?hop|trap|drill/,"ransom"],[/metal|punk|rock|grunge|hardcore/,"glitch"],[/electro|dance|edm|house|techno|trance|dubstep|drum/,"synth"],[/k-?pop|j-?pop|asian|anime/,"poster"],[/latin|reggae|reggaeton|dancehall|afro|salsa/,"ball"],
+const GENRE=[[/christmas|xmas|holiday|noel|carol|navidad|pasko/,"snow"],[/lo-?fi|chill ?hop|study beats|sleep/,"lofi"],[/opm|pinoy|filipino|tagalog|p-?pop|bisaya|visayan|tropical|island|surf|hawaii/,"tropic"],
+ [/ballad|love song|romantic|romance|wedding|bolero|easy listening|adult contemporary|soft rock/,"love"],[/classical|opera|orchestra|baroque|symphon|choral|chamber/,"gold"],[/synth|vapor|retro ?wave|new wave|city pop/,"synth"],[/rap|hip.?hop|trap|drill/,"ransom"],[/metal|punk|rock|grunge|hardcore|goth|dark ?wave|industrial|horror|emo|doom/,"glitch"],[/electro|dance|edm|house|techno|trance|dubstep|drum/,"synth"],[/k-?pop|j-?pop|asian|anime/,"poster"],[/latin|reggae|reggaeton|dancehall|afro|salsa/,"ball"],
  [/jazz|blues|classical|lounge|ambient|chill|new age|instrumental|meditation/,"aurora"],[/folk|country|acoustic|songwriter|bluegrass/,"type"],[/indie|alternative/,"cassette"],[/film|soundtrack|game|musical|score|cinema/,"cinema"],
  [/oldies|retro|vintage|disco|swing|60s|70s|80s/,"vinyl"],[/kids|child|disney|comedy/,"comic"],[/gospel|christian|worship|spiritual/,"stars"],[/soul|funk|r&b|rnb/,"poster"],[/pop/,"spotify"]];
 async function vibeApply(my){vibeLook=null;if(!vibeOn())return;let g="";try{g=((await(await fetch(api+"vibe")).json()).genre||"").toLowerCase()}catch(e){}
@@ -537,7 +527,7 @@ SC.cassette={line(k,cur){const s=scn();if(s.className!=="cassette"||!s.firstChil
   this.t=s.querySelector(".txt");this.t.innerHTML=cur?wordsHTML(cur[1]):""},
  prog(sp){const t=this.t&&this.t.children;if(!t)return;for(let j=0;j<t.length&&j<sp.length;j++)if(t[j]._v!==sp[j]._v){t[j]._v=sp[j]._v;t[j].style.setProperty("--p",sp[j]._v)}}};
 
-// ---- genre scenes 2: each one moves in its own way (love: petals land + heartbeat, lofi: rain + floating words, goth: candles + dripping words, tropic: sinking sun + waves, snow: lights that switch on as you sing + snowfall, gold: ornaments draw out + sheen)
+// ---- genre scenes 2: each one moves in its own way (love: petals land + heartbeat, lofi: rain + floating words, tropic: sinking sun + waves, snow: lights that switch on as you sing + snowfall, gold: ornaments draw out + sheen)
 const spP=(a,sp)=>{for(let j=0;j<a.length&&j<sp.length;j++){const v=sp[j]._v||0;if(a[j]._v!==v){a[j]._v=v;a[j].style.setProperty("--p",v)}}};
 const mk=(s,cls,html)=>{if(s.className!==cls||!s.firstChild){s.className=cls;s.innerHTML=html;return true}return false};
 const rnd=(i,m)=>((i*2654435761>>>0)%1000)/1000*m;      // fixed "random": the decorations look the same every time
@@ -546,7 +536,6 @@ const lt=(o,cur)=>{const t=o.t=scn().querySelector(".lt");t.innerHTML=cur?wordsH
 const avg=sp=>{let t=0;for(const e of sp)t+=e._v||0;return sp.length?t/sp.length:0};
 SC.love={line(k,cur){mk(scn(),"love",'<div class="bgd"><i class="big">♥</i>'+rep(9,i=>`<i class="hb" style="left:${4+i*11}%;--s:${14+rnd(i,16)|0}px;--d:${6+rnd(i+3,4)}s;--l:${-rnd(i+7,8)}s">♥</i>`)+'</div><div class="lt"></div>');lt(this,cur)},prog(sp){spP(this.w||[],sp)}};
 SC.lofi={line(k,cur){mk(scn(),"lofi",'<div class="bgd">'+rep(22,i=>`<i class="rd" style="left:${rnd(i,100)}%;--d:${.9+rnd(i+2,.8)}s;--l:${-rnd(i+5,2)}s"></i>`)+'</div><div class="lt"></div>');lt(this,cur)},prog(sp){spP(this.w||[],sp)}};
-SC.goth={line(k,cur){mk(scn(),"goth",'<div class="arch"></div><i class="cd l"><b></b></i><i class="cd r"><b></b></i><div class="lt"></div>');lt(this,cur)},prog(sp){spP(this.w||[],sp)}};
 SC.tropic={line(k,cur){mk(scn(),"tropic",'<div class="bgd"><i class="sun"></i><i class="wv a"></i><i class="wv b"></i></div><div class="lt"></div>');lt(this,cur);this.sun=scn().querySelector(".sun");this.lp=-1;
   (this.w||[]).forEach((e,j)=>e.style.translate=`0 ${(Math.sin(j*1.1)*.3).toFixed(2)}em`);this.sun.style.setProperty("--lp",0)},
  prog(sp){spP(this.w||[],sp);const a=avg(sp);if(this.sun&&Math.abs(a-this.lp)>.004){this.lp=a;this.sun.style.setProperty("--lp",a)}}};
