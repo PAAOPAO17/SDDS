@@ -689,8 +689,13 @@ async function poll(){
     setCover(s)
   }catch(e){$("#ti").textContent="PC offline";$("#ar").textContent=""}}
 $("#sk").oninput=()=>{drag=true;$("#sk").style.setProperty("--p",$("#sk").value/10+"%")};
-$("#sk").onchange=()=>{drag=false;ctl("seek",$("#sk").value/1000*st.dur)};
-$("#lyr").onclick=e=>{const p=e.target.closest("p[data-i]");if(p)ctl("seek",L[p.dataset.i][0]-lead()-offAt(L[p.dataset.i][0]))};
+// seeking: the lyrics jump at once (no waiting for the PC's answer); the PC then confirms and the clock settles
+function seekTo(t){t=Math.max(0,Math.min(t,st.dur||t));est=t;tEst=performance.now();smp=[];settle=tEst;lastSec=-1;
+  fetch(api+"ctl",{method:"POST",body:JSON.stringify({cmd:"seek",value:t})}).then(()=>{setTimeout(poll,150);setTimeout(poll,800)}).catch(()=>{})}
+const seekLine=(i,j)=>{const l=L[i],a=l[0]+(l[2]&&l[2][j]?l[2][j][0]:0);seekTo(a-lead()-offAt(a))};   // tap a word = that word (when the source has word timing), else the line
+$("#sk").onchange=()=>{drag=false;seekTo($("#sk").value/1000*st.dur)};
+$("#lyr").onclick=e=>{const p=e.target.closest("p[data-i]");if(p)seekLine(+p.dataset.i,Math.max(0,[...p.children].indexOf(e.target.closest(".w"))))};
+$("#scn").addEventListener("click",e=>{const p=e.target.closest(".lst p");if(!p)return;e.stopPropagation();seekLine([...p.parentNode.children].indexOf(p),Math.max(0,[...p.children].indexOf(e.target.closest(".w"))))},true);   // Stage scrolling lyrics: tap a line to jump there
 syncUI();poll();setInterval(poll,700);requestAnimationFrame(frame);
 
 // swipe left = next song, swipe right = previous (all views). The screen follows the finger, flies off, and the new song slides in.
