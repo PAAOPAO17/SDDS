@@ -61,11 +61,12 @@ body[data-look=spotify] #stage{background:color-mix(in srgb,var(--artc,#3a3a52) 
 body[data-look=spotify] #sft{text-align:left;padding-left:6px}
 /* scrolling lyrics: one list that glides up; the line being sung fills in (nothing grows) */
 body[data-scene="1"] #scn.scroll{display:block;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,transparent 6%,#000 24%,#000 78%,transparent);mask-image:linear-gradient(transparent,transparent 6%,#000 24%,#000 78%,transparent)}
+#scn.scroll .vq,#scn.scroll .vp{height:100%}
 #scn.scroll .lst{position:relative;will-change:transform;transition:transform .6s cubic-bezier(.25,.8,.25,1)}
 #scn.scroll p{margin:.45em 0;text-align:center;font-weight:800;font-size:clamp(24px,6.4vw,40px);line-height:1.2;letter-spacing:-.02em}
 #scn.scroll .w{--text:#fff;--dim:#ffffff55}
-body[data-look=spotify] #scn,body[data-look=classic] #scn,body[data-look=poster] #scn,body[data-look=aurora] #scn,body[data-look=cinema] #scn,body[data-look=synth] #scn,body[data-look=script] #scn,body[data-look=news] #scn,body[data-look=chalk] #scn,body[data-look=arcade] #scn,body[data-look=blue] #scn{height:100%}
-body[data-look=spotify] #sin,body[data-look=script] #sin,body[data-look=news] #sin,body[data-look=chalk] #sin{margin-bottom:0}   /* these looks have no sound bars at the bottom */
+body[data-look=spotify] #scn,body[data-look=classic] #scn,body[data-look=poster] #scn,body[data-look=aurora] #scn,body[data-look=cinema] #scn,body[data-look=synth] #scn,body[data-look=script] #scn,body[data-look=news] #scn,body[data-look=chalk] #scn,body[data-look=arcade] #scn,body[data-look=blue] #scn,body[data-look=ransom] #scn,body[data-look=sub] #scn,body[data-look=news] #scn,body[data-look=spot] #scn{height:100%}
+body[data-look=spotify] #sin,body[data-look=script] #sin,body[data-look=news] #sin,body[data-look=chalk] #sin,body[data-look=ransom] #sin{margin-bottom:0}   /* these looks have no sound bars at the bottom */
 body[data-look=cinema] #sin{margin-bottom:12vh}
 body[data-look=spotify] #scn.scroll p,body[data-look=poster] #scn.scroll p{text-align:left}
 body[data-look=poster] #scn.scroll p{font-weight:900;text-transform:uppercase;line-height:1.08}
@@ -73,7 +74,32 @@ body[data-look=aurora] #scn.scroll p.on .w{background-image:linear-gradient(100d
 body[data-look=cinema] #scn.scroll p{font-size:clamp(22px,6vw,40px);font-weight:300;text-transform:uppercase;letter-spacing:.16em;line-height:1.25}
 body[data-look=synth] #scn.scroll p{font-style:italic;text-transform:uppercase;letter-spacing:.03em;font-weight:900}body[data-look=synth] #scn.scroll .w{--dim:#ffffff30;text-shadow:0 .05em 0 #ff3d81,0 .1em 0 #5b1a86}
 body[data-look=script] #scn.scroll p{font-family:"Segoe Script","Brush Script MT","Lucida Handwriting",cursive;font-weight:400;letter-spacing:0;line-height:1.3;font-size:clamp(26px,7.4vw,46px)}body[data-look=script] #scn.scroll .w{--text:#fff1d0;--dim:#ffffff2e}
-body[data-look=news] #scn.scroll p{font-family:Georgia,"Times New Roman",serif;font-weight:900;text-transform:uppercase;letter-spacing:-.01em;line-height:1.05;border-bottom:.05em solid #11111133;padding-bottom:.25em}body[data-look=news] #scn.scroll p.on{border-bottom-color:#111}body[data-look=news] #scn.scroll .w{--text:#111;--dim:#11111130}
+body[data-look=news] #stage{background:#e9e1cc radial-gradient(#0000001a 1px,#0000 1.3px) 0 0/4px 4px;box-shadow:inset 0 0 12vh #7a5c2a66}
+body[data-scene="1"][data-look=news] #scn.scroll{display:flex;flex-direction:column;-webkit-mask-image:none;mask-image:none;padding:0 4%}
+body[data-look=news] .mast{flex:none;text-align:center;color:#111;border-top:3px double #111;border-bottom:1px solid #111;padding:.1em 0 .15em;margin-bottom:.2em}
+body[data-look=news] .mast b{display:block;font:400 clamp(22px,6vw,34px)/1.05 "Old English Text MT","UnifrakturCook","Times New Roman",Georgia,serif;letter-spacing:.02em}
+body[data-look=news] .mast small{display:block;font:600 clamp(8px,1.9vw,11px)/1.3 Georgia,serif;text-transform:uppercase;letter-spacing:.12em;border-top:1px solid #111;margin-top:.15em;padding-top:.15em}
+body[data-scene="1"][data-look=news] #scn.scroll .vp{flex:1;min-height:0;height:auto;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent)}
+body[data-look=news] #scn.scroll p{font-family:Georgia,"Times New Roman",serif;font-weight:700;text-align:justify;hyphens:auto;font-size:clamp(19px,4.8vw,28px);line-height:1.2;letter-spacing:0;margin:.3em 0;padding-bottom:.3em;border-bottom:1px solid #1113}
+body[data-look=news] #scn.scroll p:first-letter{font-size:1.5em;line-height:.8}
+body[data-look=news] #scn.scroll p.on{border-bottom:2px solid #111}body[data-look=news] #scn.scroll .w{--text:#141414;--dim:#14141438}
+/* spotlight as a scrolling list: dark room, the sung line is lit */
+body[data-look=spot] #sin{margin-bottom:0}
+body[data-look=spot] #scn.scroll p{font-size:clamp(24px,6.4vw,40px);text-shadow:none}
+body[data-look=spot] #scn.scroll p.on{text-shadow:0 0 12px #ffe9a866}
+body[data-look=spot] #scn.scroll .w{--text:#fff6d8;--dim:#ffffff26}
+/* ransom + subtitles as scrolling lists */
+body[data-look=ransom] #scn.scroll p{font-size:clamp(22px,5.6vw,38px);line-height:1.55;text-align:center}
+body[data-look=ransom] #scn.scroll .w{-webkit-text-fill-color:#111;color:#111;background-image:none;-webkit-background-clip:border-box;background-clip:border-box;padding:.02em .22em .06em;margin-right:.1em;border-radius:.06em;box-shadow:0 .08em .18em #0009;rotate:calc((var(--n)*37 % 9 - 4) * 1deg);opacity:calc(.3 + var(--p)*3);transition:opacity .2s}
+body[data-look=ransom] #scn.scroll p.on .w{opacity:calc(.75 + var(--p)*.25)}
+body[data-look=ransom] #scn.scroll .w:nth-child(5n+1){background-color:#f4ecd8;font-family:Georgia,serif;font-style:italic;font-weight:700}
+body[data-look=ransom] #scn.scroll .w:nth-child(5n+2){background-color:#ffd84d;font-family:Impact,"Arial Narrow",sans-serif;font-weight:400;text-transform:uppercase}
+body[data-look=ransom] #scn.scroll .w:nth-child(5n+3){background-color:#fff;font-family:"Courier New",monospace;font-weight:700}
+body[data-look=ransom] #scn.scroll .w:nth-child(5n+4){background-color:#ff8fa3;font-family:"Arial Black",Arial,sans-serif;font-weight:900}
+body[data-look=ransom] #scn.scroll .w:nth-child(5n){background-color:#9fd8ff;font-family:"Trebuchet MS",sans-serif;font-weight:800;text-transform:lowercase}
+body[data-look=sub] #scn.scroll p{font-size:clamp(20px,5.2vw,32px);font-weight:600;letter-spacing:0;line-height:1.35;margin:.5em 0}
+body[data-look=sub] #scn.scroll p.on{background:#000c;border-radius:.3em;padding:.15em .5em;box-shadow:0 0 0 1px #ffffff22}
+body[data-look=sub] #scn.scroll .w{--text:#fff;--dim:#ffffff44;text-shadow:0 1px 3px #000}
 body[data-look=chalk] #scn.scroll p{font-family:"Chalkboard SE","Comic Sans MS","Marker Felt",cursive;font-weight:700;letter-spacing:.01em}body[data-look=chalk] #scn.scroll .w{--text:#f6f3e8;--dim:#f6f3e82e}
 body[data-look=arcade] #scn.scroll p{font-family:ui-monospace,Consolas,"Courier New",monospace;font-weight:900;text-transform:uppercase;letter-spacing:.08em;font-size:clamp(22px,6.4vw,40px)}body[data-look=arcade] #scn.scroll .w{--text:#ffe14d;--dim:#ffe14d2e;text-shadow:.06em .06em 0 #ff2bd6}
 body[data-look=blue] #scn.scroll p{font-family:ui-monospace,Consolas,"Courier New",monospace;font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(22px,6.4vw,40px)}body[data-look=blue] #scn.scroll .w{--text:#e8f6ff;--dim:#8fc4ff40}
@@ -121,7 +147,7 @@ body[data-look=chalk] #sc{font-family:"Chalkboard SE","Comic Sans MS","Marker Fe
 body[data-look=arcade] #stage{background:#07070d}body[data-look=arcade] #sglow,body[data-look=arcade] #sg{display:none}
 body[data-look=arcade] #stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 3px,#0000002e 3px 4px)}
 body[data-look=arcade] #sc{font-family:ui-monospace,Consolas,"Courier New",monospace;font-weight:900;text-transform:uppercase;letter-spacing:.08em;font-size:calc(clamp(26px,8vw,52px)*var(--sf,1))}body[data-look=arcade] #sc .w{--text:#ffe14d;--dim:#ffe14d2e;text-shadow:.06em .06em 0 #ff2bd6}
-body[data-look=sub] #stage{background:#000}body[data-look=sub] #sglow,body[data-look=sub] #sg,body[data-look=sub] #sbars{display:none}body[data-look=sub] #sin{justify-content:flex-end;margin-bottom:14vh}
+body[data-look=sub] #stage{background:#000}body[data-look=sub] #sglow,body[data-look=sub] #sg,body[data-look=sub] #sbars{display:none}body[data-look=sub] #sin{margin-bottom:0}
 body[data-look=sub] #sc{font-size:calc(clamp(20px,5.2vw,34px)*var(--sf,1));font-weight:600;letter-spacing:0;line-height:1.3}body[data-look=sub] #sc .w{--text:#fff;--dim:#ffffff66;text-shadow:0 1px 3px #000}body[data-look=sub] .sl{display:none}
 body[data-look=blue] #stage{background:linear-gradient(#ffffff12 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,#ffffff12 1px,transparent 1px) 0 0/28px 28px,#0b2a4a}body[data-look=blue] #sglow,body[data-look=blue] #sg{display:none}
 body[data-look=blue] #sc{font-family:ui-monospace,Consolas,"Courier New",monospace;font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:calc(clamp(26px,8vw,50px)*var(--sf,1))}body[data-look=blue] #sc .w{--text:#e8f6ff;--dim:#8fc4ff40}
@@ -541,13 +567,14 @@ SC.snow={line(k,cur){mk(scn(),"snow",'<div class="bgd">'+rep(26,i=>`<i class="fk
 SC.gold={line(k,cur){const s=scn();mk(s,"gold",'<div class="orn"><i></i><b>❖</b><i></i></div><div class="lt"></div><div class="orn"><i></i><b>❖</b><i></i></div>');
   const t=lt(this,cur);[...s.querySelectorAll(".orn"),t].forEach(e=>{e.classList.remove("go");void e.offsetWidth;e.classList.add("go")})},prog(sp){spP(this.w||[],sp)}};
 // scrolling lyrics (Spotify, Classic, Poster, Aurora, Cinema, Retro wave, Handwritten, Newspaper, Chalkboard, Arcade, Blueprint): every line is on screen, the list glides up, nothing grows
-const scroller=()=>({line(k,cur){const s=scn();
-  if(s.className!=="scroll"||this.L!==L||this.n!==L.length){this.L=L;this.n=L.length;s.className="scroll";s.innerHTML='<div class="lst">'+L.map(l=>`<p>${wordsHTML(l[1])}</p>`).join("")+'</div>';this.lst=s.firstChild;this.ps=[...this.lst.children];this.k=-1;this.first=true}
+const scroller=head=>({line(k,cur){const s=scn();
+  if(s.className!=="scroll"||this.L!==L||this.n!==L.length){this.L=L;this.n=L.length;s.className="scroll";s.innerHTML=(head?head():"")+'<div class="'+(head?"vp":"vq")+'"><div class="lst">'+L.map(l=>`<p>${wordsHTML(l[1])}</p>`).join("")+'</div></div>';this.lst=s.querySelector(".lst");this.vp=this.lst.parentNode;this.ps=[...this.lst.children];this.k=-1;const mh=this.vp.clientHeight*.48,hs=this.ps.map(e=>e.offsetHeight);this.ps.forEach((e,i)=>{if(hs[i]>mh)e.style.fontSize=parseFloat(getComputedStyle(e).fontSize)*mh/hs[i]*.93+'px'});this.first=true}
   const o=this.ps[this.k];if(o&&this.k!==k){o.classList.remove("on");[...o.children].forEach(w=>{w.style.setProperty("--p",0);w._v=null})}
   this.k=k;const e=this.ps[k];this.w=e?[...e.children]:[];if(e)e.classList.add("on");
-  const y=e?e.offsetTop-s.clientHeight*.3:0,l=this.lst;if(this.first){l.style.transition="none";this.first=false;l.style.transform=`translate3d(0,${-y}px,0)`;void l.offsetWidth;l.style.transition=""}else l.style.transform=`translate3d(0,${-y}px,0)`},
+  const ch=this.vp.clientHeight,y=e?Math.min(Math.max(e.offsetTop-ch*.3,e.offsetTop+e.offsetHeight-ch*.74),e.offsetTop-ch*.24):0,l=this.lst;if(this.first){l.style.transition="none";this.first=false;l.style.transform=`translate3d(0,${-y}px,0)`;void l.offsetWidth;l.style.transition=""}else l.style.transform=`translate3d(0,${-y}px,0)`},
  prog(sp){spP(this.w||[],sp)}});
-["spotify","classic","poster","aurora","cinema","synth","script","news","chalk","arcade","blue"].forEach(n=>SC[n]=scroller());
+["spotify","classic","poster","aurora","cinema","synth","script","chalk","arcade","blue","ransom","sub","spot"].forEach(n=>SC[n]=scroller());
+SC.news=scroller(()=>`<div class="mast"><b>The Lyric Times</b><small>${new Date().toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric",year:"numeric"})} · Late edition · Price: one song</small></div>`);
 function pickScene(n){$("#scn").innerHTML="";$("#scn").className="";SCENE=SC[n]||null;body.dataset.scene=SCENE&&!SCENE.ov?"1":"0";if(!SCENE||SCENE.ov){$("#scn").innerHTML="";$("#scn").className=""}else if(curMode!=="flow")fillStage()}
 function fillStage(){const k=act,cur=L[k];E.sg.textContent=cur?(cur[1].trim()||"♪"):"";$("#sp").textContent=L[k-1]?L[k-1][1]:"";$("#sn").textContent=L[k+1]?L[k+1][1]:"";
   const sc=$("#sc");sc.innerHTML=cur?wordsHTML(cur[1]):"";sc.classList.remove("in");void sc.offsetWidth;sc.classList.add("in");if(SCENE)SCENE.line(k,cur);fitStage()}
