@@ -207,15 +207,16 @@ body[data-look=sub] #sc{font-size:calc(clamp(20px,5.2vw,34px)*var(--sf,1));font-
 body[data-look=blue] #stage{background:linear-gradient(#ffffff12 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,#ffffff12 1px,transparent 1px) 0 0/28px 28px,#0b2a4a}body[data-look=blue] #sglow,body[data-look=blue] #sg{display:none}
 body[data-look=blue] #sc{font-family:"Share Tech Mono",ui-monospace,monospace;font-weight:400;text-transform:uppercase;letter-spacing:.06em;font-size:calc(clamp(26px,8vw,50px)*var(--sf,1))}body[data-look=blue] #sc .w{--text:#e8f6ff;--dim:#8fc4ff40}
 /* ---------- genre looks 2: every one has its own scene and its own motion (only transform / opacity move; low-power mode plays each once) */
-body[data-look=love] #stage{background:radial-gradient(circle at 50% 125%,#ff7aa8,#7a1745 55%,#2a0a1c)}body[data-look=love] #sglow,body[data-look=love] #sg,body[data-look=love] #sbars{display:none}body[data-look=love] #sin{margin-bottom:0}body[data-look=love] #scn{height:100%}body[data-scene="1"] #scn.love{display:flex;align-items:center;justify-content:center;position:relative}
-body[data-look=love] .sl{color:#ffc4d6}
+body[data-look=love] #stage{background:radial-gradient(ellipse 70% 60% at 50% 70%,#5a1a2a,#2a0a14 65%,#12040a);box-shadow:inset 0 0 14vh #000c}body[data-look=love] #sglow,body[data-look=love] #sg,body[data-look=love] #sbars{display:none}body[data-look=love] #sin{margin-bottom:0}body[data-look=love] #scn{height:100%}body[data-scene="1"] #scn.love{display:flex;align-items:center;justify-content:center;position:relative}
+body[data-look=love] .sl{color:#e9cfa6}
 #scn .bgd{position:fixed;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
-#scn.love .big{position:absolute;left:50%;top:50%;translate:-50% -50%;font-size:70vh;line-height:1;color:#fff;opacity:.08;animation:lvBeat 1.15s ease-in-out infinite;pointer-events:none}
-@keyframes lvBeat{0%,100%{transform:scale(1)}14%{transform:scale(1.1)}28%{transform:scale(1)}42%{transform:scale(1.07)}56%{transform:scale(1)}}
-#scn.love .hb{position:absolute;bottom:-8vh;font-size:var(--s);color:#ff9fc0;opacity:0;animation:lvUp var(--d) linear infinite;animation-delay:var(--l);pointer-events:none}
-@keyframes lvUp{0%{opacity:0;transform:translateY(0)}15%{opacity:.55}100%{opacity:0;transform:translateY(-62vh) rotate(18deg)}}
-#scn.love .lt{position:relative;max-width:92%;text-align:center;font:700 clamp(32px,8.6vw,60px)/1.3 "Dancing Script","Brush Script MT",cursive}
-#scn.love .lt .w{--text:#fff;--dim:#ffffff55;opacity:calc(.3 + var(--p)*.7);transform:translateY(calc((1 - var(--p))*-.4em)) rotate(calc((1 - var(--p))*-9deg))}
+/* romance: a love letter by candlelight, wine-dark velvet, a thin gold invitation frame, ivory italic words that warm to rose-gold as they are sung */
+#scn.love .fr,#scn.love .fr2{position:absolute;pointer-events:none;border:1px solid #d9b26a66}#scn.love .fr{inset:60px 16px 14px}#scn.love .fr2{inset:66px 22px 20px;border-color:#d9b26a33}
+#scn.love .cn{position:absolute;left:50%;bottom:-18vh;width:90vh;height:60vh;margin-left:-45vh;background:radial-gradient(ellipse,#ffb36b55,#ffb36b00 68%);animation:cnd 2.6s ease-in-out infinite alternate;pointer-events:none;will-change:opacity}@keyframes cnd{0%{opacity:.55}30%{opacity:.8}55%{opacity:.62}100%{opacity:.9}}
+#scn.love .em{position:absolute;bottom:-4vh;width:.7vh;height:.7vh;border-radius:50%;background:#ffd9a0;box-shadow:0 0 1vh .3vh #ffb36bcc;opacity:0;animation:emu var(--d) ease-in infinite;animation-delay:var(--l);pointer-events:none}@keyframes emu{0%{opacity:0;transform:translate(0,0)}12%{opacity:.9}100%{opacity:0;transform:translate(var(--x),-70vh)}}
+#scn.love .lt{position:relative;max-width:86%;text-align:center;font:italic 700 clamp(30px,7.6vw,54px)/1.28 "Playfair Display",Georgia,serif;letter-spacing:.005em}
+#scn.love .lt:before,#scn.love .lt:after{content:"";display:block;width:min(34vw,220px);height:1px;margin:0 auto;background:linear-gradient(90deg,#0000,#d9b26a,#0000)}#scn.love .lt:before{margin-bottom:.5em}#scn.love .lt:after{margin-top:.5em}
+#scn.love .lt .w{--text:#fbefdc;--dim:#fbefdc3a;opacity:calc(.4 + var(--p)*.6);text-shadow:0 0 calc(var(--p)*.7em) #f2b8a299}
 body[data-look=lofi] #stage{background:linear-gradient(#2b2233,#43303f 60%,#5f3d3a)}body[data-look=lofi] #sglow,body[data-look=lofi] #sg,body[data-look=lofi] #sbars{display:none}body[data-look=lofi] #sin{margin-bottom:0}body[data-look=lofi] #scn{height:100%}body[data-scene="1"] #scn.lofi{display:flex;align-items:center;justify-content:center;position:relative}
 body[data-look=lofi] .sl{color:#d9b99f}
 #scn.lofi .rd{position:absolute;top:-8vh;width:1px;height:5vh;background:linear-gradient(#fff0,#cfe0ff80);animation:lfRain var(--d) linear infinite;animation-delay:var(--l)}
@@ -603,7 +604,7 @@ const rnd=(i,m)=>((i*2654435761>>>0)%1000)/1000*m;      // fixed "random": the d
 const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join("");
 const lt=(o,cur)=>{const t=o.t=scn().querySelector(".lt");t.innerHTML=cur?wordsHTML(cur[1]):"";o.w=[...t.children];return t};
 const avg=sp=>{let t=0;for(const e of sp)t+=e._v||0;return sp.length?t/sp.length:0};
-SC.love={line(k,cur){mk(scn(),"love",'<div class="bgd"><i class="big">♥</i>'+rep(9,i=>`<i class="hb" style="left:${4+i*11}%;--s:${14+rnd(i,16)|0}px;--d:${6+rnd(i+3,4)}s;--l:${-rnd(i+7,8)}s">♥</i>`)+'</div><div class="lt"></div>');lt(this,cur)},prog(sp){spP(this.w||[],sp)}};
+SC.love={line(k,cur){mk(scn(),"love",'<div class="bgd"><i class="fr"></i><i class="fr2"></i><i class="cn"></i>'+rep(10,i=>`<i class="em" style="left:${12+i*7.5}%;--x:${(rnd(i,8)-4)|0}vh;--d:${9+rnd(i+3,6)}s;--l:${-rnd(i+7,9)}s"></i>`)+'</div><div class="lt"></div>');lt(this,cur)},prog(sp){spP(this.w||[],sp)}};
 SC.lofi={line(k,cur){mk(scn(),"lofi",'<div class="bgd">'+rep(22,i=>`<i class="rd" style="left:${rnd(i,100)}%;--d:${.9+rnd(i+2,.8)}s;--l:${-rnd(i+5,2)}s"></i>`)+'</div><div class="lt"></div>');lt(this,cur)},prog(sp){spP(this.w||[],sp)}};
 SC.tropic={line(k,cur){mk(scn(),"tropic",'<div class="bgd"><i class="sun"></i><i class="wv a"></i><i class="wv b"></i></div><div class="lt"></div>');lt(this,cur);this.sun=scn().querySelector(".sun");this.lp=-1;
   (this.w||[]).forEach((e,j)=>e.style.translate=`0 ${(Math.sin(j*1.1)*.3).toFixed(2)}em`);this.sun.style.setProperty("--lp",0)},
@@ -644,18 +645,22 @@ const VZ=[[/electronic|edm|house|techno|trance|dubstep|dance|bass/,"tunnel"],[/r
  [/jazz|classical|ambient|chill|lo-?fi|new age|instrumental|meditation|sleep|piano|orchestra|soundtrack|acoustic|folk|country|ballad/,"ribbons"],
  [/soul|r&b|rnb|blues|reggae|latin|salsa|reggaeton|funk|disco|gospel/,"blobs"],[/pop|opm|pinoy|k-?pop|j-?pop|indie|alternative/,"orbit"],[/hip.?hop|rap|trap|drill/,"skyline"]];
 let vizT=0,vizC=null,vizX=null,vizAc="",vizHu=220,vizRg=[],vizP=[],vizB=0,vizBi=0;
+// the visualizer wears the colours and mood of the lyric look in use: [style, hue]
+const VLK={hh:["skyline",272],hhdrill:["burst",356],hhmel:["blobs",312],hhboom:["ribbons",24],hhold:["tunnel",48],opm:["burst",46],opml:["orbit",32],love:["blobs",350],lofi:["ribbons",265],snow:["orbit",200],tropic:["ribbons",18],synth:["tunnel",300],glitch:["burst",150],aurora:["ribbons",160],gold:["orbit",44],cinema:["tunnel",40],vinyl:["ribbons",28],stars:["orbit",228],ball:["blobs",150],poster:["burst",335],cassette:["ribbons",35],comic:["burst",52],sticky:["orbit",55],script:["blobs",210],chalk:["orbit",120],arcade:["tunnel",58],blue:["orbit",205]};
 const setVz=n=>{if(n!==vizSt){vizSt=n;vizP=[];vizRg=[]}};
 async function vizStart(my){noLy=true;vizG="";vizT=0;setVz("ribbons");sgoUpd();
   try{vizG=((await(await fetch(api+"vibe")).json()).genre||"").toLowerCase()}catch(e){}
-  if(my!==tid)return;const g=VZ.find(x=>x[0].test(vizG));if(g)setVz(g[1]);else vizG=""}
-const H=(h,s,l,a)=>`hsla(${((h%360)+360)%360},${s}%,${l}%,${a})`,hash=i=>Math.abs(Math.sin(i*12.9898)*43758.5453)%1;
+  if(my!==tid)return;const g=VZ.find(x=>x[0].test(vizG));if(g)setVz(g[1]);else vizG="";vibeApply(my)}   // vibeApply also picks the look (and so the colours) from the genre
+const H=(h,s,l,a)=>`hsla(${((h%360)+360)%360},${s}%,${l}%,${a})`,hash=i=>Math.abs(Math.sin(i*12.9898)*43758.5453)%1,H0=H;
 function drawViz(te,now){const c=vizC||(vizC=$("#viz"));if(!c)return;if(fN%(lite?4:2))return;
   const w=innerWidth,h=innerHeight;if(c.width!==w||c.height!==h){c.width=w;c.height=h}
   const x=vizX||(vizX=c.getContext("2d")),en=Math.min(1,lvAvg*3.2);
-  if(fN%90===0||!vizAc){const a=getComputedStyle(document.body).getPropertyValue("--accent").trim();if(a&&a!==vizAc){vizAc=a;x.fillStyle=a;const m=/^#(..)(..)(..)$/.exec(x.fillStyle);if(m){const r=parseInt(m[1],16)/255,g=parseInt(m[2],16)/255,b=parseInt(m[3],16)/255,M=Math.max(r,g,b),d=M-Math.min(r,g,b);if(d>.05)vizHu=60*(M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4)}}}
+  const vk=VLK[body.dataset.look];if(vk){if(vizSt!==vk[0])setVz(vk[0]);vizHu=vk[1]}
+  if(!vk&&(fN%90===0||!vizAc)){const a=getComputedStyle(document.body).getPropertyValue("--accent").trim();if(a&&a!==vizAc){vizAc=a;x.fillStyle=a;const m=/^#(..)(..)(..)$/.exec(x.fillStyle);if(m){const r=parseInt(m[1],16)/255,g=parseInt(m[2],16)/255,b=parseInt(m[3],16)/255,M=Math.max(r,g,b),d=M-Math.min(r,g,b);if(d>.05)vizHu=60*(M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4)}}}
   if(now-lvSeen>=3000){const bi=Math.floor(te*1.75);if(bi!==vizBi){vizBi=bi;beat=1}}   // no loudness from the PC: keep a steady pulse going
-  if(!vizG&&++vizT===260)setVz(en>.55?"tunnel":en<.22?"ribbons":"skyline");   // unknown genre: after ~9 s of listening, loud = tunnel, quiet = ribbons
-  const hu=vizHu+te*5,v=Math.min(1,lvS),bt=Math.min(1,beat),sp=.6+en*1.3,top=h*.2,cx=w/2,cy=(top+h*.96)/2,ah=h-top,R=Math.min(w*.5,ah)*.46,st=vizSt;
+  if(!vk&&!vizG&&++vizT===260)setVz(en>.55?"tunnel":en<.22?"ribbons":"skyline");   // unknown genre: after ~9 s of listening, loud = tunnel, quiet = ribbons
+  const hu=vizHu+te*(vk?1.6:5),v=Math.min(1,lvS),bt=Math.min(1,beat),sp=.6+en*1.3,top=h*.2,cx=w/2,cy=(top+h*.96)/2,ah=h-top,R=Math.min(w*.5,ah)*.46,st=vizSt;
+  const H=vk?(h,s,l,a)=>H0(hu+(h-hu)*.14,s,l,a):H0;   // a look's visualizer stays in its own colours instead of the whole rainbow
   x.globalCompositeOperation="source-over";x.globalAlpha=1;x.fillStyle=`rgba(5,6,10,${st==="skyline"?1:st==="blobs"?.2:st==="ribbons"?.24:.3})`;x.fillRect(0,0,w,h);
   if(st==="tunnel"){x.save();x.translate(cx,cy);x.rotate(Math.sin(te*.3)*.07+bt*.02);x.globalCompositeOperation="lighter";
     for(let i=0;i<20;i++){const a=i/20*6.283+te*.08;x.strokeStyle=H(hu+i*9,80,55,.05+v*.12);x.lineWidth=2;x.beginPath();x.moveTo(Math.cos(a)*R*.3,Math.sin(a)*R*.3);x.lineTo(Math.cos(a)*w,Math.sin(a)*w);x.stroke()}
