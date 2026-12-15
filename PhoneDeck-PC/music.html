@@ -100,7 +100,7 @@ body[data-look=ransom] #scn.scroll .w:nth-child(5n){background-color:#9fd8ff;fon
 body[data-look=sub] #scn.scroll p{font-size:clamp(20px,5.2vw,32px);font-weight:600;letter-spacing:0;line-height:1.35;margin:.5em 0}
 body[data-look=sub] #scn.scroll p.on{background:#000c;border-radius:.3em;padding:.15em .5em;box-shadow:0 0 0 1px #ffffff22}
 body[data-look=sub] #scn.scroll .w{--text:#fff;--dim:#ffffff44;text-shadow:0 1px 3px #000}
-body[data-look=chalk] #scn.scroll p{font-family:"Chalkboard SE","Comic Sans MS","Marker Felt",cursive;font-weight:700;letter-spacing:.01em}body[data-look=chalk] #scn.scroll .w{--text:#f6f3e8;--dim:#f6f3e82e}
+body[data-look=chalk] #scn.scroll p{font-family:"Chalkduster","Segoe Print","Bradley Hand",casual,"Comic Sans MS",cursive;font-weight:400;letter-spacing:.03em;line-height:1.3;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -7 4.7'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -9 5.2'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");-webkit-mask-size:180px 180px;mask-size:180px 180px}body[data-look=chalk] #scn.scroll .w{--text:#fffdf2;--dim:#fffdf233;text-shadow:0 0 1px #fff8,.02em .02em 0 #fff3;rotate:calc((var(--n)*37 % 5 - 2) * .8deg);translate:0 calc((var(--n)*53 % 5 - 2) * .02em)}
 body[data-look=arcade] #scn.scroll p{font-family:ui-monospace,Consolas,"Courier New",monospace;font-weight:900;text-transform:uppercase;letter-spacing:.08em;font-size:clamp(22px,6.4vw,40px)}body[data-look=arcade] #scn.scroll .w{--text:#ffe14d;--dim:#ffe14d2e;text-shadow:.06em .06em 0 #ff2bd6}
 body[data-look=blue] #scn.scroll p{font-family:ui-monospace,Consolas,"Courier New",monospace;font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(22px,6.4vw,40px)}body[data-look=blue] #scn.scroll .w{--text:#e8f6ff;--dim:#8fc4ff40}
 body[data-look=spotify] #sc{font-weight:800;letter-spacing:-.03em}body[data-look=spotify] .sl{opacity:.45;font-size:clamp(20px,5.4vw,30px)}
@@ -142,7 +142,7 @@ body[data-look=script] #sc{font-family:"Segoe Script","Brush Script MT","Lucida 
 body[data-look=news] #stage{background:#ece5d3}body[data-look=news] #sglow,body[data-look=news] #sg,body[data-look=news] #sbars{display:none}
 body[data-look=news] #sc{font-family:Georgia,"Times New Roman",serif;font-weight:900;text-transform:uppercase;letter-spacing:-.01em;line-height:1.05;border-top:.07em solid #111;border-bottom:.07em solid #111;padding:.22em 0;font-size:calc(clamp(30px,9.4vw,60px)*var(--sf,1))}
 body[data-look=news] #sc .w{--text:#111;--dim:#11111130}body[data-look=news] .sl{color:#1119}body[data-look=news] #sft,body[data-look=news] #sft b{color:#222}body[data-look=news] .sbtn{color:#111;text-shadow:none}
-body[data-look=chalk] #stage{background:#1f3a2e;box-shadow:inset 0 0 14vh #000a}body[data-look=chalk] #sglow,body[data-look=chalk] #sg,body[data-look=chalk] #sbars{display:none}
+body[data-look=chalk] #stage{background:radial-gradient(ellipse 60% 30% at 30% 25%,#ffffff0d,#0000),radial-gradient(ellipse 50% 25% at 75% 70%,#ffffff0a,#0000),radial-gradient(ellipse 80% 14% at 50% 92%,#ffffff12,#0000),#25402f;box-shadow:inset 0 0 14vh #000a,inset 0 0 0 .9vh #6b4a2b,inset 0 0 0 1.2vh #3b2814}body[data-look=chalk] #sglow,body[data-look=chalk] #sg,body[data-look=chalk] #sbars{display:none}
 body[data-look=chalk] #sc{font-family:"Chalkboard SE","Comic Sans MS","Marker Felt",cursive;font-weight:700;letter-spacing:.01em}body[data-look=chalk] #sc .w{--text:#f6f3e8;--dim:#f6f3e82e}body[data-look=chalk] .sl{color:#c6d3c8}
 body[data-look=arcade] #stage{background:#07070d}body[data-look=arcade] #sglow,body[data-look=arcade] #sg{display:none}
 body[data-look=arcade] #stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 3px,#0000002e 3px 4px)}
@@ -275,13 +275,6 @@ body[data-look=sticky] #sin{margin-bottom:5vh}body[data-look=sticky] #scn{height
 #scn.sticky .nt .w{background:linear-gradient(90deg,#1e1e1e calc(var(--p)*100%),#1e1e1e55 calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text;margin-right:.22em}
 #scn.sticky .pin{position:absolute;left:50%;top:.35em;width:.8em;height:.8em;border-radius:50%;translate:-50% 0;background:radial-gradient(circle at 35% 30%,#ff9a9a,#d02020 60%);box-shadow:0 3px 4px #0007}
 #scn.sticky .c0{background:#fff3a3}#scn.sticky .c1{background:#ffc1d6}#scn.sticky .c2{background:#b8e4ff}#scn.sticky .c3{background:#c8f7c5}#scn.sticky .c4{background:#ffd8a8}
-/* Bubbles: each word floats in a soap bubble that pops when it is sung */
-body[data-look=bubbles] #stage{background:linear-gradient(#06222f,#0a3a52 60%,#0d5a73)}body[data-look=bubbles] #sglow,body[data-look=bubbles] #sg{display:none}body[data-look=bubbles] #sbars{opacity:.12}
-body[data-scene="1"] #scn.bubbles{display:flex;flex-wrap:wrap;gap:.1em .5em;align-content:center;justify-content:center;font-size:clamp(16px,3.7vw,28px)}
-.bu{position:relative;display:grid;place-items:center;aspect-ratio:1;width:calc(2.1em + var(--c)*.46em);--p:0;animation:bob 3.4s ease-in-out infinite alternate;animation-delay:calc(var(--j)*-.55s)}
-.bu:before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #ffffff59;background:radial-gradient(circle at 32% 26%,#ffffffb3,#ffffff26 20%,#fff0 44%),radial-gradient(circle,#0000 56%,hsla(calc(var(--j)*53 + 190),90%,72%,.38) 100%);box-shadow:inset 0 0 1em hsla(calc(var(--j)*53 + 190),90%,72%,.3);opacity:calc(1 - var(--p)*40);scale:calc(1 + min(var(--p)*40,1)*.35);transition:opacity .18s,scale .18s}
-.bu span{position:relative;font-weight:800;color:#fff;text-shadow:0 1px 8px #0008;opacity:calc(.55 + var(--p)*4)}
-@keyframes bob{from{translate:0 -.28em}to{translate:.1em .28em}}
 /* Cassette: the lyric is written on the label; the reels turn */
 body[data-look=cassette] #stage{background:radial-gradient(circle at 50% 100%,#3b2c22,#120d0a 75%)}body[data-look=cassette] #sglow,body[data-look=cassette] #sg,body[data-look=cassette] #sbars{display:none}
 body[data-look=cassette] #sin{margin-bottom:2vh}body[data-look=cassette] #scn{height:100%}
@@ -294,13 +287,6 @@ body[data-scene="1"] #scn.cassette{display:flex;align-items:center;justify-conte
 .cas .txt .w{background:linear-gradient(90deg,#2a2622 calc(var(--p)*100%),#2a262259 calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text}
 .cas .win{position:absolute;left:21%;right:21%;bottom:8%;height:25%;border-radius:999px;background:#0e0e12;box-shadow:inset 0 0 0 3px #555;display:flex;justify-content:space-between;align-items:center;padding:0 5%}
 .cas .win u{width:2.7em;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#101014 0 22%,#0000 23%),conic-gradient(#e8e8e8 0 12%,#2a2a30 12% 25%,#e8e8e8 25% 37%,#2a2a30 37% 50%,#e8e8e8 50% 62%,#2a2a30 62% 75%,#e8e8e8 75% 87%,#2a2a30 87%);animation:spin 2.2s linear infinite}.cas .win u+u{animation-duration:1.6s}
-/* Flip board: an airport departures board; every letter spins through random characters before it lands, sung letters turn amber */
-body[data-look=board] #stage{background:#0a0a0c}body[data-look=board] #sglow,body[data-look=board] #sg,body[data-look=board] #sbars{display:none}
-body[data-scene="1"] #scn.board{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3em;font-size:clamp(20px,3.9vw,42px)}
-#scn .br{display:flex;gap:.75em}#scn .bw{display:flex;gap:.1em}
-#scn .bw b{position:relative;display:grid;place-items:center;width:.84em;height:1.2em;font:800 1em/1 "Courier New",ui-monospace,monospace;color:#ececec;background:linear-gradient(#2b2b2f 50%,#1c1c20 50%);border-radius:.12em;box-shadow:0 .06em .12em #000b}
-#scn .bw b:after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#000}
-#scn .bw b.lit{color:#ffb000;text-shadow:0 0 .4em #ffb00066}
 /* Comic: the line is a speech bubble on halftone paper */
 body[data-look=comic] #stage{background:radial-gradient(#0003 1.4px,#0000 1.9px) 0 0/11px 11px,#ffd23f}body[data-look=comic] #sglow,body[data-look=comic] #sg,body[data-look=comic] #sbars,body[data-look=comic] #sp,body[data-look=comic] #sn{display:none}
 body[data-look=comic] #sgrp{justify-items:center;padding-bottom:34px}
@@ -409,7 +395,7 @@ const tl=()=>{app.classList.toggle("lm");localStorage.lm=app.classList.contains(
 function exitStage(){if(curMode==="flow")return;if(curMode==="viz"&&!L.length){vizOff=true;setMode("flow");return}const s=PD.settings().lyricStyle||"auto",was=force;force=false;suppress=s==="auto"&&!was?(runEnd[act]??act):L.length;setMode("flow")}   // the top-bar button brings the stage back any time
 $("#stage").onclick=exitStage;
 const SC={};let SCENE=null;   // scene looks (filled in below)
-const LOOKS=[["classic","Classic"],["poster","Poster"],["spotify","Spotify"],["glitch","Glitch"],["type","Typewriter"],["aurora","Aurora"],["cinema","Cinema"],["chat","Messages"],["stars","Stars"],["ball","Ball"],["vinyl","Vinyl"],["ransom","Ransom"],["spot","Spotlight"],["sticky","Sticky notes"],["bubbles","Bubbles"],["cassette","Cassette"],["board","Flip board"],["comic","Comic"],["synth","Retro wave"],["script","Handwritten"],["news","Newspaper"],["chalk","Chalkboard"],["arcade","Arcade"],["sub","Subtitles"],["blue","Blueprint"],["love","Romance"],["lofi","Lo-fi"],["goth","Gothic"],["tropic","Sunset"],["snow","Christmas"],["gold","Elegant"]];
+const LOOKS=[["classic","Classic"],["poster","Poster"],["spotify","Spotify"],["glitch","Glitch"],["type","Typewriter"],["aurora","Aurora"],["cinema","Cinema"],["chat","Messages"],["stars","Stars"],["ball","Ball"],["vinyl","Vinyl"],["ransom","Ransom"],["spot","Spotlight"],["sticky","Sticky notes"],["cassette","Cassette"],["comic","Comic"],["synth","Retro wave"],["script","Handwritten"],["news","Newspaper"],["chalk","Chalkboard"],["arcade","Arcade"],["sub","Subtitles"],["blue","Blueprint"],["love","Romance"],["lofi","Lo-fi"],["goth","Gothic"],["tropic","Sunset"],["snow","Christmas"],["gold","Elegant"]];
 const FLOWS=[["classic","Classic"],["spotify","Spotify"],["focus","Focus"]];let force=false;
 function flowLook(n){let c="classic";try{c=localStorage.pdFlow||c;if(n){c=n;localStorage.pdFlow=n}}catch(e){}const f=FLOWS.find(x=>x[0]===c)||FLOWS[0];body.dataset.flow=f[0];$("#flook").textContent=f[1]}
 $("#flook").onclick=()=>{let c="classic";try{c=localStorage.pdFlow||c}catch(e){}flowLook(FLOWS[(FLOWS.findIndex(x=>x[0]===c)+1)%FLOWS.length][0])};flowLook();
@@ -420,7 +406,7 @@ $("#sgo").onclick=()=>{vizOff=false;force=true;suppress=-2};
 try{if(!localStorage.pdVibe2){localStorage.pdVibe2="1";localStorage.pdVibe="1"}}catch(e){}   // one-time: auto-style by genre/energy starts on
 const vibeOn=()=>{try{return localStorage.pdVibe==="1"}catch(e){return false}};let vibeLook=null;
 const GENRE=[[/christmas|xmas|holiday|noel|carol|navidad|pasko/,"snow"],[/lo-?fi|chill ?hop|study beats|sleep/,"lofi"],[/goth|dark ?wave|industrial|horror|emo|post.?punk|doom/,"goth"],[/opm|pinoy|filipino|tagalog|p-?pop|bisaya|visayan|tropical|island|surf|hawaii/,"tropic"],
- [/ballad|love song|romantic|romance|wedding|bolero|easy listening|adult contemporary|soft rock/,"love"],[/classical|opera|orchestra|baroque|symphon|choral|chamber/,"gold"],[/synth|vapor|retro ?wave|new wave|city pop/,"synth"],[/rap|hip.?hop|trap|drill/,"ransom"],[/metal|punk|rock|grunge|hardcore/,"glitch"],[/electro|dance|edm|house|techno|trance|dubstep|drum/,"board"],[/k-?pop|j-?pop|asian|anime/,"bubbles"],[/latin|reggae|reggaeton|dancehall|afro|salsa/,"ball"],
+ [/ballad|love song|romantic|romance|wedding|bolero|easy listening|adult contemporary|soft rock/,"love"],[/classical|opera|orchestra|baroque|symphon|choral|chamber/,"gold"],[/synth|vapor|retro ?wave|new wave|city pop/,"synth"],[/rap|hip.?hop|trap|drill/,"ransom"],[/metal|punk|rock|grunge|hardcore/,"glitch"],[/electro|dance|edm|house|techno|trance|dubstep|drum/,"synth"],[/k-?pop|j-?pop|asian|anime/,"poster"],[/latin|reggae|reggaeton|dancehall|afro|salsa/,"ball"],
  [/jazz|blues|classical|lounge|ambient|chill|new age|instrumental|meditation/,"aurora"],[/folk|country|acoustic|songwriter|bluegrass/,"type"],[/indie|alternative/,"cassette"],[/film|soundtrack|game|musical|score|cinema/,"cinema"],
  [/oldies|retro|vintage|disco|swing|60s|70s|80s/,"vinyl"],[/kids|child|disney|comedy/,"comic"],[/gospel|christian|worship|spiritual/,"stars"],[/soul|funk|r&b|rnb/,"poster"],[/pop/,"spotify"]];
 async function vibeApply(my){vibeLook=null;if(!vibeOn())return;let g="";try{g=((await(await fetch(api+"vibe")).json()).genre||"").toLowerCase()}catch(e){}
@@ -484,10 +470,12 @@ function analyse(){const cnt={};L.forEach(l=>{const n=norm(l[1]);if(n.length>=6)
     const long=j===i&&(L[i+1]?L[i+1][0]:L[i][0]+4)-L[i][0]>=2.5;
     for(let k=i;k<=j;k++){run[k]=(j>i||long);runEnd[k]=j}i=j+1}
   $("#lyr").innerHTML=L.map((l,i)=>`<p data-i="${i}" class="${ch[i]?"ch":""}">${wordsHTML(l[1])}</p>`).join("")}
-const timing=k=>{const w=L[k][1].trim().split(/\s+/).filter(Boolean),wt=(w.length?w:["♪"]).map(x=>x.length+1),tot=wt.reduce((a,b)=>a+b,0);let c=0;return wt.map(x=>(c+=x)/tot)};
+const syl=x=>Math.max(1,(x.toLowerCase().replace(/[^a-z\u00c0-\u024f]/g,"").replace(/(?:[^aeiouy]es|ed|[^aeiouy]e)$/,"").match(/[aeiouy\u00c0-\u024f]+/g)||[]).length)+(/[,;:.!?]$/.test(x)?.6:0);   // syllables (+ a breath after punctuation): sung time follows syllables, not letters
+const timing=k=>{const w=L[k][1].trim().split(/\s+/).filter(Boolean),wt=(w.length?w:["♪"]).map(syl),tot=wt.reduce((a,b)=>a+b,0);let c=0;const r=wt.map(x=>(c+=x)/tot);r.n=tot;return r};
+let rateK=null,rateV=.32;const singRate=()=>{if(rateK===L)return rateV;const r=[];for(let i=0;i+1<L.length;i++){const g=L[i+1][0]-L[i][0],n=L[i][1].trim().split(/\s+/).filter(Boolean).reduce((a,x)=>a+syl(x),0);if(n>=3&&g>.8&&g<7)r.push(g/n)}r.sort((a,b)=>a-b);rateK=L;rateV=r.length>=4?Math.min(.7,Math.max(.16,r[r.length>>1]*.9)):.32;return rateV};   // seconds per syllable in this song (median of the tight lines): a line followed by a long gap is no longer stretched across it
 function setProg(spans,k,te){const wt=L[k][2];
   if(wt&&wt.length===spans.length){const r=te-L[k][0];for(let j=0;j<spans.length;j++){const q=Math.round(Math.min(1,Math.max(0,(r-wt[j][0])/Math.max(.08,wt[j][1]-wt[j][0])))*25)/25;if(spans[j]._v!==q){spans[j]._v=q;spans[j].style.setProperty("--p",q)}}return}   // real word-by-word timing from the lyric source
-  const a=L[k][0],b=L[k+1]?L[k+1][0]:a+4,d=Math.min(Math.max(b-a-.2,.8),7),f=Math.min(1,Math.max(0,(te-a)/d)),c=W[k]||(W[k]=timing(k));
+  const a=L[k][0],b=L[k+1]?L[k+1][0]:a+4,d=Math.min(Math.max(b-a-.15,.6),Math.max(.6,(W[k]||(W[k]=timing(k))).n*singRate()),7),f=Math.min(1,Math.max(0,(te-a)/d)),c=W[k]||(W[k]=timing(k));
   for(let j=0;j<spans.length&&j<c.length;j++){const lo=j?c[j-1]:0,s=Math.round(Math.min(1,Math.max(0,(f-lo)/(c[j]-lo)))*25)/25;   // 25 steps per word: smooth to the eye, 4x fewer text repaints
     if(spans[j]._v!==s){spans[j]._v=s;spans[j].style.setProperty("--p",s)}}}
 async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=false;noLy=false;vizOff=false;vizStart(tid);$("#peek").innerHTML="";setMode("flow");
@@ -540,21 +528,9 @@ SC.sticky={line(k,cur){const s=scn();s.className="sticky";if(!cur)return;const s
   const n=document.createElement("div");n.className="nt cur c"+(k%5);n.dataset.s=slot;n.style.cssText=`left:${(slot%4)*25+1}%;top:${slot<4?1:50}%;--r:${(k*37)%11-5}deg`;
   n.innerHTML='<i class="pin"></i>'+wordsHTML(cur[1]);s.append(n);this.cur=n},
  prog(sp){const n=this.cur;if(!n)return;const t=n.children;for(let j=0;j<sp.length&&j+1<t.length;j++)if(t[j+1]._v!==sp[j]._v){t[j+1]._v=sp[j]._v;t[j+1].style.setProperty("--p",sp[j]._v)}}};
-SC.bubbles={line(k,cur){const s=scn();s.className="bubbles";s.innerHTML="";this.b=[];if(!cur)return;const w=cur[1].trim().split(/\s+/).filter(Boolean);if(!w.length)w.push("♪");
-  s.innerHTML=w.map((x,j)=>`<div class="bu" style="--j:${j};--c:${x.length}"><span>${esc(x)}</span></div>`).join("");this.b=[...s.children]},
- prog(sp){const b=this.b||[];for(let j=0;j<b.length&&j<sp.length;j++){const v=sp[j]._v||0;if(b[j]._v!==v){b[j]._v=v;b[j].style.setProperty("--p",v)}}}};
 SC.cassette={line(k,cur){const s=scn();if(s.className!=="cassette"||!s.firstChild){s.className="cassette";s.innerHTML='<div class="cas"><div class="lab"><small>SIDE A</small><div class="txt"></div></div><div class="win"><u></u><u></u></div></div>'}
   this.t=s.querySelector(".txt");this.t.innerHTML=cur?wordsHTML(cur[1]):""},
  prog(sp){const t=this.t&&this.t.children;if(!t)return;for(let j=0;j<t.length&&j<sp.length;j++)if(t[j]._v!==sp[j]._v){t[j]._v=sp[j]._v;t[j].style.setProperty("--p",sp[j]._v)}}};
-SC.board={line(k,cur){const s=scn();s.className="board";s.innerHTML="";clearInterval(this.t);this.w=[];if(!cur)return;
-  const ws=cur[1].trim().split(/\s+/).filter(Boolean).map(x=>x.toUpperCase().slice(0,16));if(!ws.length)ws.push("♪");
-  const rows=[[]];let c=0;ws.forEach((w,j)=>{if(c&&c+1+w.length>17){rows.push([]);c=0}rows[rows.length-1].push(j);c+=(c?1:0)+w.length});
-  s.innerHTML=rows.map(r=>`<div class="br">${r.map(j=>`<span class="bw">${[...ws[j]].map(ch=>`<b>${esc(ch)}</b>`).join("")}</span>`).join("")}</div>`).join("");
-  this.w=[...s.querySelectorAll(".bw")].map(e=>[...e.children]);
-  const cells=this.w.flat(),pool="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",t0=performance.now();
-  cells.forEach((e,i)=>{e._f=e.textContent;e._s=t0+250+i*26+Math.random()*160});
-  this.t=setInterval(()=>{const n=performance.now();let left=0;for(const e of cells){if(n>=e._s||!/[A-Z0-9]/.test(e._f)){if(e.textContent!==e._f)e.textContent=e._f}else{left++;e.textContent=pool[Math.random()*36|0]}}if(!left)clearInterval(this.t)},70)},
- prog(sp){const w=this.w||[];for(let j=0;j<w.length&&j<sp.length;j++){const n=Math.ceil((sp[j]._v||0)*w[j].length);if(w[j]._n!==n){w[j]._n=n;w[j].forEach((e,i)=>e.classList.toggle("lit",i<n))}}}};
 
 // ---- genre scenes 2: each one moves in its own way (love: petals land + heartbeat, lofi: rain + floating words, goth: candles + dripping words, tropic: sinking sun + waves, snow: lights that switch on as you sing + snowfall, gold: ornaments draw out + sheen)
 const spP=(a,sp)=>{for(let j=0;j<a.length&&j<sp.length;j++){const v=sp[j]._v||0;if(a[j]._v!==v){a[j]._v=v;a[j].style.setProperty("--p",v)}}};
