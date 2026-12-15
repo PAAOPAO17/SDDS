@@ -1,6 +1,9 @@
 <!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Music</title><script src="/theme.js"></script><script src="/x/volume.js"></script><style>
+/* theme fonts (open licence, served from the PC's fonts folder): each lyric look uses a face that really fits it */
+@font-face{font-family:"Playfair Display";font-style:normal;font-weight:800;font-display:swap;src:url(/fonts/playfair-800.woff2) format("woff2")}@font-face{font-family:"Playfair Display";font-style:italic;font-weight:700;font-display:swap;src:url(/fonts/playfair-700i.woff2) format("woff2")}@font-face{font-family:"Old Standard TT";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/oldstd-400.woff2) format("woff2")}@font-face{font-family:"Old Standard TT";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/oldstd-700.woff2) format("woff2")}@font-face{font-family:"UnifrakturCook";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/fraktur.woff2) format("woff2")}@font-face{font-family:"Anton";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/anton.woff2) format("woff2")}@font-face{font-family:"Special Elite";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/elite.woff2) format("woff2")}@font-face{font-family:"Cinzel";font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/cinzel-500.woff2) format("woff2")}@font-face{font-family:"Caveat";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/caveat-700.woff2) format("woff2")}@font-face{font-family:"Gloria Hallelujah";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/gloria.woff2) format("woff2")}@font-face{font-family:"Schoolbell";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/schoolbell.woff2) format("woff2")}@font-face{font-family:"Silkscreen";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/silkscreen-700.woff2) format("woff2")}@font-face{font-family:"Share Tech Mono";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/sharetech.woff2) format("woff2")}@font-face{font-family:"Pirata One";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/pirata.woff2) format("woff2")}@font-face{font-family:"Pacifico";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/pacifico.woff2) format("woff2")}@font-face{font-family:"Mountains of Christmas";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/xmas-700.woff2) format("woff2")}@font-face{font-family:"Cormorant Garamond";font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/cormorant-600.woff2) format("woff2")}@font-face{font-family:"Dancing Script";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/dancing-700.woff2) format("woff2")}@font-face{font-family:"Bangers";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/bangers.woff2) format("woff2")}@font-face{font-family:"Permanent Marker";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/marker.woff2) format("woff2")}@font-face{font-family:"Archivo Black";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/archivo.woff2) format("woff2")}@font-face{font-family:"Patrick Hand";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/patrick.woff2) format("woff2")}@font-face{font-family:"Audiowide";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/audiowide.woff2) format("woff2")}
+
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;touch-action:pan-y}input,button{touch-action:manipulation}
 html,body{height:100%;margin:0;overflow:hidden}
 body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Roboto,sans-serif}
@@ -69,18 +72,18 @@ body[data-look=spotify] #scn,body[data-look=classic] #scn,body[data-look=poster]
 body[data-look=spotify] #sin,body[data-look=script] #sin,body[data-look=news] #sin,body[data-look=chalk] #sin,body[data-look=ransom] #sin{margin-bottom:0}   /* these looks have no sound bars at the bottom */
 body[data-look=cinema] #sin{margin-bottom:12vh}
 body[data-look=spotify] #scn.scroll p,body[data-look=poster] #scn.scroll p{text-align:left}
-body[data-look=poster] #scn.scroll p{font-weight:900;text-transform:uppercase;line-height:1.08}
+body[data-look=poster] #scn.scroll p{font-family:"Anton",Impact,sans-serif;font-weight:400;text-transform:uppercase;line-height:1.08;letter-spacing:.01em;font-size:clamp(28px,7.4vw,46px)}
 body[data-look=aurora] #scn.scroll p.on .w{background-image:linear-gradient(100deg,#6ee7ff,#b794ff,#ff8ad8,#ffd27a,#7dffb8,#6ee7ff);background-size:300% 100%;-webkit-mask-image:linear-gradient(90deg,#000 calc(var(--p)*100%),#0000004d calc(var(--p)*100%));mask-image:linear-gradient(90deg,#000 calc(var(--p)*100%),#0000004d calc(var(--p)*100%));animation:aur 7s linear infinite}
-body[data-look=cinema] #scn.scroll p{font-size:clamp(22px,6vw,40px);font-weight:300;text-transform:uppercase;letter-spacing:.16em;line-height:1.25}
-body[data-look=synth] #scn.scroll p{font-style:italic;text-transform:uppercase;letter-spacing:.03em;font-weight:900}body[data-look=synth] #scn.scroll .w{--dim:#ffffff30;text-shadow:0 .05em 0 #ff3d81,0 .1em 0 #5b1a86}
-body[data-look=script] #scn.scroll p{font-family:"Segoe Script","Brush Script MT","Lucida Handwriting",cursive;font-weight:400;letter-spacing:0;line-height:1.3;font-size:clamp(26px,7.4vw,46px)}body[data-look=script] #scn.scroll .w{--text:#fff1d0;--dim:#ffffff2e}
+body[data-look=cinema] #scn.scroll p{font-family:"Cinzel",Georgia,serif;font-size:clamp(20px,5.4vw,36px);font-weight:500;text-transform:uppercase;letter-spacing:.16em;line-height:1.25}
+body[data-look=synth] #scn.scroll p{font-family:"Audiowide",sans-serif;font-style:italic;text-transform:uppercase;letter-spacing:.03em;font-weight:400;font-size:clamp(22px,5.8vw,38px)}body[data-look=synth] #scn.scroll .w{--dim:#ffffff30;text-shadow:0 .05em 0 #ff3d81,0 .1em 0 #5b1a86}
+body[data-look=script] #scn.scroll p{font-family:"Caveat","Segoe Script",cursive;font-weight:700;letter-spacing:0;line-height:1.15;font-size:clamp(32px,9vw,58px)}body[data-look=script] #scn.scroll .w{--text:#fff1d0;--dim:#ffffff2e}
 body[data-look=news] #stage{background:#e9e1cc radial-gradient(#0000001a 1px,#0000 1.3px) 0 0/4px 4px;box-shadow:inset 0 0 12vh #7a5c2a66}
 body[data-scene="1"][data-look=news] #scn.scroll{display:flex;flex-direction:column;-webkit-mask-image:none;mask-image:none;padding:0 4%}
 body[data-look=news] .mast{flex:none;text-align:center;color:#111;border-top:3px double #111;border-bottom:1px solid #111;padding:.1em 0 .15em;margin-bottom:.2em}
-body[data-look=news] .mast b{display:block;font:400 clamp(22px,6vw,34px)/1.05 "Old English Text MT","UnifrakturCook","Times New Roman",Georgia,serif;letter-spacing:.02em}
-body[data-look=news] .mast small{display:block;font:600 clamp(8px,1.9vw,11px)/1.3 Georgia,serif;text-transform:uppercase;letter-spacing:.12em;border-top:1px solid #111;margin-top:.15em;padding-top:.15em}
+body[data-look=news] .mast b{display:block;font:700 clamp(24px,6.6vw,38px)/1.05 "UnifrakturCook","Old English Text MT",serif;letter-spacing:.02em}
+body[data-look=news] .mast small{display:block;font:700 clamp(8px,1.9vw,11px)/1.3 "Old Standard TT",Georgia,serif;text-transform:uppercase;letter-spacing:.12em;border-top:1px solid #111;margin-top:.15em;padding-top:.15em}
 body[data-scene="1"][data-look=news] #scn.scroll .vp{flex:1;min-height:0;height:auto;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 12%,#000 80%,transparent)}
-body[data-look=news] #scn.scroll p{font-family:Georgia,"Times New Roman",serif;font-weight:700;text-align:justify;hyphens:auto;font-size:clamp(19px,4.8vw,28px);line-height:1.2;letter-spacing:0;margin:.3em 0;padding-bottom:.3em;border-bottom:1px solid #1113}
+body[data-look=news] #scn.scroll p{font-family:"Playfair Display",Georgia,serif;font-weight:800;text-align:justify;hyphens:auto;font-size:clamp(19px,4.8vw,28px);line-height:1.2;letter-spacing:0;margin:.3em 0;padding-bottom:.3em;border-bottom:1px solid #1113}
 body[data-look=news] #scn.scroll p:first-letter{font-size:1.5em;line-height:.8}
 body[data-look=news] #scn.scroll p.on{border-bottom:2px solid #111}body[data-look=news] #scn.scroll .w{--text:#141414;--dim:#14141438}
 /* spotlight as a scrolling list: dark room, the sung line is lit */
@@ -92,17 +95,17 @@ body[data-look=spot] #scn.scroll .w{--text:#fff6d8;--dim:#ffffff26}
 body[data-look=ransom] #scn.scroll p{font-size:clamp(22px,5.6vw,38px);line-height:1.55;text-align:center}
 body[data-look=ransom] #scn.scroll .w{-webkit-text-fill-color:#111;color:#111;background-image:none;-webkit-background-clip:border-box;background-clip:border-box;padding:.02em .22em .06em;margin-right:.1em;border-radius:.06em;box-shadow:0 .08em .18em #0009;rotate:calc((var(--n)*37 % 9 - 4) * 1deg);opacity:calc(.3 + var(--p)*3);transition:opacity .2s}
 body[data-look=ransom] #scn.scroll p.on .w{opacity:calc(.3 + var(--p)*3);box-shadow:0 .08em .18em #0009,0 0 calc(var(--p)*.9em) calc(var(--p)*.12em) #ffe9a8aa}
-body[data-look=ransom] #scn.scroll .w:nth-child(5n+1){background-color:#f4ecd8;font-family:Georgia,serif;font-style:italic;font-weight:700}
-body[data-look=ransom] #scn.scroll .w:nth-child(5n+2){background-color:#ffd84d;font-family:Impact,"Arial Narrow",sans-serif;font-weight:400;text-transform:uppercase}
-body[data-look=ransom] #scn.scroll .w:nth-child(5n+3){background-color:#fff;font-family:"Courier New",monospace;font-weight:700}
-body[data-look=ransom] #scn.scroll .w:nth-child(5n+4){background-color:#ff8fa3;font-family:"Arial Black",Arial,sans-serif;font-weight:900}
-body[data-look=ransom] #scn.scroll .w:nth-child(5n){background-color:#9fd8ff;font-family:"Trebuchet MS",sans-serif;font-weight:800;text-transform:lowercase}
+body[data-look=ransom] #scn.scroll .w:nth-child(5n+1){background-color:#f4ecd8;font-family:"Playfair Display",Georgia,serif;font-style:italic;font-weight:700}
+body[data-look=ransom] #scn.scroll .w:nth-child(5n+2){background-color:#ffd84d;font-family:"Anton",Impact,sans-serif;font-weight:400;text-transform:uppercase}
+body[data-look=ransom] #scn.scroll .w:nth-child(5n+3){background-color:#fff;font-family:"Special Elite","Courier New",monospace;font-weight:400}
+body[data-look=ransom] #scn.scroll .w:nth-child(5n+4){background-color:#ff8fa3;font-family:"Archivo Black","Arial Black",sans-serif;font-weight:400}
+body[data-look=ransom] #scn.scroll .w:nth-child(5n){background-color:#9fd8ff;font-family:"Permanent Marker","Trebuchet MS",sans-serif;font-weight:400;text-transform:lowercase}
 body[data-look=sub] #scn.scroll p{font-size:clamp(20px,5.2vw,32px);font-weight:600;letter-spacing:0;line-height:1.35;margin:.5em 0}
 body[data-look=sub] #scn.scroll p.on{background:#000c;border-radius:.3em;padding:.15em .5em;box-shadow:0 0 0 1px #ffffff22}
 body[data-look=sub] #scn.scroll .w{--text:#fff;--dim:#ffffff44;text-shadow:0 1px 3px #000}
 body[data-look=chalk] #scn.scroll p{font-family:"Chalkduster","Segoe Print","Bradley Hand",casual,"Comic Sans MS",cursive;font-weight:400;letter-spacing:.03em;line-height:1.3;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -7 4.7'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -9 5.2'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");-webkit-mask-size:180px 180px;mask-size:180px 180px}body[data-look=chalk] #scn.scroll .w{--text:#fffdf2;--dim:#fffdf233;text-shadow:0 0 1px #fff8,.02em .02em 0 #fff3;rotate:calc((var(--n)*37 % 5 - 2) * .8deg);translate:0 calc((var(--n)*53 % 5 - 2) * .02em)}
-body[data-look=arcade] #scn.scroll p{font-family:ui-monospace,Consolas,"Courier New",monospace;font-weight:900;text-transform:uppercase;letter-spacing:.08em;font-size:clamp(22px,6.4vw,40px)}body[data-look=arcade] #scn.scroll .w{--text:#ffe14d;--dim:#ffe14d2e;text-shadow:.06em .06em 0 #ff2bd6}
-body[data-look=blue] #scn.scroll p{font-family:ui-monospace,Consolas,"Courier New",monospace;font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(22px,6.4vw,40px)}body[data-look=blue] #scn.scroll .w{--text:#e8f6ff;--dim:#8fc4ff40}
+body[data-look=arcade] #scn.scroll p{font-family:"Silkscreen",ui-monospace,monospace;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:clamp(22px,6.4vw,40px)}body[data-look=arcade] #scn.scroll .w{--text:#ffe14d;--dim:#ffe14d2e;text-shadow:.06em .06em 0 #ff2bd6}
+body[data-look=blue] #scn.scroll p{font-family:"Share Tech Mono",ui-monospace,monospace;font-weight:400;text-transform:uppercase;letter-spacing:.06em;font-size:clamp(22px,6.4vw,40px)}body[data-look=blue] #scn.scroll .w{--text:#e8f6ff;--dim:#8fc4ff40}
 body[data-look=spotify] #sc{font-weight:800;letter-spacing:-.03em}body[data-look=spotify] .sl{opacity:.45;font-size:clamp(20px,5.4vw,30px)}
 /* ---------- more stage looks (tap the look button in the middle of the top row to cycle) ---------- */
 /* each word keeps its own --p (0..1, how much of it is sung) and --n (its position in the line); everything below is driven by those two numbers */
@@ -116,7 +119,7 @@ body[data-look=glitch] #sc.in .w{animation:glIn .55s steps(1) both;animation-del
 @keyframes gl{0%,90%,100%{translate:0;--gs:2px}91%{translate:-.035em 0;--gs:7px}93%{translate:.04em -.015em;--gs:-7px}95%{translate:0;--gs:3px}}
 /* Typewriter: terminal green, left aligned, every word is typed out letter by letter as it is sung */
 body[data-look=type] #stage{text-align:left;background:#05090a}body[data-look=type] #sglow,body[data-look=type] #sg{display:none}body[data-look=type] #sft{text-align:left;padding-left:6px}
-body[data-look=type] #sc{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;letter-spacing:0;text-transform:none;color:#7CFF9B}
+body[data-look=type] #sc{font-family:"Special Elite",ui-monospace,monospace;font-weight:400;letter-spacing:0;text-transform:none;color:#7CFF9B}
 body[data-look=type] #sc:before{content:"> ";color:var(--accent)}
 body[data-look=type] #sc .w,body[data-look=type] #sc.in .w{animation:none;background:none;-webkit-text-fill-color:#7CFF9B;color:#7CFF9B;clip-path:inset(-.2em calc((1 - var(--p))*100%) -.2em 0)}
 body[data-look=type] #sbars{opacity:.18}
@@ -138,19 +141,19 @@ body[data-look=synth] #stage{background:linear-gradient(#150a2e,#3a0f5c 58%,#ff3
 body[data-look=synth] #stage:after{content:"";position:absolute;left:50%;bottom:-22vh;width:62vh;height:62vh;margin-left:-31vh;border-radius:50%;background:linear-gradient(#ffd34d,#ff3d81);opacity:.4;pointer-events:none}
 body[data-look=synth] #sc{font-style:italic;text-transform:uppercase;letter-spacing:.03em;font-weight:900}body[data-look=synth] #sc .w{--dim:#ffffff30;text-shadow:0 .05em 0 #ff3d81,0 .1em 0 #5b1a86}
 body[data-look=script] #stage{background:#14110f}body[data-look=script] #sglow,body[data-look=script] #sg,body[data-look=script] #sbars{display:none}
-body[data-look=script] #sc{font-family:"Segoe Script","Brush Script MT","Lucida Handwriting",cursive;font-weight:400;letter-spacing:0;line-height:1.3;font-size:calc(clamp(30px,9.6vw,58px)*var(--sf,1))}body[data-look=script] #sc .w{--text:#fff1d0;--dim:#ffffff2e}
+body[data-look=script] #sc{font-family:"Caveat","Segoe Script",cursive;font-weight:700;letter-spacing:0;line-height:1.15;font-size:calc(clamp(38px,11.5vw,70px)*var(--sf,1))}body[data-look=script] #sc .w{--text:#fff1d0;--dim:#ffffff2e}
 body[data-look=news] #stage{background:#ece5d3}body[data-look=news] #sglow,body[data-look=news] #sg,body[data-look=news] #sbars{display:none}
-body[data-look=news] #sc{font-family:Georgia,"Times New Roman",serif;font-weight:900;text-transform:uppercase;letter-spacing:-.01em;line-height:1.05;border-top:.07em solid #111;border-bottom:.07em solid #111;padding:.22em 0;font-size:calc(clamp(30px,9.4vw,60px)*var(--sf,1))}
+body[data-look=news] #sc{font-family:"Playfair Display",Georgia,serif;font-weight:800;text-transform:uppercase;letter-spacing:-.01em;line-height:1.05;border-top:.07em solid #111;border-bottom:.07em solid #111;padding:.22em 0;font-size:calc(clamp(30px,9.4vw,60px)*var(--sf,1))}
 body[data-look=news] #sc .w{--text:#111;--dim:#11111130}body[data-look=news] .sl{color:#1119}body[data-look=news] #sft,body[data-look=news] #sft b{color:#222}body[data-look=news] .sbtn{color:#111;text-shadow:none}
 body[data-look=chalk] #stage{background:radial-gradient(ellipse 60% 30% at 30% 25%,#ffffff0d,#0000),radial-gradient(ellipse 50% 25% at 75% 70%,#ffffff0a,#0000),radial-gradient(ellipse 80% 14% at 50% 92%,#ffffff12,#0000),#25402f;box-shadow:inset 0 0 14vh #000a,inset 0 0 0 .9vh #6b4a2b,inset 0 0 0 1.2vh #3b2814}body[data-look=chalk] #sglow,body[data-look=chalk] #sg,body[data-look=chalk] #sbars{display:none}
 body[data-look=chalk] #sc{font-family:"Chalkboard SE","Comic Sans MS","Marker Felt",cursive;font-weight:700;letter-spacing:.01em}body[data-look=chalk] #sc .w{--text:#f6f3e8;--dim:#f6f3e82e}body[data-look=chalk] .sl{color:#c6d3c8}
 body[data-look=arcade] #stage{background:#07070d}body[data-look=arcade] #sglow,body[data-look=arcade] #sg{display:none}
 body[data-look=arcade] #stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 3px,#0000002e 3px 4px)}
-body[data-look=arcade] #sc{font-family:ui-monospace,Consolas,"Courier New",monospace;font-weight:900;text-transform:uppercase;letter-spacing:.08em;font-size:calc(clamp(26px,8vw,52px)*var(--sf,1))}body[data-look=arcade] #sc .w{--text:#ffe14d;--dim:#ffe14d2e;text-shadow:.06em .06em 0 #ff2bd6}
+body[data-look=arcade] #sc{font-family:"Silkscreen",ui-monospace,monospace;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:calc(clamp(26px,8vw,52px)*var(--sf,1))}body[data-look=arcade] #sc .w{--text:#ffe14d;--dim:#ffe14d2e;text-shadow:.06em .06em 0 #ff2bd6}
 body[data-look=sub] #stage{background:#000}body[data-look=sub] #sglow,body[data-look=sub] #sg,body[data-look=sub] #sbars{display:none}body[data-look=sub] #sin{margin-bottom:0}
 body[data-look=sub] #sc{font-size:calc(clamp(20px,5.2vw,34px)*var(--sf,1));font-weight:600;letter-spacing:0;line-height:1.3}body[data-look=sub] #sc .w{--text:#fff;--dim:#ffffff66;text-shadow:0 1px 3px #000}body[data-look=sub] .sl{display:none}
 body[data-look=blue] #stage{background:linear-gradient(#ffffff12 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,#ffffff12 1px,transparent 1px) 0 0/28px 28px,#0b2a4a}body[data-look=blue] #sglow,body[data-look=blue] #sg{display:none}
-body[data-look=blue] #sc{font-family:ui-monospace,Consolas,"Courier New",monospace;font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:calc(clamp(26px,8vw,50px)*var(--sf,1))}body[data-look=blue] #sc .w{--text:#e8f6ff;--dim:#8fc4ff40}
+body[data-look=blue] #sc{font-family:"Share Tech Mono",ui-monospace,monospace;font-weight:400;text-transform:uppercase;letter-spacing:.06em;font-size:calc(clamp(26px,8vw,50px)*var(--sf,1))}body[data-look=blue] #sc .w{--text:#e8f6ff;--dim:#8fc4ff40}
 /* ---------- genre looks 2: every one has its own scene and its own motion (only transform / opacity move; low-power mode plays each once) */
 body[data-look=love] #stage{background:radial-gradient(circle at 50% 125%,#ff7aa8,#7a1745 55%,#2a0a1c)}body[data-look=love] #sglow,body[data-look=love] #sg,body[data-look=love] #sbars{display:none}body[data-look=love] #sin{margin-bottom:0}body[data-look=love] #scn{height:100%}body[data-scene="1"] #scn.love{display:flex;align-items:center;justify-content:center;position:relative}
 body[data-look=love] .sl{color:#ffc4d6}
@@ -159,7 +162,7 @@ body[data-look=love] .sl{color:#ffc4d6}
 @keyframes lvBeat{0%,100%{transform:scale(1)}14%{transform:scale(1.1)}28%{transform:scale(1)}42%{transform:scale(1.07)}56%{transform:scale(1)}}
 #scn.love .hb{position:absolute;bottom:-8vh;font-size:var(--s);color:#ff9fc0;opacity:0;animation:lvUp var(--d) linear infinite;animation-delay:var(--l);pointer-events:none}
 @keyframes lvUp{0%{opacity:0;transform:translateY(0)}15%{opacity:.55}100%{opacity:0;transform:translateY(-62vh) rotate(18deg)}}
-#scn.love .lt{position:relative;max-width:92%;text-align:center;font:italic 400 clamp(26px,7vw,50px)/1.4 Georgia,"Times New Roman",serif}
+#scn.love .lt{position:relative;max-width:92%;text-align:center;font:700 clamp(32px,8.6vw,60px)/1.3 "Dancing Script","Brush Script MT",cursive}
 #scn.love .lt .w{--text:#fff;--dim:#ffffff55;opacity:calc(.3 + var(--p)*.7);transform:translateY(calc((1 - var(--p))*-.4em)) rotate(calc((1 - var(--p))*-9deg))}
 body[data-look=lofi] #stage{background:linear-gradient(#2b2233,#43303f 60%,#5f3d3a)}body[data-look=lofi] #sglow,body[data-look=lofi] #sg,body[data-look=lofi] #sbars{display:none}body[data-look=lofi] #sin{margin-bottom:0}body[data-look=lofi] #scn{height:100%}body[data-scene="1"] #scn.lofi{display:flex;align-items:center;justify-content:center;position:relative}
 body[data-look=lofi] .sl{color:#d9b99f}
@@ -175,7 +178,7 @@ body[data-look=goth] .sl{color:#a56a6f}
 #scn.goth .cd b{position:absolute;left:50%;top:-4.2vh;width:1.8vh;height:3.8vh;translate:-50% 0;border-radius:50%/62% 62% 38% 38%;background:radial-gradient(#fff6c8 20%,#ffb02e 55%,#e2531b);box-shadow:0 0 2.4vh #ff8a1f;transform-origin:50% 100%;animation:ghFl .7s ease-in-out infinite alternate}
 #scn.goth .cd.r b{animation-duration:.55s;animation-delay:-.3s}
 @keyframes ghFl{from{transform:scale(1,.9) skewX(-5deg);opacity:.9}to{transform:scale(.9,1.12) skewX(6deg);opacity:1}}
-#scn.goth .lt{position:relative;max-width:62%;text-align:center;font:700 clamp(22px,5.6vw,40px)/1.55 "Palatino Linotype",Georgia,serif;font-variant:small-caps;letter-spacing:.06em}
+#scn.goth .lt{position:relative;max-width:62%;text-align:center;font:400 clamp(28px,7vw,50px)/1.35 "Pirata One","Palatino Linotype",serif;letter-spacing:.04em}
 #scn.goth .lt .w{--text:#f3e6dd;--dim:#f3e6dd3d;position:relative}
 #scn.goth .lt .w:after{content:"";position:absolute;left:50%;top:92%;width:.1em;height:.6em;margin-left:-.05em;border-radius:0 0 .1em .1em;background:linear-gradient(#a3121f,#5d0912);transform-origin:50% 0;transform:scaleY(var(--p))}
 body[data-look=tropic] #stage{background:linear-gradient(#2a1a5e,#d6336c 48%,#ff9d3c 78%)}body[data-look=tropic] #sglow,body[data-look=tropic] #sg,body[data-look=tropic] #sbars{display:none}body[data-look=tropic] #sin{margin-bottom:0}body[data-look=tropic] #scn{height:100%}body[data-scene="1"] #scn.tropic{display:flex;align-items:center;justify-content:center;position:relative}
@@ -185,7 +188,7 @@ body[data-look=tropic] .sl{color:#ffe9c9}
 #scn.tropic .wv.b{--c:#095a74;height:17%;background-size:12vh 4vh,100% 100%;animation:trB 7s linear infinite}
 @keyframes trA{to{transform:translateX(-9vh)}}@keyframes trB{from{transform:translateX(-12vh)}to{transform:none}}
 #scn.tropic .wv.a{--c:#0b7a95}
-#scn.tropic .lt{position:relative;z-index:1;max-width:92%;text-align:center;font:800 clamp(24px,6.4vw,46px)/1.55 "Trebuchet MS",Verdana,sans-serif}
+#scn.tropic .lt{position:relative;z-index:1;max-width:92%;text-align:center;font:400 clamp(26px,7vw,50px)/1.5 "Pacifico","Trebuchet MS",sans-serif}
 #scn.tropic .lt .w{--text:#fff;--dim:#ffffff55;text-shadow:0 .05em 0 #0004;animation:trBob 3.2s ease-in-out infinite;animation-delay:calc(var(--n)*-.4s)}
 @keyframes trBob{50%{transform:translateY(-.14em)}}
 body[data-look=snow] #stage{background:linear-gradient(#0a1c36,#1b3b66)}body[data-look=snow] #sglow,body[data-look=snow] #sg,body[data-look=snow] #sbars{display:none}body[data-look=snow] #sin{margin-bottom:0}body[data-look=snow] #scn{height:100%}body[data-scene="1"] #scn.snow{display:flex;align-items:center;justify-content:center;position:relative}
@@ -196,7 +199,7 @@ body[data-look=snow] .sl{color:#cfe0f5}
 #scn.snow .lb{position:absolute;width:3.2vh;height:4.2vh;margin-left:-1.6vh;border-radius:50% 50% 45% 45%/40% 40% 60% 60%;background:#3a4a66;transition:background .25s,box-shadow .25s}
 #scn.snow .lb.on{background:var(--c);box-shadow:0 0 2.2vh var(--c)}
 #scn.snow .pile{position:absolute;left:0;right:0;bottom:0;height:5vh;background:radial-gradient(circle at 50% 100%,#fff 0 60%,#0000 61%) 0 0/9vh 5vh repeat-x}
-#scn.snow .lt{position:relative;margin-top:14vh;max-width:92%;text-align:center;font:700 clamp(26px,6.8vw,48px)/1.4 Georgia,"Times New Roman",serif}
+#scn.snow .lt{position:relative;margin-top:14vh;max-width:92%;text-align:center;font:700 clamp(32px,8.2vw,58px)/1.25 "Mountains of Christmas",Georgia,serif}
 #scn.snow .lt .w{--text:#fff;--dim:#ffffff45;text-shadow:0 .05em 0 #0a1c3699}
 body[data-look=gold] #stage{background:radial-gradient(#1f180b,#0b0906 75%);box-shadow:inset 0 0 0 .5vh #b8934a,inset 0 0 0 1.1vh #0b0906,inset 0 0 0 1.4vh #b8934a}body[data-look=gold] #sglow,body[data-look=gold] #sg,body[data-look=gold] #sbars{display:none}body[data-look=gold] #sin{margin-bottom:0}body[data-look=gold] #scn{height:100%}body[data-scene="1"] #scn.gold{display:flex;align-items:center;justify-content:center;position:relative}
 body[data-look=gold] .sl{color:#b8934a}
@@ -204,7 +207,7 @@ body[data-scene="1"] #scn.gold{flex-direction:column;gap:2.4vh}
 #scn.gold .orn{display:flex;align-items:center;justify-content:center;gap:1.4vh;width:70%;color:#b8934a;font-size:2.6vh}
 #scn.gold .orn i{flex:1;height:1px;background:linear-gradient(90deg,#0000,#b8934a);transform-origin:100% 50%}#scn.gold .orn i+b+i{background:linear-gradient(90deg,#b8934a,#0000);transform-origin:0 50%}
 #scn.gold .orn.go i{animation:gdGrow .9s cubic-bezier(.2,.7,.2,1) both}@keyframes gdGrow{from{transform:scaleX(0)}}
-#scn.gold .lt{max-width:88%;text-align:center;font:400 clamp(24px,6vw,44px)/1.4 "Palatino Linotype",Georgia,serif;letter-spacing:.08em}
+#scn.gold .lt{max-width:88%;text-align:center;font:600 clamp(28px,7vw,52px)/1.3 "Cormorant Garamond","Palatino Linotype",Georgia,serif;letter-spacing:.05em}
 #scn.gold .lt.go{animation:gdIn .8s ease-out both}@keyframes gdIn{from{opacity:0;transform:scale(.95)}}
 #scn.gold .lt .w{background-image:linear-gradient(90deg,#e3c777 0,#e3c777 calc(var(--p)*100% - 10%),#fff6cf calc(var(--p)*100%),#8a6d2f66 calc(var(--p)*100% + .5%))}
 body.lite #sc,body.lite #sc .w{animation-iteration-count:1!important}   /* low-power mode: nothing keeps moving */
@@ -252,11 +255,11 @@ body[data-look=vinyl] #sin{margin-bottom:0;margin-top:2.5vh}body[data-look=vinyl
 body[data-look=ransom] #stage{background:#1a1612 repeating-linear-gradient(45deg,#ffffff06 0 6px,#0000 6px 12px)}body[data-look=ransom] #sglow,body[data-look=ransom] #sg,body[data-look=ransom] #sbars{display:none}
 body[data-look=ransom] #sc{font-size:calc(clamp(28px,8vw,56px)*var(--sf,1));line-height:1.5}
 body[data-look=ransom] #sc .w{-webkit-text-fill-color:#111;color:#111;padding:.02em .22em .06em;margin-right:.12em;border-radius:.06em;box-shadow:0 .08em .18em #0009;rotate:calc((var(--n)*37 % 9 - 4) * 1deg);opacity:calc(.3 + var(--p)*3);transition:opacity .2s}
-body[data-look=ransom] #sc .w:nth-child(5n+1){background:#f4ecd8;font-family:Georgia,serif;font-style:italic;font-weight:700}
-body[data-look=ransom] #sc .w:nth-child(5n+2){background:#ffd84d;font-family:Impact,"Arial Narrow",sans-serif;font-weight:400;text-transform:uppercase}
-body[data-look=ransom] #sc .w:nth-child(5n+3){background:#fff;font-family:"Courier New",monospace;font-weight:700}
-body[data-look=ransom] #sc .w:nth-child(5n+4){background:#ff8fa3;font-family:"Arial Black",Arial,sans-serif;font-weight:900}
-body[data-look=ransom] #sc .w:nth-child(5n){background:#9fd8ff;font-family:"Trebuchet MS",sans-serif;font-weight:800;text-transform:lowercase}
+body[data-look=ransom] #sc .w:nth-child(5n+1){background:#f4ecd8;font-family:"Playfair Display",Georgia,serif;font-style:italic;font-weight:700}
+body[data-look=ransom] #sc .w:nth-child(5n+2){background:#ffd84d;font-family:"Anton",Impact,sans-serif;font-weight:400;text-transform:uppercase}
+body[data-look=ransom] #sc .w:nth-child(5n+3){background:#fff;font-family:"Special Elite","Courier New",monospace;font-weight:400}
+body[data-look=ransom] #sc .w:nth-child(5n+4){background:#ff8fa3;font-family:"Archivo Black","Arial Black",sans-serif;font-weight:400}
+body[data-look=ransom] #sc .w:nth-child(5n){background:#9fd8ff;font-family:"Permanent Marker","Trebuchet MS",sans-serif;font-weight:400;text-transform:lowercase}
 body[data-look=ransom] #sc.in .w{animation:slam .45s cubic-bezier(.2,.9,.3,1.2) both;animation-delay:calc(var(--n)*70ms)}
 @keyframes slam{from{scale:1.7;opacity:0}to{scale:1}}
 /* ---------- creative scenes, round 2: Spotlight, Sticky notes, Bubbles, Cassette, Flip board, Comic ---------- */
@@ -269,7 +272,7 @@ body[data-look=spot] #sc .w{background:linear-gradient(90deg,#fff6d8 calc(var(--
 /* Sticky notes: every line is a note pinned on the board; old notes stay up until their spot is needed again */
 body[data-look=sticky] #stage{background:#b98a5a radial-gradient(#0002 1px,#0000 1.5px) 0 0/9px 9px}body[data-look=sticky] #sglow,body[data-look=sticky] #sg,body[data-look=sticky] #sbars{display:none}
 body[data-look=sticky] #sin{margin-bottom:5vh}body[data-look=sticky] #scn{height:64vh}
-#scn.sticky .nt{position:absolute;width:23%;min-height:44%;padding:1.1em .6em .5em;font:700 clamp(12px,2.6vw,20px)/1.25 "Segoe Print","Bradley Hand","Comic Sans MS",cursive;text-align:left;color:#222;box-shadow:0 10px 18px #0006;rotate:var(--r);transition:scale .4s,opacity .4s;opacity:.88}
+#scn.sticky .nt{position:absolute;width:23%;min-height:44%;padding:1.1em .6em .5em;font:400 clamp(14px,3vw,23px)/1.2 "Patrick Hand","Segoe Print",cursive;text-align:left;color:#222;box-shadow:0 10px 18px #0006;rotate:var(--r);transition:scale .4s,opacity .4s;opacity:.88}
 #scn.sticky .nt.cur{scale:1.12;z-index:2;opacity:1;animation:ntIn .45s cubic-bezier(.2,.9,.3,1.25)}@keyframes ntIn{from{scale:1.7;opacity:0;translate:0 -30px}}
 #scn.sticky .nt:not(.cur) .w{--p:1}
 #scn.sticky .nt .w{background:linear-gradient(90deg,#1e1e1e calc(var(--p)*100%),#1e1e1e55 calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text;margin-right:.22em}
@@ -283,7 +286,7 @@ body[data-scene="1"] #scn.cassette{display:flex;align-items:center;justify-conte
 .cas:before,.cas:after{content:"";position:absolute;bottom:3.5%;width:3.4%;aspect-ratio:1;border-radius:50%;background:#101014}.cas:before{left:3.5%}.cas:after{right:3.5%}
 .cas .lab{position:absolute;left:6%;right:6%;top:7%;height:52%;background:#f3ecd8;border-radius:2.5%;border-top:.5em solid var(--accent);display:flex;align-items:center;justify-content:center;padding:.3em .8em;box-shadow:inset 0 -4px 0 #0001}
 .cas .lab small{position:absolute;left:.9em;top:.25em;font:800 .5em system-ui;letter-spacing:.14em;color:#0006}
-.cas .txt{font:700 1em/1.2 "Segoe Print","Bradley Hand","Comic Sans MS",cursive;color:#2a2622;text-align:center}
+.cas .txt{font:700 1.15em/1.15 "Caveat","Segoe Print",cursive;color:#2a2622;text-align:center}
 .cas .txt .w{background:linear-gradient(90deg,#2a2622 calc(var(--p)*100%),#2a262259 calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text}
 .cas .win{position:absolute;left:21%;right:21%;bottom:8%;height:25%;border-radius:999px;background:#0e0e12;box-shadow:inset 0 0 0 3px #555;display:flex;justify-content:space-between;align-items:center;padding:0 5%}
 .cas .win u{width:2.7em;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#101014 0 22%,#0000 23%),conic-gradient(#e8e8e8 0 12%,#2a2a30 12% 25%,#e8e8e8 25% 37%,#2a2a30 37% 50%,#e8e8e8 50% 62%,#2a2a30 62% 75%,#e8e8e8 75% 87%,#2a2a30 87%);animation:spin 2.2s linear infinite}.cas .win u+u{animation-duration:1.6s}
@@ -349,6 +352,8 @@ body[data-m=amb] #sft{position:absolute;left:0;right:0;margin:0;bottom:calc(50vh
 @media (orientation:landscape){#app,#stage{padding-left:max(calc(max(env(safe-area-inset-left),env(safe-area-inset-right)) + 30px),92px);padding-right:max(calc(max(env(safe-area-inset-left),env(safe-area-inset-right)) + 30px),92px)}}   /* the front camera sits at the left or the right edge when the phone is on its side: keep every lyric clear of it, whichever way it is turned */
 @media (max-height:520px){.sl{margin:6px 0}#sin{margin-bottom:17vh}#sbars{height:16vh}#sft{margin-top:calc(max(env(safe-area-inset-top),10px) + 44px)}}
 #sgo{width:42px;height:42px;border-radius:50%;font-size:22px}#sgo svg{width:20px;height:20px}
+body[data-look=comic] #sc{font-family:"Bangers","Comic Sans MS",cursive;font-weight:400;letter-spacing:.04em}
+body[data-look=chalk] #scn.scroll p{font-family:"Gloria Hallelujah","Schoolbell",cursive}
 </style></head><body data-m="flow">
 <div id="glow"></div><div id="shade"></div>
 <div id="app">
@@ -558,6 +563,7 @@ const scroller=head=>({line(k,cur){const s=scn();
   this.k=k;const e=this.ps[k];this.w=e?[...e.children]:[];if(e)e.classList.add("on");
   const ch=this.vp.clientHeight,y=e?Math.min(Math.max(e.offsetTop-ch*.3,e.offsetTop+e.offsetHeight-ch*.74),e.offsetTop-ch*.24):0,l=this.lst;if(this.first){l.style.transition="none";this.first=false;l.style.transform=`translate3d(0,${-y}px,0)`;void l.offsetWidth;l.style.transition=""}else l.style.transform=`translate3d(0,${-y}px,0)`},
  prog(sp){spP(this.w||[],sp)}});
+document.fonts&&(document.fonts.onloadingdone=()=>{if(SCENE&&SCENE.n!=null&&curMode!=="flow"){SCENE.n=-1;fillStage()}});
 ["spotify","classic","poster","aurora","cinema","synth","script","chalk","arcade","blue","ransom","sub","spot"].forEach(n=>SC[n]=scroller());
 SC.news=scroller(()=>`<div class="mast"><b>The Lyric Times</b><small>${new Date().toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric",year:"numeric"})} · Late edition · Price: one song</small></div>`);
 function pickScene(n){$("#scn").innerHTML="";$("#scn").className="";SCENE=SC[n]||null;body.dataset.scene=SCENE&&!SCENE.ov?"1":"0";if(!SCENE||SCENE.ov){$("#scn").innerHTML="";$("#scn").className=""}else if(curMode!=="flow")fillStage()}
