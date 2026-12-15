@@ -485,7 +485,9 @@ function analyse(){const cnt={};L.forEach(l=>{const n=norm(l[1]);if(n.length>=6)
     for(let k=i;k<=j;k++){run[k]=(j>i||long);runEnd[k]=j}i=j+1}
   $("#lyr").innerHTML=L.map((l,i)=>`<p data-i="${i}" class="${ch[i]?"ch":""}">${wordsHTML(l[1])}</p>`).join("")}
 const timing=k=>{const w=L[k][1].trim().split(/\s+/).filter(Boolean),wt=(w.length?w:["♪"]).map(x=>x.length+1),tot=wt.reduce((a,b)=>a+b,0);let c=0;return wt.map(x=>(c+=x)/tot)};
-function setProg(spans,k,te){const a=L[k][0],b=L[k+1]?L[k+1][0]:a+4,d=Math.min(Math.max(b-a-.2,.8),7),f=Math.min(1,Math.max(0,(te-a)/d)),c=W[k]||(W[k]=timing(k));
+function setProg(spans,k,te){const wt=L[k][2];
+  if(wt&&wt.length===spans.length){const r=te-L[k][0];for(let j=0;j<spans.length;j++){const q=Math.round(Math.min(1,Math.max(0,(r-wt[j][0])/Math.max(.08,wt[j][1]-wt[j][0])))*25)/25;if(spans[j]._v!==q){spans[j]._v=q;spans[j].style.setProperty("--p",q)}}return}   // real word-by-word timing from the lyric source
+  const a=L[k][0],b=L[k+1]?L[k+1][0]:a+4,d=Math.min(Math.max(b-a-.2,.8),7),f=Math.min(1,Math.max(0,(te-a)/d)),c=W[k]||(W[k]=timing(k));
   for(let j=0;j<spans.length&&j<c.length;j++){const lo=j?c[j-1]:0,s=Math.round(Math.min(1,Math.max(0,(f-lo)/(c[j]-lo)))*25)/25;   // 25 steps per word: smooth to the eye, 4x fewer text repaints
     if(spans[j]._v!==s){spans[j]._v=s;spans[j].style.setProperty("--p",s)}}}
 async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=false;noLy=false;vizOff=false;vizStart(tid);$("#peek").innerHTML="";setMode("flow");
