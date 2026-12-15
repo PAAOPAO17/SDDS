@@ -166,6 +166,17 @@ body[data-look=hhboom] #scn.scroll .w,body[data-look=hhboom] #sc .w{--text:#fff1
 body[data-look=hhold] #stage{background:linear-gradient(#0000 0 78%,#0000 78%),repeating-linear-gradient(90deg,#fff 0 4.2vh,#111 4.2vh 8.4vh) bottom/100% 7vh no-repeat,linear-gradient(#e4252a 0 1.4vh,#0000 1.4vh) 0 calc(100% - 7vh)/100% 1.4vh no-repeat,radial-gradient(ellipse 70% 60% at 50% 40%,#2c2c2c,#0b0b0b)}body[data-look=hhold] #hhf{background:radial-gradient(ellipse at 50% 55%,#ffe14d,#0000 70%)}
 body[data-look=hhold] #scn.scroll p,body[data-look=hhold] #sc{font-family:"Archivo Black","Arial Black",sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.01em;transform:skewX(-8deg)}body[data-look=hhold] #scn.scroll p{font-size:clamp(24px,6.4vw,40px)}
 body[data-look=hhold] #scn.scroll .w,body[data-look=hhold] #sc .w{--text:#fff;--dim:#ffffff30;text-shadow:.05em .05em 0 #e4252a33}body[data-look=hhold] #scn.scroll p.on .w,body[data-look=hhold] #sc .w{text-shadow:.05em .05em 0 #e4252a,.1em .1em 0 #ffe14d}
+/* hip-hop twists: every sub-style has its own moving part (a layer behind the lyrics, built by hhFx) */
+#hhx{display:none;position:absolute;inset:0;pointer-events:none;overflow:hidden}body[data-look^=hh] #hhx{display:block}body.lite #hhx{display:none}
+#hhx .ring{position:absolute;left:50%;top:55%;width:62vh;height:62vh;margin:-31vh 0 0 -31vh;border:.7vh solid #ffd23f;border-radius:50%;opacity:0;will-change:transform,opacity}
+#hhx .gr{position:absolute;inset:-10% 0;background:repeating-linear-gradient(0deg,#ffffff0d 0 1px,#0000 1px 4px);animation:grn .5s steps(6) infinite}@keyframes grn{to{transform:translateY(24px)}}
+#hhx .br{position:absolute;width:5vh;height:5vh;border:0 solid #e8f4ffaa}#hhx .br.a{left:14px;top:58px;border-width:2px 0 0 2px}#hhx .br.b{right:14px;top:58px;border-width:2px 2px 0 0}#hhx .br.c{left:14px;bottom:12px;border-width:0 0 2px 2px}#hhx .br.d{right:14px;bottom:12px;border-width:0 2px 2px 0}
+#hhx .rec,#hhx .tc{position:absolute;bottom:3.4vh;font:700 12px/1 "Share Tech Mono",ui-monospace,monospace;color:#e8f4ffcc;letter-spacing:.08em}#hhx .rec{left:calc(14px + 7vh)}#hhx .rec:before{content:"";display:inline-block;width:.8em;height:.8em;border-radius:50%;background:#e11d2e;margin-right:.5em;animation:rb 1s steps(2) infinite}@keyframes rb{50%{opacity:0}}#hhx .tc{left:calc(14px + 7vh + 70px)}
+#hhx .bk{position:absolute;bottom:0;border-radius:50%;opacity:0;background:radial-gradient(circle,#ff8fd8aa,#ff8fd800 70%);animation:bk linear infinite;will-change:transform,opacity}#hhx .bk.c{background:radial-gradient(circle,#5bd0ffaa,#5bd0ff00 70%)}@keyframes bk{0%{transform:translateY(20%);opacity:0}15%{opacity:.8}100%{transform:translateY(-120vh);opacity:0}}
+#hhx .vin{position:absolute;left:3vh;top:50%;width:17vh;height:17vh;margin-top:-8vh;border-radius:50%;background:radial-gradient(circle,#c2410c 0 22%,#111 23% 26%,#0000 27%),repeating-radial-gradient(circle,#1b1b1b 0 2px,#101010 2px 4px);box-shadow:0 0 0 2px #000,0 0 2.5vh #0009;animation:spin 1.8s linear infinite}#hhx .vin:after{content:"";position:absolute;left:50%;top:50%;width:1.6vh;height:1.6vh;margin:-.8vh;border-radius:50%;background:#e8dcc2}@keyframes spin{to{transform:rotate(360deg)}}
+#hhx .vin.sc{animation:scr .32s ease-in-out}@keyframes scr{0%{transform:rotate(0)}30%{transform:rotate(-70deg)}60%{transform:rotate(40deg)}100%{transform:rotate(0)}}
+#hhx .spk{position:absolute;top:50%;width:13vh;height:13vh;margin-top:-6.5vh;border-radius:50%;background:radial-gradient(circle,#1d1d1d 0 18%,#444 19% 21%,#181818 22% 62%,#555 63% 66%,#101010 67%);box-shadow:0 0 0 .8vh #2a2a2a,0 0 0 1.2vh #e4252a;will-change:transform}#hhx .spk.l{left:3vh}#hhx .spk.r{right:3vh}
+body[data-look=hhold] #sin,body[data-look=hhboom] #sin{max-width:min(900px,calc(100vw - 38vh))}
 body[data-look=arcade] #stage{background:#07070d}body[data-look=arcade] #sglow,body[data-look=arcade] #sg{display:none}
 body[data-look=arcade] #stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 3px,#0000002e 3px 4px)}
 body[data-look=arcade] #sc{font-family:"Silkscreen",ui-monospace,monospace;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:calc(clamp(26px,8vw,52px)*var(--sf,1))}body[data-look=arcade] #sc .w{--text:#ffe14d;--dim:#ffe14d2e;text-shadow:.06em .06em 0 #ff2bd6}
@@ -641,6 +652,19 @@ function drawViz(te,now){const c=vizC||(vizC=$("#viz"));if(!c)return;if(fN%(lite
     for(let i=-14;i<=14;i++){x.beginPath();x.moveTo(cx,hz);x.lineTo(cx+i*w*.09,h);x.stroke()}
     for(let i=0;i<8;i++){const z=((i/8+te*.2*sp)%1)**2,y=hz+z*(h-hz);x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke()}}
   x.globalCompositeOperation="source-over";x.globalAlpha=1;const tg=x.createLinearGradient(0,0,0,h*.27);tg.addColorStop(0,"rgba(5,6,10,.92)");tg.addColorStop(1,"rgba(5,6,10,0)");x.fillStyle=tg;x.fillRect(0,0,w,h*.27)}
+let hhK="",hhA=-9,hhS=-1,hhFxEl={};
+function hhFx(k){const st=$("#stage");let x=$("#hhx");if(!x){x=document.createElement("div");x.id="hhx";st.prepend(x)}if(hhK===k)return;hhK=k;hhFxEl={};
+  const H={hh:'<div class="ring"></div>',hhdrill:'<div class="gr"></div><i class="br a"></i><i class="br b"></i><i class="br c"></i><span class="rec">REC</span><span class="tc">00:00:00</span>',
+   hhmel:Array.from({length:9},(_,i)=>`<i class="bk${i%2?" c":""}" style="left:${(i*11.7+4)%96}%;width:${7+i*1.7%6}vh;height:${7+i*1.7%6}vh;animation-duration:${9+i*1.3%5}s;animation-delay:-${i*1.9}s"></i>`).join(""),
+   hhboom:'<div class="vin"></div>',hhold:'<div class="spk l"></div><div class="spk r"></div>'};
+  x.innerHTML=H[k]||"";for(const e of x.children)hhFxEl[e.className.split(" ")[0]]=hhFxEl[e.className.split(" ")[0]]||e;hhFxEl.all=[...x.children]}
+function hhTick(te,beat){const k=body.dataset.look,E2=hhFxEl,sin=$("#sin"),b=Math.min(1,beat);hhFx(k);
+  if(k==="hh"){if(E2.ring){E2.ring.style.opacity=(b*.55).toFixed(2);E2.ring.style.transform="scale("+(.5+(1-b)*.9).toFixed(2)+")"}
+    sin.style.transform=b>.55?`translate(${((Math.random()-.5)*b*5).toFixed(1)}px,${((Math.random()-.5)*b*5).toFixed(1)}px)`:""}   // bass drop: the lyrics shake and a ring shoots out on each kick
+  else sin.style.transform="";
+  if(k==="hhdrill"&&E2.tc){const q=Math.floor(te);if(q!==hhS){hhS=q;const p=n=>String(n).padStart(2,"0");E2.tc.textContent=`${p(q/3600|0)}:${p(q/60%60|0)}:${p(q%60)}`}}   // surveillance cam: REC light, timecode follows the song
+  if(k==="hhboom"&&E2.vin&&act!==hhA){hhA=act;E2.vin.classList.remove("sc");void E2.vin.offsetWidth;E2.vin.classList.add("sc")}   // every new line the record gets scratched
+  if(k==="hhold"&&E2.spk){const sc="scale("+(1+b*.14).toFixed(3)+")";for(const e of hhFxEl.all)e.style.transform=sc}}   // boombox speakers thump
 function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN++;
   const now=performance.now();
   if(!lite&&lastF&&playing&&!document.hidden){const d=now-lastF;slow=d>45?Math.min(slow+1,90):Math.max(slow-1,0);if(slow>=60){liteA=1;setLite();try{localStorage.pdLite=1}catch(e){}}}lastF=now;
@@ -654,7 +678,7 @@ function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN+
     if(k>=0){const el=curMode==="flow"?E.lyr.children[k]:E.sc;if(el){setProg(el.children,k,te);if(SCENE&&curMode!=="flow")SCENE.prog(el.children)}}}
   if(curMode==="viz")drawViz(te,now);
   // music-reactive visuals (real loudness from the PC when available, a soft pulse otherwise)
-  const live=now-lvSeen<3000;beat*=.92;if(body.dataset.look.startsWith("hh")){let f=$("#hhf");if(!f){f=document.createElement("div");f.id="hhf";$("#stage").prepend(f)}f.style.opacity=(Math.min(1,beat)*.22).toFixed(2)}lvS+=((live?Math.min(1,lvRaw*3.2):.22+.14*Math.sin(te*3.1))-lvS)*.3;
+  const live=now-lvSeen<3000;beat*=.92;if(body.dataset.look.startsWith("hh")){let f=$("#hhf");if(!f){f=document.createElement("div");f.id="hhf";$("#stage").prepend(f)}f.style.opacity=(Math.min(1,beat)*.22).toFixed(2);if(!lite)hhTick(te,beat)}else if(hhK){hhK="";$("#sin").style.transform=""}lvS+=((live?Math.min(1,lvRaw*3.2):.22+.14*Math.sin(te*3.1))-lvS)*.3;
   if(fN%(lite?4:2)===0){   // visuals at 30fps, written straight to the few layers that use them (no page-wide CSS variable changes)
     E.glow.style.opacity=(.32+lvS*.45).toFixed(2);
     if(curMode==="flow"&&!lite)E.cover.style.transform="scale("+(1+beat*.018).toFixed(3)+")";
