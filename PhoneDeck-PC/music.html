@@ -406,7 +406,7 @@ if(localStorage.lm==="1")app.classList.add("lm");
 const tl=()=>{app.classList.toggle("lm");localStorage.lm=app.classList.contains("lm")?"1":"0"};
 ["#tog","#cover","#peek"].forEach(s=>$(s).onclick=tl);
 // Leaving the full-screen stage sticks: Auto style stays in the normal view until the next chorus, Stage style for the rest of the song.
-function exitStage(){if(curMode==="flow")return;if(curMode==="viz"){vizOff=true;setMode("flow");return}const s=PD.settings().lyricStyle||"auto",was=force;force=false;suppress=s==="auto"&&!was?(runEnd[act]??act):L.length;setMode("flow")}   // the top-bar button brings the stage back any time
+function exitStage(){if(curMode==="flow")return;if(curMode==="viz"&&!L.length){vizOff=true;setMode("flow");return}const s=PD.settings().lyricStyle||"auto",was=force;force=false;suppress=s==="auto"&&!was?(runEnd[act]??act):L.length;setMode("flow")}   // the top-bar button brings the stage back any time
 $("#stage").onclick=exitStage;
 const SC={};let SCENE=null;   // scene looks (filled in below)
 const LOOKS=[["classic","Classic"],["poster","Poster"],["spotify","Spotify"],["glitch","Glitch"],["type","Typewriter"],["aurora","Aurora"],["cinema","Cinema"],["chat","Messages"],["stars","Stars"],["ball","Ball"],["vinyl","Vinyl"],["ransom","Ransom"],["spot","Spotlight"],["sticky","Sticky notes"],["bubbles","Bubbles"],["cassette","Cassette"],["board","Flip board"],["comic","Comic"],["synth","Retro wave"],["script","Handwritten"],["news","Newspaper"],["chalk","Chalkboard"],["arcade","Arcade"],["sub","Subtitles"],["blue","Blueprint"],["love","Romance"],["lofi","Lo-fi"],["goth","Gothic"],["tropic","Sunset"],["snow","Christmas"],["gold","Elegant"]];
@@ -495,8 +495,9 @@ async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=fa
     sgoUpd();vibeApply(my)}
   catch(e){box.innerHTML='<p class="nl">Lyrics unavailable</p>'}}
 // ---- the "director": decides how each part of the song is shown
-function modeFor(k,te){const s=PD.settings().lyricStyle||"auto";if(!L.length)return noLy&&!vizOff&&(force||s!=="flow")?"viz":"flow";if(force&&k>=0)return"stage";if(s==="flow"||k<=suppress)return"flow";if(s==="stage")return k<0?"flow":"stage";
-  if(k<0)return te<L[0][0]-1.5?"amb":"flow";if(!L[k][1].trim())return"amb";return run[k]?"stage":"flow"}
+function modeFor(k,te){const s=PD.settings().lyricStyle||"auto";if(!L.length)return noLy&&!vizOff&&(force||s!=="flow")?"viz":"flow";if(force&&k>=0)return"stage";if(s==="flow"||k<=suppress)return"flow";const gap=k>=0&&(!L[k][1].trim()||te-L[k][0]>8&&(!L[k+1]||L[k+1][0]-te>3));   // intro, instrumental break or the outro: the visualizer, never an empty screen
+  if(s==="stage")return k<0||gap?"viz":"stage";
+  if(k<0)return te<L[0][0]-1.5?"viz":"flow";if(gap)return"viz";return run[k]?"stage":"flow"}
 function setMode(m){if(m===curMode)return;curMode=m;body.dataset.m=m;sgoUpd();if(m!=="flow"&&m!=="viz")fillStage()}
 // ---- scene looks: SCENE.line(k,cur) builds the scene when a new line starts, SCENE.prog(spans) follows the sung words (spans[j]._v = 0..1 of word j)
 const scn=()=>$("#scn");
@@ -646,11 +647,12 @@ function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN+
   const t=playing?est+(now-tEst)/1000:est,te=t+lead()+offAt(t);
   if(!drag&&fN%6===0){const pc=st.dur?t/st.dur*100:0;E.sk.value=pc*10;E.sk.style.setProperty("--p",pc.toFixed(1)+"%")}
   const sec=t|0;if(sec!==lastSec){lastSec=sec;E.tc.textContent=mmss(t);E.td.textContent=mmss(st.dur)}
-  if(!L.length){const m=modeFor(-1,0);if(m!==curMode)setMode(m);if(m==="viz")drawViz(te,now)}
+  if(!L.length){const m=modeFor(-1,0);if(m!==curMode)setMode(m)}
   if(L.length){let k=act<0?-1:act;while(k+1<L.length&&L[k+1][0]<=te)k++;while(k>=0&&L[k][0]>te)k--;
     if(k!==act)lineChange(k);
     const m=modeFor(k,te);if(m!==curMode)setMode(m);
     if(k>=0){const el=curMode==="flow"?E.lyr.children[k]:E.sc;if(el){setProg(el.children,k,te);if(SCENE&&curMode!=="flow")SCENE.prog(el.children)}}}
+  if(curMode==="viz")drawViz(te,now);
   // music-reactive visuals (real loudness from the PC when available, a soft pulse otherwise)
   const live=now-lvSeen<3000;beat*=.92;lvS+=((live?Math.min(1,lvRaw*3.2):.22+.14*Math.sin(te*3.1))-lvS)*.3;
   if(fN%(lite?4:2)===0){   // visuals at 30fps, written straight to the few layers that use them (no page-wide CSS variable changes)
