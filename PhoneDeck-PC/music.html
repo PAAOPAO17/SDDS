@@ -91,7 +91,7 @@ body[data-look=spot] #scn.scroll .w{--text:#fff6d8;--dim:#ffffff26}
 /* ransom + subtitles as scrolling lists */
 body[data-look=ransom] #scn.scroll p{font-size:clamp(22px,5.6vw,38px);line-height:1.55;text-align:center}
 body[data-look=ransom] #scn.scroll .w{-webkit-text-fill-color:#111;color:#111;background-image:none;-webkit-background-clip:border-box;background-clip:border-box;padding:.02em .22em .06em;margin-right:.1em;border-radius:.06em;box-shadow:0 .08em .18em #0009;rotate:calc((var(--n)*37 % 9 - 4) * 1deg);opacity:calc(.3 + var(--p)*3);transition:opacity .2s}
-body[data-look=ransom] #scn.scroll p.on .w{opacity:calc(.75 + var(--p)*.25)}
+body[data-look=ransom] #scn.scroll p.on .w{opacity:calc(.3 + var(--p)*3);box-shadow:0 .08em .18em #0009,0 0 calc(var(--p)*.9em) calc(var(--p)*.12em) #ffe9a8aa}
 body[data-look=ransom] #scn.scroll .w:nth-child(5n+1){background-color:#f4ecd8;font-family:Georgia,serif;font-style:italic;font-weight:700}
 body[data-look=ransom] #scn.scroll .w:nth-child(5n+2){background-color:#ffd84d;font-family:Impact,"Arial Narrow",sans-serif;font-weight:400;text-transform:uppercase}
 body[data-look=ransom] #scn.scroll .w:nth-child(5n+3){background-color:#fff;font-family:"Courier New",monospace;font-weight:700}
@@ -321,8 +321,8 @@ body[data-flow=focus] #lyr p.on{font-size:clamp(30px,9vw,46px);font-weight:900;o
 #sty #flook{margin-left:2px;padding-left:12px;position:relative;white-space:nowrap;opacity:.8}#sty #flook:before{content:'';position:absolute;left:0;top:25%;height:50%;width:1px;background:#ffffff22}
 #stage{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;opacity:0;pointer-events:none;transform:scale(1.08);
  transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.2,1);padding:max(env(safe-area-inset-top),20px) 26px max(env(safe-area-inset-bottom),20px)}
-body[data-m=stage] #stage,body[data-m=amb] #stage{opacity:1;pointer-events:auto;transform:none}
-body[data-m=stage] #app,body[data-m=amb] #app{opacity:0;transform:scale(.94);pointer-events:none}
+body[data-m=stage] #stage,body[data-m=amb] #stage,body[data-m=viz] #stage{opacity:1;pointer-events:auto;transform:none}
+body[data-m=stage] #app,body[data-m=amb] #app,body[data-m=viz] #app{opacity:0;transform:scale(.94);pointer-events:none}
 body.lite #sg,body.lite #sbars,body.lite #shade{display:none}body.lite *{transition-duration:0s!important}
 #sglow{position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,var(--accent),transparent 62%);opacity:.16;will-change:opacity}
 #sin{position:relative;width:100%;max-width:900px;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;margin-bottom:24vh}
@@ -341,6 +341,7 @@ body.lite #sg,body.lite #sbars,body.lite #shade{display:none}body.lite *{transit
  color:#fff;background:none;border:0;opacity:.5;font:600 13px system-ui;letter-spacing:.04em;text-shadow:0 1px 5px #000a;transition:opacity .2s,transform .15s}
 .sbtn:active,.sbtn:hover{opacity:1}.sbtn:active{transform:scale(.92)}.sbtn svg{width:20px;height:20px;display:block}
 #sexit{left:max(env(safe-area-inset-left),8px)}#sdeck{right:max(env(safe-area-inset-right),8px)}
+#viz{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none}body[data-m=viz] #viz{display:block}body[data-m=viz] #sin,body[data-m=viz] #sbars,body[data-m=viz] #sglow{display:none}
 body[data-m=amb] #sin{opacity:0}body[data-m=amb] #sbars{height:46vh;opacity:.9}
 body[data-m=amb] #sft{position:absolute;left:0;right:0;margin:0;bottom:calc(50vh + 6px);font-size:18px}
 @media (orientation:portrait){
@@ -375,7 +376,7 @@ body[data-m=amb] #sft{position:absolute;left:0;right:0;margin:0;bottom:calc(50vh
  <div id="ctl"><div class="sk"><span id="tc">0:00</span><input type="range" id="sk" min="0" max="1000" value="0"><span id="td">0:00</span></div>
   <div class="bt"><button id="pv"></button><button id="pp"></button><button id="nx"></button></div></div>
 </div>
-<div id="stage"><div id="sglow"></div><div id="sbars"></div><div id="lkf"></div>
+<div id="stage"><canvas id="viz"></canvas><div id="sglow"></div><div id="sbars"></div><div id="lkf"></div>
  <button class="sbtn" id="sexit" aria-label="Exit full-screen lyrics" title="Exit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="sbtn" id="sdeck" aria-label="Back to the deck" title="Deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7M6 10v9h12v-9"/></svg></button><div class="sbtn" id="slook" data-noswipe role="slider" aria-label="Lyric look: swipe left or right"><span class="wp"></span><b class="wc"></b><span class="wn"></span></div>
  <div id="sft"><b id="sti"></b> · <span id="sar"></span></div>
  <div id="sin"><div id="sp" class="sl"></div><div id="sgrp"><div id="sg" aria-hidden="true"></div><div id="sc"></div></div><div id="scn"></div><div id="sn" class="sl"></div></div>
@@ -405,15 +406,16 @@ if(localStorage.lm==="1")app.classList.add("lm");
 const tl=()=>{app.classList.toggle("lm");localStorage.lm=app.classList.contains("lm")?"1":"0"};
 ["#tog","#cover","#peek"].forEach(s=>$(s).onclick=tl);
 // Leaving the full-screen stage sticks: Auto style stays in the normal view until the next chorus, Stage style for the rest of the song.
-function exitStage(){if(curMode==="flow")return;const s=PD.settings().lyricStyle||"auto",was=force;force=false;suppress=s==="auto"&&!was?(runEnd[act]??act):L.length;setMode("flow")}   // the top-bar button brings the stage back any time
+function exitStage(){if(curMode==="flow")return;if(curMode==="viz"){vizOff=true;setMode("flow");return}const s=PD.settings().lyricStyle||"auto",was=force;force=false;suppress=s==="auto"&&!was?(runEnd[act]??act):L.length;setMode("flow")}   // the top-bar button brings the stage back any time
 $("#stage").onclick=exitStage;
 const SC={};let SCENE=null;   // scene looks (filled in below)
 const LOOKS=[["classic","Classic"],["poster","Poster"],["spotify","Spotify"],["glitch","Glitch"],["type","Typewriter"],["aurora","Aurora"],["cinema","Cinema"],["chat","Messages"],["stars","Stars"],["ball","Ball"],["vinyl","Vinyl"],["ransom","Ransom"],["spot","Spotlight"],["sticky","Sticky notes"],["bubbles","Bubbles"],["cassette","Cassette"],["board","Flip board"],["comic","Comic"],["synth","Retro wave"],["script","Handwritten"],["news","Newspaper"],["chalk","Chalkboard"],["arcade","Arcade"],["sub","Subtitles"],["blue","Blueprint"],["love","Romance"],["lofi","Lo-fi"],["goth","Gothic"],["tropic","Sunset"],["snow","Christmas"],["gold","Elegant"]];
 const FLOWS=[["classic","Classic"],["spotify","Spotify"],["focus","Focus"]];let force=false;
 function flowLook(n){let c="classic";try{c=localStorage.pdFlow||c;if(n){c=n;localStorage.pdFlow=n}}catch(e){}const f=FLOWS.find(x=>x[0]===c)||FLOWS[0];body.dataset.flow=f[0];$("#flook").textContent=f[1]}
 $("#flook").onclick=()=>{let c="classic";try{c=localStorage.pdFlow||c}catch(e){}flowLook(FLOWS[(FLOWS.findIndex(x=>x[0]===c)+1)%FLOWS.length][0])};flowLook();
-const sgoUpd=()=>$("#sgo").style.display=curMode==="flow"&&L.length?"flex":"none";
-$("#sgo").onclick=()=>{force=true;suppress=-2};
+let noLy=false,vizOff=false,vizSt="bars",vizG="";
+const sgoUpd=()=>$("#sgo").style.display=curMode==="flow"&&(L.length||noLy)?"flex":"none";
+$("#sgo").onclick=()=>{vizOff=false;force=true;suppress=-2};
 // ---- auto style: the genre (from the PC) picks the stage look for each song; picking a look by hand turns it off
 const vibeOn=()=>{try{return localStorage.pdVibe==="1"}catch(e){return false}};let vibeLook=null;
 const GENRE=[[/christmas|xmas|holiday|noel|carol|navidad|pasko/,"snow"],[/lo-?fi|chill ?hop|study beats|sleep/,"lofi"],[/goth|dark ?wave|industrial|horror|emo|post.?punk|doom/,"goth"],[/opm|pinoy|filipino|tagalog|p-?pop|bisaya|visayan|tropical|island|surf|hawaii/,"tropic"],
@@ -482,20 +484,20 @@ const timing=k=>{const w=L[k][1].trim().split(/\s+/).filter(Boolean),wt=(w.lengt
 function setProg(spans,k,te){const a=L[k][0],b=L[k+1]?L[k+1][0]:a+4,d=Math.min(Math.max(b-a-.2,.8),7),f=Math.min(1,Math.max(0,(te-a)/d)),c=W[k]||(W[k]=timing(k));
   for(let j=0;j<spans.length&&j<c.length;j++){const lo=j?c[j-1]:0,s=Math.round(Math.min(1,Math.max(0,(f-lo)/(c[j]-lo)))*25)/25;   // 25 steps per word: smooth to the eye, 4x fewer text repaints
     if(spans[j]._v!==s){spans[j]._v=s;spans[j].style.setProperty("--p",s)}}}
-async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=false;$("#peek").innerHTML="";setMode("flow");
+async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=false;noLy=false;vizOff=false;$("#peek").innerHTML="";setMode("flow");
   box.innerHTML='<p class="nl">Finding lyrics…</p>';const my=tid;
   try{const d=await(await fetch(api+"lyrics")).json();if(my!==tid)return;key=d.key||key;syncUI();
     cv=d.curve&&d.curve.length?d.curve:null;off=0;
     if(d.synced&&d.synced.length){L=d.synced;analyse()}
     else if(d.plain){box.innerHTML=`<p class="pl">${esc(d.plain).replace(/\n/g,"<br>")}</p>`;$("#peek").innerHTML="<small>Tap to read the lyrics</small>"}
-    else box.innerHTML='<p class="nl">No lyrics found for this song</p>';
+    else{box.innerHTML='<p class="nl">No lyrics found for this song</p>';vizStart(my)}
     if(d.approx&&L.length)$("#peek").innerHTML="<small>Lyrics may be a different version.</small>";
     vibeApply(my)}
-  catch(e){box.innerHTML='<p class="nl">Lyrics unavailable</p>'}}
+  catch(e){box.innerHTML='<p class="nl">Lyrics unavailable</p>';vizStart(my)}}
 // ---- the "director": decides how each part of the song is shown
-function modeFor(k,te){const s=PD.settings().lyricStyle||"auto";if(!L.length)return"flow";if(force&&k>=0)return"stage";if(s==="flow"||k<=suppress)return"flow";if(s==="stage")return k<0?"flow":"stage";
+function modeFor(k,te){const s=PD.settings().lyricStyle||"auto";if(!L.length)return noLy&&!vizOff&&(force||s!=="flow")?"viz":"flow";if(force&&k>=0)return"stage";if(s==="flow"||k<=suppress)return"flow";if(s==="stage")return k<0?"flow":"stage";
   if(k<0)return te<L[0][0]-1.5?"amb":"flow";if(!L[k][1].trim())return"amb";return run[k]?"stage":"flow"}
-function setMode(m){if(m===curMode)return;curMode=m;body.dataset.m=m;sgoUpd();if(m!=="flow")fillStage()}
+function setMode(m){if(m===curMode)return;curMode=m;body.dataset.m=m;sgoUpd();if(m!=="flow"&&m!=="viz")fillStage()}
 // ---- scene looks: SCENE.line(k,cur) builds the scene when a new line starts, SCENE.prog(spans) follows the sung words (spans[j]._v = 0..1 of word j)
 const scn=()=>$("#scn");
 SC.chat={line(k,cur){const s=scn();s.className="chat";const o=this.cur;if(o&&o._t){clearTimeout(o._t);o._t=0;o.innerHTML=o._h}
@@ -590,12 +592,41 @@ function lineChange(k){const box=E.lyr,ps=box.children,o=ps[act];if(o)for(const 
 // ---- one animation loop drives the clock, lyrics and visuals
 let lastF=0,slow=0,lite=0,liteA=0;try{liteA=+localStorage.pdLite||0}catch(e){}
 const setLite=()=>{lite=liteA||(window.uiMode&&uiMode()==="minimal")?1:0;body.classList.toggle("lite",!!lite)};setLite();document.addEventListener("pduimode",setLite);
+// ---- songs with no lyrics: a visualizer picked by the song's genre (energy decides when the genre is unknown) and driven by the real loudness from the PC
+const VZ=[[/electronic|edm|house|techno|trance|dubstep|dance|hip.?hop|rap|trap|drill|bass/,"rings"],[/rock|metal|punk|grunge|hardcore|emo|industrial/,"spikes"],
+ [/jazz|blues|classical|ambient|chill|lo-?fi|new age|instrumental|meditation|sleep|soul|r&b|rnb|acoustic|folk|country|ballad|piano|orchestra|soundtrack/,"wave"],
+ [/pop|disco|funk|reggae|latin|opm|pinoy|k-?pop|j-?pop|indie|alternative|reggaeton|salsa/,"led"]];
+async function vizStart(my){noLy=true;vizSt="bars";vizG="";vizT=0;sgoUpd();
+  try{vizG=((await(await fetch(api+"vibe")).json()).genre||"").toLowerCase()}catch(e){}
+  if(my!==tid)return;const g=VZ.find(x=>x[0].test(vizG));if(g)vizSt=g[1];else vizG=""}
+let vizT=0,vizC=null,vizX=null,vizAc="#8ab4ff",vizRg=[],vizPk=[],vizB=0;
+function drawViz(te,now){const c=vizC||(vizC=$("#viz"));if(!c)return;const lt=lite?4:2;if(fN%lt)return;
+  const w=innerWidth,h=innerHeight;if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+  const x=vizX||(vizX=c.getContext("2d")),en=Math.min(1,lvAvg*3.2);
+  if(fN%90===0){const a=getComputedStyle(document.body).getPropertyValue("--accent").trim();if(a)vizAc=a}
+  if(!vizG&&++vizT===260){vizSt=en>.55?"rings":en<.22?"wave":"bars"}   // no genre known: after a few seconds of listening, loud = rings, quiet = waves
+  const ac=vizAc,v=Math.min(1,lvS),sp=.6+en*1.4,cx=w/2,top=h*.2,cy=(top+h*.94)/2,R=Math.min(w,h-top)*.46;
+  x.globalCompositeOperation="source-over";x.fillStyle="rgba(0,0,0,.28)";x.clearRect(0,0,w,h);
+  x.fillStyle=ac;x.strokeStyle=ac;
+  if(vizSt==="bars"){const n=44,bw=(w-120)/n;for(let i=0;i<n;i++){const m=1-Math.abs(i-n/2)/(n/2)*.55,a=(.15+v*.75*(.5+.5*Math.sin(te*sp*4+i*.7))*(.6+.4*Math.sin(te*1.7+i*.3)))*m,bh=Math.max(4,a*(h-top)*.9);
+      vizPk[i]=Math.max(bh,(vizPk[i]||0)-3);x.globalAlpha=.9;x.beginPath();x.roundRect(60+i*bw+bw*.15,h*.94-bh,bw*.7,bh,4);x.fill();x.globalAlpha=.5;x.fillStyle="#fff";x.fillRect(60+i*bw+bw*.15,h*.94-vizPk[i]-6,bw*.7,3);x.fillStyle=ac}}
+  else if(vizSt==="rings"){if(beat>.9&&now-vizB>180){vizB=now;vizRg.push(0)}vizRg=vizRg.map(r=>r+.016*sp).filter(r=>r<1);
+    x.lineWidth=4;vizRg.forEach(r=>{x.globalAlpha=(1-r)*.8;x.beginPath();x.arc(cx,cy,R*.3+r*R*.7,0,6.283);x.stroke()});
+    x.globalAlpha=.85;x.beginPath();x.arc(cx,cy,R*(.28+v*.16+beat*.05),0,6.283);x.fill();x.globalAlpha=.25;x.lineWidth=2;x.beginPath();x.arc(cx,cy,R*(.45+v*.2),0,6.283);x.stroke()}
+  else if(vizSt==="spikes"){const n=90,t=te*sp*.6;x.lineWidth=3;x.lineCap="round";x.globalAlpha=.9;x.beginPath();
+    for(let i=0;i<n;i++){const a=i/n*6.283+t,j=.5+.5*Math.sin(i*2.3+te*sp*6)*Math.sin(i*.7+te*2),l=R*(.3+v*.5*j+beat*.12*j),r0=R*.34;x.moveTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0);x.lineTo(cx+Math.cos(a)*(r0+l),cy+Math.sin(a)*(r0+l))}x.stroke();
+    x.globalAlpha=.18;x.beginPath();x.arc(cx,cy,R*.3,0,6.283);x.fill()}
+  else if(vizSt==="wave"){for(let k=0;k<4;k++){x.globalAlpha=.22+.12*k;x.beginPath();x.moveTo(0,h);for(let X=0;X<=w;X+=12){const y=cy+Math.sin(X/w*5+te*sp*(.5+k*.25)+k*1.7)*(18+v*95)*(1-k*.18)+Math.sin(X/w*11-te*sp*.8+k)*(8+v*30);x.lineTo(X,y+k*16)}x.lineTo(w,h);x.closePath();x.fill()}}
+  else{const cols=26,rows=12,bw=(w-120)/cols,bh=(h*.7)/rows;for(let i=0;i<cols;i++){const lv=Math.round(rows*Math.min(1,(.1+v*.9*(.45+.55*Math.sin(te*sp*3.4+i*.8)*Math.sin(te*1.3+i*.37+1)**2))*(1+beat*.2)));
+      for(let r=0;r<rows;r++){const on=r<lv;x.globalAlpha=on?(r>rows*.78?1:.8):.07;x.fillStyle=r>rows*.78?"#fff":ac;x.fillRect(60+i*bw+bw*.12,h*.94-(r+1)*bh+bh*.12,bw*.76,bh*.76)}}x.fillStyle=ac}
+  x.globalAlpha=1}
 function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN++;
   const now=performance.now();
   if(!lite&&lastF&&playing&&!document.hidden){const d=now-lastF;slow=d>45?Math.min(slow+1,90):Math.max(slow-1,0);if(slow>=60){liteA=1;setLite();try{localStorage.pdLite=1}catch(e){}}}lastF=now;
   const t=playing?est+(now-tEst)/1000:est,te=t+lead()+offAt(t);
   if(!drag&&fN%6===0){const pc=st.dur?t/st.dur*100:0;E.sk.value=pc*10;E.sk.style.setProperty("--p",pc.toFixed(1)+"%")}
   const sec=t|0;if(sec!==lastSec){lastSec=sec;E.tc.textContent=mmss(t);E.td.textContent=mmss(st.dur)}
+  if(!L.length){const m=modeFor(-1,0);if(m!==curMode)setMode(m);if(m==="viz")drawViz(te,now)}
   if(L.length){let k=act<0?-1:act;while(k+1<L.length&&L[k+1][0]<=te)k++;while(k>=0&&L[k][0]>te)k--;
     if(k!==act)lineChange(k);
     const m=modeFor(k,te);if(m!==curMode)setMode(m);
