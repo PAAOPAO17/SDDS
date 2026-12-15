@@ -55,7 +55,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;heigh
 #slook span{font-size:12px;font-weight:600;opacity:.5;white-space:nowrap;overflow:hidden;text-align:right}#slook .wn{text-align:left}
 #slook{row-gap:0}#slook>:not(.ws){grid-row:2}#slook .ws{grid-row:1;grid-column:2;display:none;font-size:11px;font-style:normal;font-weight:600;opacity:.55;text-align:center;white-space:nowrap}#slook .ws.on{display:block}
 #slook b{font-size:17px;font-weight:700;white-space:nowrap;letter-spacing:0}
-#lkf{position:absolute;inset:0;z-index:2;background:#000;opacity:0;pointer-events:none;transition:opacity .34s ease}#lkf.on{opacity:.92;transition-duration:.15s}   /* a look change dips through black: the old look fades out, the new one fades in */
+#lkf{position:absolute;inset:0;z-index:2;background:#000;opacity:0;pointer-events:none;transition:opacity .4s ease}#lkf.on{opacity:.9;transition-duration:.2s}
+body:not(.lite) #stage.mrg #sin,body:not(.lite) #stage.mrg #hhx,body:not(.lite) #stage.mrg #viz{filter:blur(14px);opacity:0;transform:scale(1.08);transition:filter .2s,opacity .2s,transform .2s}
+body:not(.lite) #stage.lkin #sin{animation:lkin .55s cubic-bezier(.2,.7,.2,1)}@keyframes lkin{from{filter:blur(16px);opacity:0;transform:scale(.92)}}   /* a look change dips through black: the old look fades out, the new one fades in */
 @keyframes wl{from{transform:translateX(26px);opacity:.15}}@keyframes wr{from{transform:translateX(-26px);opacity:.15}}   /* the wheel turns: only transform + opacity move */
 #slook.dd .wc,#slook.dd .ws{animation:wdn .2s ease-out}#slook.du .wc,#slook.du .ws{animation:wup .2s ease-out}@keyframes wdn{from{transform:translateY(-9px);opacity:0}}@keyframes wup{from{transform:translateY(9px);opacity:0}}
 #slook.dl>*{animation:wl .18s ease-out}#slook.dr>*{animation:wr .18s ease-out}
@@ -475,7 +477,7 @@ async function vibeApply(my){vibeLook=null;if(!vibeOn())return;let g="",yr=0;try
     const tx=L.map(l=>l[1]).join(" ").toLowerCase(),nw=Math.max(1,tx.split(/\s+/).length),lv=(tx.match(/(?<![\p{L}])(mahal(ko|kita)?|minamahal|iniibig|pag-?ibig|pagmamahal|puso|sinta|irog|giliw|yakap|halik|luha|pangako|kita|hinahanap|sana|babe|baby|love|loved|loving|heart|hearts|kiss|miss|forever|darling|honey|angel|tonight|stay|hold|tears|together|always|mine)(?![\p{L}])/gu)||[]).length/nw*100;
     if(lv>=3.2)p=(tl||p==="opm")?"opml":"love"}
   if(tl&&!/^hh/.test(p||"")&&(!p||["spotify","aurora","cassette","type","poster","tropic"].includes(p)))p="opm"   // any other Tagalog song: the OPM look
-  vibeSoft=!tl&&(!p||["cassette","spotify","type","poster"].includes(p));vibeT0=performance.now();vibeLook=p||null;look()}
+  vibeSoft=!tl&&(!p||["cassette","spotify","type","poster"].includes(p));vibeT0=performance.now();vibeLook=p||null;lookT()}
 // a vague genre (alternative, pop, folk…) or none at all: after ~15 s of real loudness, heavy songs get the punchy look and very quiet ones the calm look
 let vibeSoft=false,vibeT0=0;setInterval(()=>{if(!vibeSoft||!vibeOn()||!playing||performance.now()-vibeT0<15000||performance.now()-lvSeen>3000)return;const e=Math.min(1,lvAvg*3.2);
   if(e>.62)vibeLook="glitch";else if(e<.2&&(!vibeLook||vibeLook==="spotify"))vibeLook="aurora";else return;vibeSoft=false;look()},3000);
@@ -484,15 +486,20 @@ $("#vibe").onclick=()=>{manT="";try{localStorage.pdVibe=vibeOn()?"0":"1"}catch(e
 const isHH=k=>/^(hh|opm)/.test(k),grp=k=>/^hh/.test(k)?"hh":/^opm/.test(k)?"opm":"",subs=k=>LOOKS.filter(x=>grp(x[0])===grp(k)),WL=LOOKS.filter(x=>!isHH(x[0])||x[0]==="hh"||x[0]==="opm");   // hip-hop and OPM are each ONE entry on the wheel, their sub-styles turn with a swipe down / up
 function wheel(n){const g=isHH(n[0])?WL.find(x=>x[0]===grp(n[0])):n,i=WL.indexOf(g),q=$("#slook"),sub=q.children[3];q.children[0].textContent=WL[(i+WL.length-1)%WL.length][1];q.children[1].textContent=g[1];q.children[2].textContent=WL[(i+1)%WL.length][1];
   sub.textContent=isHH(n[0])?(n[0]==="hh"?"Trap":n[0]==="opm"?"Classic":n[1])+" ›":"";sub.classList.toggle("on",isHH(n[0]))}
-function look(){const l=(vibeOn()&&vibeLook&&manT!==tid&&vibeLook)||PD.settings().stageLook||"classic",n=LOOKS.find(x=>x[0]===l)||LOOKS[0];body.dataset.look=n[0];wheel(n);if(SC[n[0]]!==SCENE)pickScene(n[0]);if(curMode!=="flow")fitStage()}
+const lookTarget=()=>{const l=(vibeOn()&&vibeLook&&manT!==tid&&vibeLook)||PD.settings().stageLook||"classic";return LOOKS.find(x=>x[0]===l)||LOOKS[0]};
+// look change: the old look melts away in a blur, a glow in the new look's colour swells, the new look comes out of the blur ("merge")
+let lkBusy=0;const lkGo=(n,f)=>{const h=(VLK[n]||[0,220])[1];f.style.background=`radial-gradient(circle at 50% 55%,hsl(${h} 85% 42%),#000 82%)`;$("#stage").classList.add("mrg");f.classList.add("on")},
+ lkDone=f=>{const st=$("#stage");look();st.classList.remove("mrg");st.classList.add("lkin");f.classList.remove("on");setTimeout(()=>st.classList.remove("lkin"),560)};
+function lookT(){const n=lookTarget();if(n[0]===body.dataset.look||curMode==="flow"||lkBusy||lkT){look();return}lkBusy=1;const f=$("#lkf");lkGo(n[0],f);setTimeout(()=>{lkDone(f);lkBusy=0},210)}
+function look(){const n=lookTarget();body.dataset.look=n[0];wheel(n);if(SC[n[0]]!==SCENE)pickScene(n[0]);if(curMode!=="flow")fitStage()}
 // the look wheel: swipe left / right (or tap a side name) to turn it; a manual pick turns auto-style off
 let lkT=0,wl=null;
 function stepLook(d,sd=1){manT=tid;   // a hand-picked look holds for this song only; auto-style (✨) stays on for the next one
  
   const cur=wl||body.dataset.look,i=Math.max(0,WL.findIndex(x=>x[0]===(grp(cur)||cur))),n=d?WL[(i+d+WL.length)%WL.length]:subs(cur)[(subs(cur).findIndex(x=>x[0]===cur)+sd+subs(cur).length)%subs(cur).length],w=$("#slook");wl=n[0];
   PD.save({stageLook:n[0]});PD.settings().stageLook=n[0];w.classList.remove("dl","dr","dd","du");void w.offsetWidth;w.classList.add(d?(d>0?"dl":"dr"):(sd>0?"dd":"du"));wheel(n);   // the wheel turns at once ...
-  if(lkT)return;const f=$("#lkf");f.classList.add("on");   // ... the stage dips to black, switches while hidden, then fades in (swiping on only restarts the last step)
-  lkT=setTimeout(()=>{lkT=0;wl=null;look();f.classList.remove("on")},170)}
+  if(lkT)return;const f=$("#lkf");lkGo(n[0],f);   // ... the stage melts into a glow, switches while hidden, then comes back out (swiping on only restarts the last step)
+  lkT=setTimeout(()=>{lkT=0;wl=null;lkDone(f)},210)}
 (()=>{const w=$("#slook");let x0=null,y0=0,moved=0;
 w.addEventListener("pointerdown",e=>{e.stopPropagation();x0=e.clientX;y0=e.clientY;moved=0;try{w.setPointerCapture(e.pointerId)}catch(x){}});
 w.addEventListener("pointermove",e=>{if(x0==null)return;const dx=e.clientX-x0,dy=e.clientY-y0;if(Math.abs(dy)>=24&&Math.abs(dy)>Math.abs(dx)*1.2){if(isHH(body.dataset.look)){moved=1;y0=e.clientY;x0=e.clientX;stepLook(0,dy>0?1:-1)}return}if(Math.abs(dx)>=34){moved=1;x0=e.clientX;stepLook(dx<0?1:-1)}});
