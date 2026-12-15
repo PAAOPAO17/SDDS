@@ -447,7 +447,7 @@ const LOOKS=[["classic","Classic"],["poster","Poster"],["spotify","Spotify"],["g
 const FLOWS=[["classic","Classic"],["spotify","Spotify"],["focus","Focus"]];let force=false;
 function flowLook(n){let c="classic";try{c=localStorage.pdFlow||c;if(n){c=n;localStorage.pdFlow=n}}catch(e){}const f=FLOWS.find(x=>x[0]===c)||FLOWS[0];body.dataset.flow=f[0];$("#flook").textContent=f[1]}
 $("#flook").onclick=()=>{let c="classic";try{c=localStorage.pdFlow||c}catch(e){}flowLook(FLOWS[(FLOWS.findIndex(x=>x[0]===c)+1)%FLOWS.length][0])};flowLook();
-let noLy=false,vizOff=false,vizSt="bars",vizG="";
+let manT="",noLy=false,vizOff=false,vizSt="bars",vizG="";
 const sgoUpd=()=>$("#sgo").style.display=curMode==="flow"&&(L.length||noLy)?"flex":"none";
 $("#sgo").onclick=()=>{vizOff=false;force=true;suppress=-2};
 // ---- auto style: the genre (from the PC) picks the stage look for each song; picking a look by hand turns it off
@@ -480,14 +480,15 @@ async function vibeApply(my){vibeLook=null;if(!vibeOn())return;let g="",yr=0;try
 let vibeSoft=false,vibeT0=0;setInterval(()=>{if(!vibeSoft||!vibeOn()||!playing||performance.now()-vibeT0<15000||performance.now()-lvSeen>3000)return;const e=Math.min(1,lvAvg*3.2);
   if(e>.62)vibeLook="glitch";else if(e<.2&&(!vibeLook||vibeLook==="spotify"))vibeLook="aurora";else return;vibeSoft=false;look()},3000);
 $("#vibe").classList.toggle("v",vibeOn());
-$("#vibe").onclick=()=>{try{localStorage.pdVibe=vibeOn()?"0":"1"}catch(e){}$("#vibe").classList.toggle("v",vibeOn());vibeApply(tid);look()};
+$("#vibe").onclick=()=>{manT="";try{localStorage.pdVibe=vibeOn()?"0":"1"}catch(e){}$("#vibe").classList.toggle("v",vibeOn());vibeApply(tid);look()};
 const isHH=k=>/^(hh|opm)/.test(k),grp=k=>/^hh/.test(k)?"hh":/^opm/.test(k)?"opm":"",subs=k=>LOOKS.filter(x=>grp(x[0])===grp(k)),WL=LOOKS.filter(x=>!isHH(x[0])||x[0]==="hh"||x[0]==="opm");   // hip-hop and OPM are each ONE entry on the wheel, their sub-styles turn with a swipe down / up
 function wheel(n){const g=isHH(n[0])?WL.find(x=>x[0]===grp(n[0])):n,i=WL.indexOf(g),q=$("#slook"),sub=q.children[3];q.children[0].textContent=WL[(i+WL.length-1)%WL.length][1];q.children[1].textContent=g[1];q.children[2].textContent=WL[(i+1)%WL.length][1];
   sub.textContent=isHH(n[0])?(n[0]==="hh"?"Trap":n[0]==="opm"?"Classic":n[1])+" ›":"";sub.classList.toggle("on",isHH(n[0]))}
-function look(){const l=(vibeOn()&&vibeLook)||PD.settings().stageLook||"classic",n=LOOKS.find(x=>x[0]===l)||LOOKS[0];body.dataset.look=n[0];wheel(n);if(SC[n[0]]!==SCENE)pickScene(n[0]);if(curMode!=="flow")fitStage()}
+function look(){const l=(vibeOn()&&vibeLook&&manT!==tid&&vibeLook)||PD.settings().stageLook||"classic",n=LOOKS.find(x=>x[0]===l)||LOOKS[0];body.dataset.look=n[0];wheel(n);if(SC[n[0]]!==SCENE)pickScene(n[0]);if(curMode!=="flow")fitStage()}
 // the look wheel: swipe left / right (or tap a side name) to turn it; a manual pick turns auto-style off
 let lkT=0,wl=null;
-function stepLook(d,sd=1){try{localStorage.pdVibe="0"}catch(x){}vibeLook=null;$("#vibe").classList.remove("v");
+function stepLook(d,sd=1){manT=tid;   // a hand-picked look holds for this song only; auto-style (✨) stays on for the next one
+ 
   const cur=wl||body.dataset.look,i=Math.max(0,WL.findIndex(x=>x[0]===(grp(cur)||cur))),n=d?WL[(i+d+WL.length)%WL.length]:subs(cur)[(subs(cur).findIndex(x=>x[0]===cur)+sd+subs(cur).length)%subs(cur).length],w=$("#slook");wl=n[0];
   PD.save({stageLook:n[0]});PD.settings().stageLook=n[0];w.classList.remove("dl","dr","dd","du");void w.offsetWidth;w.classList.add(d?(d>0?"dl":"dr"):(sd>0?"dd":"du"));wheel(n);   // the wheel turns at once ...
   if(lkT)return;const f=$("#lkf");f.classList.add("on");   // ... the stage dips to black, switches while hidden, then fades in (swiping on only restarts the last step)
