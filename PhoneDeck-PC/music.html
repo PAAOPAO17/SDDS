@@ -53,6 +53,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;heigh
  -webkit-mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent)}
 #slook:active{transform:translateX(-50%)}
 #slook span{font-size:12px;font-weight:600;opacity:.5;white-space:nowrap;overflow:hidden;text-align:right}#slook .wn{text-align:left}
+#slook{row-gap:0}#slook>:not(.ws){grid-row:2}#slook .ws{grid-row:1;grid-column:2;display:none;font-size:11px;font-style:normal;font-weight:600;opacity:.55;text-align:center;white-space:nowrap}#slook .ws.on{display:block}
 #slook b{font-size:17px;font-weight:700;white-space:nowrap;letter-spacing:0}
 #lkf{position:absolute;inset:0;z-index:2;background:#000;opacity:0;pointer-events:none;transition:opacity .34s ease}#lkf.on{opacity:.92;transition-duration:.15s}   /* a look change dips through black: the old look fades out, the new one fades in */
 @keyframes wl{from{transform:translateX(26px);opacity:.15}}@keyframes wr{from{transform:translateX(-26px);opacity:.15}}   /* the wheel turns: only transform + opacity move */
@@ -376,7 +377,7 @@ body[data-look=chalk] #scn.scroll p{font-family:"Gloria Hallelujah","Schoolbell"
   <div class="bt"><button id="pv"></button><button id="pp"></button><button id="nx"></button></div></div>
 </div>
 <div id="stage"><canvas id="viz"></canvas><div id="sglow"></div><div id="sbars"></div><div id="lkf"></div>
- <button class="sbtn" id="sexit" aria-label="Exit full-screen lyrics" title="Exit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="sbtn" id="sdeck" aria-label="Back to the deck" title="Deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7M6 10v9h12v-9"/></svg></button><div class="sbtn" id="slook" data-noswipe role="slider" aria-label="Lyric look: swipe left or right"><span class="wp"></span><b class="wc"></b><span class="wn"></span></div>
+ <button class="sbtn" id="sexit" aria-label="Exit full-screen lyrics" title="Exit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="sbtn" id="sdeck" aria-label="Back to the deck" title="Deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7M6 10v9h12v-9"/></svg></button><div class="sbtn" id="slook" data-noswipe role="slider" aria-label="Lyric look: swipe left or right"><span class="wp"></span><b class="wc"></b><span class="wn"></span><i class="ws"></i></div>
  <div id="sft"><b id="sti"></b> · <span id="sar"></span></div>
  <div id="sin"><div id="sp" class="sl"></div><div id="sgrp"><div id="sg" aria-hidden="true"></div><div id="sc"></div></div><div id="scn"></div><div id="sn" class="sl"></div></div>
 </div>
@@ -408,7 +409,7 @@ const tl=()=>{app.classList.toggle("lm");localStorage.lm=app.classList.contains(
 function exitStage(){if(curMode==="flow")return;if(curMode==="viz"&&!L.length){vizOff=true;setMode("flow");return}const s=PD.settings().lyricStyle||"auto",was=force;force=false;suppress=s==="auto"&&!was?(runEnd[act]??act):L.length;setMode("flow")}   // the top-bar button brings the stage back any time
 $("#stage").onclick=exitStage;
 const SC={};let SCENE=null;   // scene looks (filled in below)
-const LOOKS=[["classic","Classic"],["poster","Poster"],["spotify","Spotify"],["glitch","Glitch"],["type","Typewriter"],["aurora","Aurora"],["cinema","Cinema"],["chat","Messages"],["stars","Stars"],["ball","Ball"],["vinyl","Vinyl"],["ransom","Ransom"],["hh","Hip-hop: Trap"],["hhdrill","Hip-hop: Drill"],["hhmel","Hip-hop: Melodic"],["hhboom","Hip-hop: Boom bap"],["hhold","Hip-hop: Old school"],["spot","Spotlight"],["sticky","Sticky notes"],["cassette","Cassette"],["comic","Comic"],["synth","Retro wave"],["script","Handwritten"],["news","Newspaper"],["chalk","Chalkboard"],["arcade","Arcade"],["sub","Subtitles"],["blue","Blueprint"],["love","Romance"],["lofi","Lo-fi"],["tropic","Sunset"],["snow","Christmas"],["gold","Elegant"]];
+const LOOKS=[["classic","Classic"],["poster","Poster"],["spotify","Spotify"],["glitch","Glitch"],["type","Typewriter"],["aurora","Aurora"],["cinema","Cinema"],["chat","Messages"],["stars","Stars"],["ball","Ball"],["vinyl","Vinyl"],["ransom","Ransom"],["hh","Hip-hop"],["hhdrill","Drill"],["hhmel","Melodic"],["hhboom","Boom bap"],["hhold","Old school"],["spot","Spotlight"],["sticky","Sticky notes"],["cassette","Cassette"],["comic","Comic"],["synth","Retro wave"],["script","Handwritten"],["news","Newspaper"],["chalk","Chalkboard"],["arcade","Arcade"],["sub","Subtitles"],["blue","Blueprint"],["love","Romance"],["lofi","Lo-fi"],["tropic","Sunset"],["snow","Christmas"],["gold","Elegant"]];
 const FLOWS=[["classic","Classic"],["spotify","Spotify"],["focus","Focus"]];let force=false;
 function flowLook(n){let c="classic";try{c=localStorage.pdFlow||c;if(n){c=n;localStorage.pdFlow=n}}catch(e){}const f=FLOWS.find(x=>x[0]===c)||FLOWS[0];body.dataset.flow=f[0];$("#flook").textContent=f[1]}
 $("#flook").onclick=()=>{let c="classic";try{c=localStorage.pdFlow||c}catch(e){}flowLook(FLOWS[(FLOWS.findIndex(x=>x[0]===c)+1)%FLOWS.length][0])};flowLook();
@@ -431,19 +432,21 @@ let vibeSoft=false,vibeT0=0;setInterval(()=>{if(!vibeSoft||!vibeOn()||!playing||
   if(e>.62)vibeLook="glitch";else if(e<.2&&(!vibeLook||vibeLook==="spotify"))vibeLook="aurora";else return;vibeSoft=false;look()},3000);
 $("#vibe").classList.toggle("v",vibeOn());
 $("#vibe").onclick=()=>{try{localStorage.pdVibe=vibeOn()?"0":"1"}catch(e){}$("#vibe").classList.toggle("v",vibeOn());vibeApply(tid);look()};
-function wheel(n){const i=LOOKS.indexOf(n),q=$("#slook");q.children[0].textContent=LOOKS[(i+LOOKS.length-1)%LOOKS.length][1];q.children[1].textContent=n[1];q.children[2].textContent=LOOKS[(i+1)%LOOKS.length][1]}
+const isHH=k=>/^hh/.test(k),HHS=LOOKS.filter(x=>isHH(x[0])),WL=LOOKS.filter(x=>!isHH(x[0])||x[0]==="hh");
+function wheel(n){const g=isHH(n[0])?WL.find(x=>x[0]==="hh"):n,i=WL.indexOf(g),q=$("#slook"),sub=q.children[3];q.children[0].textContent=WL[(i+WL.length-1)%WL.length][1];q.children[1].textContent=g[1];q.children[2].textContent=WL[(i+1)%WL.length][1];
+  sub.textContent=isHH(n[0])?(n[0]==="hh"?"Trap":n[1])+" ›":"";sub.classList.toggle("on",isHH(n[0]))}
 function look(){const l=(vibeOn()&&vibeLook)||PD.settings().stageLook||"classic",n=LOOKS.find(x=>x[0]===l)||LOOKS[0];body.dataset.look=n[0];wheel(n);if(SC[n[0]]!==SCENE)pickScene(n[0]);if(curMode!=="flow")fitStage()}
 // the look wheel: swipe left / right (or tap a side name) to turn it; a manual pick turns auto-style off
 let lkT=0,wl=null;
 function stepLook(d){try{localStorage.pdVibe="0"}catch(x){}vibeLook=null;$("#vibe").classList.remove("v");
-  const i=Math.max(0,LOOKS.findIndex(x=>x[0]===(wl||body.dataset.look))),n=LOOKS[(i+d+LOOKS.length)%LOOKS.length],w=$("#slook");wl=n[0];
-  PD.save({stageLook:n[0]});PD.settings().stageLook=n[0];w.classList.remove("dl","dr");void w.offsetWidth;w.classList.add(d>0?"dl":"dr");wheel(n);   // the wheel turns at once ...
+  const cur=wl||body.dataset.look,i=Math.max(0,WL.findIndex(x=>x[0]===(isHH(cur)?"hh":cur))),n=d?WL[(i+d+WL.length)%WL.length]:HHS[(HHS.findIndex(x=>x[0]===cur)+1)%HHS.length],w=$("#slook");wl=n[0];
+  PD.save({stageLook:n[0]});PD.settings().stageLook=n[0];w.classList.remove("dl","dr");void w.offsetWidth;w.classList.add(d>=0?"dl":"dr");wheel(n);   // the wheel turns at once ...
   if(lkT)return;const f=$("#lkf");f.classList.add("on");   // ... the stage dips to black, switches while hidden, then fades in (swiping on only restarts the last step)
   lkT=setTimeout(()=>{lkT=0;wl=null;look();f.classList.remove("on")},170)}
 (()=>{const w=$("#slook");let x0=null,moved=0;
 w.addEventListener("pointerdown",e=>{e.stopPropagation();x0=e.clientX;moved=0;try{w.setPointerCapture(e.pointerId)}catch(x){}});
 w.addEventListener("pointermove",e=>{if(x0==null)return;const dx=e.clientX-x0;if(Math.abs(dx)>=34){moved=1;x0=e.clientX;stepLook(dx<0?1:-1)}});
-w.addEventListener("pointerup",e=>{if(x0!=null&&!moved){const r=w.getBoundingClientRect(),f=(e.clientX-r.left)/r.width;if(f<.34)stepLook(-1);else if(f>.66)stepLook(1)}x0=null});
+w.addEventListener("pointerup",e=>{if(x0!=null&&!moved){const r=w.getBoundingClientRect(),f=(e.clientX-r.left)/r.width;if(f<.34)stepLook(-1);else if(f>.66)stepLook(1);else if(isHH(body.dataset.look))stepLook(0)}x0=null});
 w.addEventListener("pointercancel",()=>{x0=null});w.addEventListener("click",e=>e.stopPropagation())})();
 // shrink the line until the previous/current/next lines fit between the title and the bars
 function fitStage(){const sin=$("#sin"),c=sin.children;if(!c.length||curMode==="amb"||(SCENE&&!SCENE.ov))return;sin.style.setProperty("--sf",1);
