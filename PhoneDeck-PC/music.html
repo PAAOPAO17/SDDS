@@ -68,8 +68,8 @@ body[data-scene="1"] #scn.scroll{display:block;overflow:hidden;-webkit-mask-imag
 #scn.scroll .lst{position:relative;will-change:transform;transition:transform .6s cubic-bezier(.25,.8,.25,1)}
 #scn.scroll p{margin:.45em 0;text-align:center;font-weight:800;font-size:clamp(24px,6.4vw,40px);line-height:1.2;letter-spacing:-.02em}
 #scn.scroll .w{--text:#fff;--dim:#ffffff55}
-body[data-look=spotify] #scn,body[data-look=classic] #scn,body[data-look=poster] #scn,body[data-look=aurora] #scn,body[data-look=cinema] #scn,body[data-look=synth] #scn,body[data-look=script] #scn,body[data-look=news] #scn,body[data-look=chalk] #scn,body[data-look=arcade] #scn,body[data-look=blue] #scn,body[data-look=ransom] #scn,body[data-look=sub] #scn,body[data-look=news] #scn,body[data-look=spot] #scn{height:100%}
-body[data-look=spotify] #sin,body[data-look=script] #sin,body[data-look=news] #sin,body[data-look=chalk] #sin,body[data-look=ransom] #sin{margin-bottom:0}   /* these looks have no sound bars at the bottom */
+body[data-look=spotify] #scn,body[data-look=classic] #scn,body[data-look=poster] #scn,body[data-look=aurora] #scn,body[data-look=cinema] #scn,body[data-look=synth] #scn,body[data-look=script] #scn,body[data-look=news] #scn,body[data-look=chalk] #scn,body[data-look=arcade] #scn,body[data-look=blue] #scn,body[data-look=ransom] #scn,body[data-look=hiphop] #scn,body[data-look=sub] #scn,body[data-look=news] #scn,body[data-look=spot] #scn{height:100%}
+body[data-look=spotify] #sin,body[data-look=script] #sin,body[data-look=news] #sin,body[data-look=chalk] #sin,body[data-look=ransom] #sin,body[data-look=hiphop] #sin{margin-bottom:0}   /* these looks have no sound bars at the bottom */
 body[data-look=cinema] #sin{margin-bottom:12vh}
 body[data-look=spotify] #scn.scroll p,body[data-look=poster] #scn.scroll p{text-align:left}
 body[data-look=poster] #scn.scroll p{font-family:"Anton",Impact,sans-serif;font-weight:400;text-transform:uppercase;line-height:1.08;letter-spacing:.01em;font-size:clamp(28px,7.4vw,46px)}
@@ -147,6 +147,13 @@ body[data-look=news] #sc{font-family:"Playfair Display",Georgia,serif;font-weigh
 body[data-look=news] #sc .w{--text:#111;--dim:#11111130}body[data-look=news] .sl{color:#1119}body[data-look=news] #sft,body[data-look=news] #sft b{color:#222}body[data-look=news] .sbtn{color:#111;text-shadow:none}
 body[data-look=chalk] #stage{background:radial-gradient(ellipse 60% 30% at 30% 25%,#ffffff0d,#0000),radial-gradient(ellipse 50% 25% at 75% 70%,#ffffff0a,#0000),radial-gradient(ellipse 80% 14% at 50% 92%,#ffffff12,#0000),#25402f;box-shadow:inset 0 0 14vh #000a,inset 0 0 0 .9vh #6b4a2b,inset 0 0 0 1.2vh #3b2814}body[data-look=chalk] #sglow,body[data-look=chalk] #sg,body[data-look=chalk] #sbars{display:none}
 body[data-look=chalk] #sc{font-family:"Chalkboard SE","Comic Sans MS","Marker Felt",cursive;font-weight:700;letter-spacing:.01em}body[data-look=chalk] #sc .w{--text:#f6f3e8;--dim:#f6f3e82e}body[data-look=chalk] .sl{color:#c6d3c8}
+/* hip-hop: heavy block caps on a spray-painted wall, gold lit word, purple drop shadow, the wall flashes on every kick */
+body[data-look=hiphop] #stage{background:radial-gradient(ellipse 70% 55% at 50% 45%,#2a1646,#0000 70%),repeating-linear-gradient(0deg,#0000 0 31px,#00000066 31px 33px),repeating-linear-gradient(90deg,#0000 0 63px,#00000040 63px 65px),#14101c;box-shadow:inset 0 0 12vh #000c}body[data-look=hiphop] #sglow,body[data-look=hiphop] #sg,body[data-look=hiphop] #sbars{display:none}
+body[data-look=hiphop] #stage:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,#ffd23f,#ff2bd600 70%);opacity:calc(var(--bt,0)*.22)}
+body[data-look=hiphop] #scn.scroll p,body[data-look=hiphop] #sc{font-family:"Anton",Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.02em;line-height:1.1;transform:skewX(-6deg)}
+body[data-look=hiphop] #scn.scroll p{font-size:clamp(28px,7.6vw,48px)}body[data-look=hiphop] #sc{font-size:calc(clamp(30px,9vw,60px)*var(--sf,1))}
+body[data-look=hiphop] #scn.scroll .w,body[data-look=hiphop] #sc .w{--text:#ffd23f;--dim:#ffffff38;text-shadow:.045em .045em 0 rgb(122 31 255/calc(.12 + var(--p)*.88))}
+body[data-look=hiphop] #scn.scroll p.on .w{filter:drop-shadow(0 0 calc(var(--p)*.35em) #ffd23f99)}
 body[data-look=arcade] #stage{background:#07070d}body[data-look=arcade] #sglow,body[data-look=arcade] #sg{display:none}
 body[data-look=arcade] #stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 3px,#0000002e 3px 4px)}
 body[data-look=arcade] #sc{font-family:"Silkscreen",ui-monospace,monospace;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:calc(clamp(26px,8vw,52px)*var(--sf,1))}body[data-look=arcade] #sc .w{--text:#ffe14d;--dim:#ffe14d2e;text-shadow:.06em .06em 0 #ff2bd6}
@@ -390,7 +397,7 @@ const tl=()=>{app.classList.toggle("lm");localStorage.lm=app.classList.contains(
 function exitStage(){if(curMode==="flow")return;if(curMode==="viz"&&!L.length){vizOff=true;setMode("flow");return}const s=PD.settings().lyricStyle||"auto",was=force;force=false;suppress=s==="auto"&&!was?(runEnd[act]??act):L.length;setMode("flow")}   // the top-bar button brings the stage back any time
 $("#stage").onclick=exitStage;
 const SC={};let SCENE=null;   // scene looks (filled in below)
-const LOOKS=[["classic","Classic"],["poster","Poster"],["spotify","Spotify"],["glitch","Glitch"],["type","Typewriter"],["aurora","Aurora"],["cinema","Cinema"],["chat","Messages"],["stars","Stars"],["ball","Ball"],["vinyl","Vinyl"],["ransom","Ransom"],["spot","Spotlight"],["sticky","Sticky notes"],["cassette","Cassette"],["comic","Comic"],["synth","Retro wave"],["script","Handwritten"],["news","Newspaper"],["chalk","Chalkboard"],["arcade","Arcade"],["sub","Subtitles"],["blue","Blueprint"],["love","Romance"],["lofi","Lo-fi"],["tropic","Sunset"],["snow","Christmas"],["gold","Elegant"]];
+const LOOKS=[["classic","Classic"],["poster","Poster"],["spotify","Spotify"],["glitch","Glitch"],["type","Typewriter"],["aurora","Aurora"],["cinema","Cinema"],["chat","Messages"],["stars","Stars"],["ball","Ball"],["vinyl","Vinyl"],["ransom","Ransom"],["hiphop","Hip-hop"],["spot","Spotlight"],["sticky","Sticky notes"],["cassette","Cassette"],["comic","Comic"],["synth","Retro wave"],["script","Handwritten"],["news","Newspaper"],["chalk","Chalkboard"],["arcade","Arcade"],["sub","Subtitles"],["blue","Blueprint"],["love","Romance"],["lofi","Lo-fi"],["tropic","Sunset"],["snow","Christmas"],["gold","Elegant"]];
 const FLOWS=[["classic","Classic"],["spotify","Spotify"],["focus","Focus"]];let force=false;
 function flowLook(n){let c="classic";try{c=localStorage.pdFlow||c;if(n){c=n;localStorage.pdFlow=n}}catch(e){}const f=FLOWS.find(x=>x[0]===c)||FLOWS[0];body.dataset.flow=f[0];$("#flook").textContent=f[1]}
 $("#flook").onclick=()=>{let c="classic";try{c=localStorage.pdFlow||c}catch(e){}flowLook(FLOWS[(FLOWS.findIndex(x=>x[0]===c)+1)%FLOWS.length][0])};flowLook();
@@ -400,8 +407,8 @@ $("#sgo").onclick=()=>{vizOff=false;force=true;suppress=-2};
 // ---- auto style: the genre (from the PC) picks the stage look for each song; picking a look by hand turns it off
 try{if(!localStorage.pdVibe2){localStorage.pdVibe2="1";localStorage.pdVibe="1"}}catch(e){}   // one-time: auto-style by genre/energy starts on
 const vibeOn=()=>{try{return localStorage.pdVibe==="1"}catch(e){return false}};let vibeLook=null;
-const GENRE=[[/christmas|xmas|holiday|noel|carol|navidad|pasko/,"snow"],[/lo-?fi|chill ?hop|study beats|sleep/,"lofi"],[/opm|pinoy|filipino|tagalog|p-?pop|bisaya|visayan|tropical|island|surf|hawaii/,"tropic"],
- [/ballad|love song|romantic|romance|wedding|bolero|easy listening|adult contemporary|soft rock/,"love"],[/classical|opera|orchestra|baroque|symphon|choral|chamber/,"gold"],[/synth|vapor|retro ?wave|new wave|city pop/,"synth"],[/rap|hip.?hop|trap|drill/,"ransom"],[/metal|punk|rock|grunge|hardcore|goth|dark ?wave|industrial|horror|emo|doom/,"glitch"],[/electro|dance|edm|house|techno|trance|dubstep|drum/,"synth"],[/k-?pop|j-?pop|asian|anime/,"poster"],[/latin|reggae|reggaeton|dancehall|afro|salsa/,"ball"],
+const GENRE=[[/christmas|xmas|holiday|noel|carol|navidad|pasko/,"snow"],[/rap|hip.?hop|trap|drill|grime|boom ?bap|phonk|crunk|mumble|pinoy hip|pinoy rap/,"hiphop"],[/lo-?fi|chill ?hop|study beats|sleep/,"lofi"],[/opm|pinoy|filipino|tagalog|p-?pop|bisaya|visayan|tropical|island|surf|hawaii/,"tropic"],
+ [/ballad|love song|romantic|romance|wedding|bolero|easy listening|adult contemporary|soft rock/,"love"],[/classical|opera|orchestra|baroque|symphon|choral|chamber/,"gold"],[/synth|vapor|retro ?wave|new wave|city pop/,"synth"],[/metal|punk|rock|grunge|hardcore|goth|dark ?wave|industrial|horror|emo|doom/,"glitch"],[/electro|dance|edm|house|techno|trance|dubstep|drum/,"synth"],[/k-?pop|j-?pop|asian|anime/,"poster"],[/latin|reggae|reggaeton|dancehall|afro|salsa/,"ball"],
  [/jazz|blues|classical|lounge|ambient|chill|new age|instrumental|meditation/,"aurora"],[/folk|country|acoustic|songwriter|bluegrass/,"type"],[/indie|alternative/,"cassette"],[/film|soundtrack|game|musical|score|cinema/,"cinema"],
  [/oldies|retro|vintage|disco|swing|60s|70s|80s/,"vinyl"],[/kids|child|disney|comedy/,"comic"],[/gospel|christian|worship|spiritual/,"stars"],[/soul|funk|r&b|rnb/,"poster"],[/pop/,"spotify"]];
 async function vibeApply(my){vibeLook=null;if(!vibeOn())return;let g="";try{g=((await(await fetch(api+"vibe")).json()).genre||"").toLowerCase()}catch(e){}
@@ -553,7 +560,7 @@ const scroller=head=>({line(k,cur){const s=scn();
   const ch=this.vp.clientHeight,y=e?Math.min(Math.max(e.offsetTop-ch*.3,e.offsetTop+e.offsetHeight-ch*.74),e.offsetTop-ch*.24):0,l=this.lst;if(this.first){l.style.transition="none";this.first=false;l.style.transform=`translate3d(0,${-y}px,0)`;void l.offsetWidth;l.style.transition=""}else l.style.transform=`translate3d(0,${-y}px,0)`},
  prog(sp){spP(this.w||[],sp)}});
 document.fonts&&(document.fonts.onloadingdone=()=>{if(SCENE&&SCENE.n!=null&&curMode!=="flow"){SCENE.n=-1;fillStage()}});
-["spotify","classic","poster","aurora","cinema","synth","script","chalk","arcade","blue","ransom","sub","spot"].forEach(n=>SC[n]=scroller());
+["spotify","classic","poster","aurora","cinema","synth","script","chalk","arcade","blue","ransom","hiphop","sub","spot"].forEach(n=>SC[n]=scroller());
 SC.news=scroller(()=>`<div class="mast"><b>The Lyric Times</b><small>${new Date().toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric",year:"numeric"})} · Late edition · Price: one song</small></div>`);
 function pickScene(n){$("#scn").innerHTML="";$("#scn").className="";SCENE=SC[n]||null;body.dataset.scene=SCENE&&!SCENE.ov?"1":"0";if(!SCENE||SCENE.ov){$("#scn").innerHTML="";$("#scn").className=""}else if(curMode!=="flow")fillStage()}
 function fillStage(){const k=act,cur=L[k];E.sg.textContent=cur?(cur[1].trim()||"♪"):"";$("#sp").textContent=L[k-1]?L[k-1][1]:"";$("#sn").textContent=L[k+1]?L[k+1][1]:"";
@@ -631,7 +638,7 @@ function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN+
     if(k>=0){const el=curMode==="flow"?E.lyr.children[k]:E.sc;if(el){setProg(el.children,k,te);if(SCENE&&curMode!=="flow")SCENE.prog(el.children)}}}
   if(curMode==="viz")drawViz(te,now);
   // music-reactive visuals (real loudness from the PC when available, a soft pulse otherwise)
-  const live=now-lvSeen<3000;beat*=.92;lvS+=((live?Math.min(1,lvRaw*3.2):.22+.14*Math.sin(te*3.1))-lvS)*.3;
+  const live=now-lvSeen<3000;beat*=.92;if(body.dataset.look==="hiphop")$("#stage").style.setProperty("--bt",Math.min(1,beat).toFixed(2));lvS+=((live?Math.min(1,lvRaw*3.2):.22+.14*Math.sin(te*3.1))-lvS)*.3;
   if(fN%(lite?4:2)===0){   // visuals at 30fps, written straight to the few layers that use them (no page-wide CSS variable changes)
     E.glow.style.opacity=(.32+lvS*.45).toFixed(2);
     if(curMode==="flow"&&!lite)E.cover.style.transform="scale("+(1+beat*.018).toFixed(3)+")";
