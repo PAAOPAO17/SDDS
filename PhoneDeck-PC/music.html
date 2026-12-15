@@ -341,7 +341,7 @@ body.lite #sg,body.lite #sbars,body.lite #shade{display:none}body.lite *{transit
  color:#fff;background:none;border:0;opacity:.5;font:600 13px system-ui;letter-spacing:.04em;text-shadow:0 1px 5px #000a;transition:opacity .2s,transform .15s}
 .sbtn:active,.sbtn:hover{opacity:1}.sbtn:active{transform:scale(.92)}.sbtn svg{width:20px;height:20px;display:block}
 #sexit{left:max(env(safe-area-inset-left),8px)}#sdeck{right:max(env(safe-area-inset-right),8px)}
-#viz{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none}body[data-m=viz] #viz{display:block}body[data-m=viz] #sin,body[data-m=viz] #sbars,body[data-m=viz] #sglow{display:none}
+#viz{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none}body[data-m=viz] #viz{display:block}body[data-m=viz] #sin,body[data-m=viz] #sbars,body[data-m=viz] #sglow{display:none}body[data-m=viz] #stage{background:#05060a!important;box-shadow:none!important}
 body[data-m=amb] #sin{opacity:0}body[data-m=amb] #sbars{height:46vh;opacity:.9}
 body[data-m=amb] #sft{position:absolute;left:0;right:0;margin:0;bottom:calc(50vh + 6px);font-size:18px}
 @media (orientation:portrait){
@@ -484,16 +484,16 @@ const timing=k=>{const w=L[k][1].trim().split(/\s+/).filter(Boolean),wt=(w.lengt
 function setProg(spans,k,te){const a=L[k][0],b=L[k+1]?L[k+1][0]:a+4,d=Math.min(Math.max(b-a-.2,.8),7),f=Math.min(1,Math.max(0,(te-a)/d)),c=W[k]||(W[k]=timing(k));
   for(let j=0;j<spans.length&&j<c.length;j++){const lo=j?c[j-1]:0,s=Math.round(Math.min(1,Math.max(0,(f-lo)/(c[j]-lo)))*25)/25;   // 25 steps per word: smooth to the eye, 4x fewer text repaints
     if(spans[j]._v!==s){spans[j]._v=s;spans[j].style.setProperty("--p",s)}}}
-async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=false;noLy=false;vizOff=false;$("#peek").innerHTML="";setMode("flow");
+async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=false;noLy=false;vizOff=false;vizStart(tid);$("#peek").innerHTML="";setMode("flow");
   box.innerHTML='<p class="nl">Finding lyrics…</p>';const my=tid;
   try{const d=await(await fetch(api+"lyrics")).json();if(my!==tid)return;key=d.key||key;syncUI();
     cv=d.curve&&d.curve.length?d.curve:null;off=0;
-    if(d.synced&&d.synced.length){L=d.synced;analyse()}
-    else if(d.plain){box.innerHTML=`<p class="pl">${esc(d.plain).replace(/\n/g,"<br>")}</p>`;$("#peek").innerHTML="<small>Tap to read the lyrics</small>"}
-    else{box.innerHTML='<p class="nl">No lyrics found for this song</p>';vizStart(my)}
+    if(d.synced&&d.synced.length){noLy=false;L=d.synced;analyse()}
+    else if(d.plain){noLy=false;box.innerHTML=`<p class="pl">${esc(d.plain).replace(/\n/g,"<br>")}</p>`;$("#peek").innerHTML="<small>Tap to read the lyrics</small>"}
+    else box.innerHTML='<p class="nl">No lyrics found for this song</p>';
     if(d.approx&&L.length)$("#peek").innerHTML="<small>Lyrics may be a different version.</small>";
-    vibeApply(my)}
-  catch(e){box.innerHTML='<p class="nl">Lyrics unavailable</p>';vizStart(my)}}
+    sgoUpd();vibeApply(my)}
+  catch(e){box.innerHTML='<p class="nl">Lyrics unavailable</p>'}}
 // ---- the "director": decides how each part of the song is shown
 function modeFor(k,te){const s=PD.settings().lyricStyle||"auto";if(!L.length)return noLy&&!vizOff&&(force||s!=="flow")?"viz":"flow";if(force&&k>=0)return"stage";if(s==="flow"||k<=suppress)return"flow";if(s==="stage")return k<0?"flow":"stage";
   if(k<0)return te<L[0][0]-1.5?"amb":"flow";if(!L[k][1].trim())return"amb";return run[k]?"stage":"flow"}
@@ -592,34 +592,54 @@ function lineChange(k){const box=E.lyr,ps=box.children,o=ps[act];if(o)for(const 
 // ---- one animation loop drives the clock, lyrics and visuals
 let lastF=0,slow=0,lite=0,liteA=0;try{liteA=+localStorage.pdLite||0}catch(e){}
 const setLite=()=>{lite=liteA||(window.uiMode&&uiMode()==="minimal")?1:0;body.classList.toggle("lite",!!lite)};setLite();document.addEventListener("pduimode",setLite);
-// ---- songs with no lyrics: a visualizer picked by the song's genre (energy decides when the genre is unknown) and driven by the real loudness from the PC
-const VZ=[[/electronic|edm|house|techno|trance|dubstep|dance|hip.?hop|rap|trap|drill|bass/,"rings"],[/rock|metal|punk|grunge|hardcore|emo|industrial/,"spikes"],
- [/jazz|blues|classical|ambient|chill|lo-?fi|new age|instrumental|meditation|sleep|soul|r&b|rnb|acoustic|folk|country|ballad|piano|orchestra|soundtrack/,"wave"],
- [/pop|disco|funk|reggae|latin|opm|pinoy|k-?pop|j-?pop|indie|alternative|reggaeton|salsa/,"led"]];
-async function vizStart(my){noLy=true;vizSt="bars";vizG="";vizT=0;sgoUpd();
+// ---- while lyrics load, and for songs with none: a full-screen visualizer picked by genre (energy decides when it is unknown), driven by the PC's real loudness
+const VZ=[[/electronic|edm|house|techno|trance|dubstep|dance|bass/,"tunnel"],[/rock|metal|punk|grunge|hardcore|emo|industrial/,"burst"],
+ [/jazz|classical|ambient|chill|lo-?fi|new age|instrumental|meditation|sleep|piano|orchestra|soundtrack|acoustic|folk|country|ballad/,"ribbons"],
+ [/soul|r&b|rnb|blues|reggae|latin|salsa|reggaeton|funk|disco|gospel/,"blobs"],[/pop|opm|pinoy|k-?pop|j-?pop|indie|alternative/,"orbit"],[/hip.?hop|rap|trap|drill/,"skyline"]];
+let vizT=0,vizC=null,vizX=null,vizAc="",vizHu=220,vizRg=[],vizP=[],vizB=0,vizBi=0;
+const setVz=n=>{if(n!==vizSt){vizSt=n;vizP=[];vizRg=[]}};
+async function vizStart(my){noLy=true;vizG="";vizT=0;setVz("ribbons");sgoUpd();
   try{vizG=((await(await fetch(api+"vibe")).json()).genre||"").toLowerCase()}catch(e){}
-  if(my!==tid)return;const g=VZ.find(x=>x[0].test(vizG));if(g)vizSt=g[1];else vizG=""}
-let vizT=0,vizC=null,vizX=null,vizAc="#8ab4ff",vizRg=[],vizPk=[],vizB=0;
-function drawViz(te,now){const c=vizC||(vizC=$("#viz"));if(!c)return;const lt=lite?4:2;if(fN%lt)return;
+  if(my!==tid)return;const g=VZ.find(x=>x[0].test(vizG));if(g)setVz(g[1]);else vizG=""}
+const H=(h,s,l,a)=>`hsla(${((h%360)+360)%360},${s}%,${l}%,${a})`,hash=i=>Math.abs(Math.sin(i*12.9898)*43758.5453)%1;
+function drawViz(te,now){const c=vizC||(vizC=$("#viz"));if(!c)return;if(fN%(lite?4:2))return;
   const w=innerWidth,h=innerHeight;if(c.width!==w||c.height!==h){c.width=w;c.height=h}
   const x=vizX||(vizX=c.getContext("2d")),en=Math.min(1,lvAvg*3.2);
-  if(fN%90===0){const a=getComputedStyle(document.body).getPropertyValue("--accent").trim();if(a)vizAc=a}
-  if(!vizG&&++vizT===260){vizSt=en>.55?"rings":en<.22?"wave":"bars"}   // no genre known: after a few seconds of listening, loud = rings, quiet = waves
-  const ac=vizAc,v=Math.min(1,lvS),sp=.6+en*1.4,cx=w/2,top=h*.2,cy=(top+h*.94)/2,R=Math.min(w,h-top)*.46;
-  x.globalCompositeOperation="source-over";x.fillStyle="rgba(0,0,0,.28)";x.clearRect(0,0,w,h);
-  x.fillStyle=ac;x.strokeStyle=ac;
-  if(vizSt==="bars"){const n=44,bw=(w-120)/n;for(let i=0;i<n;i++){const m=1-Math.abs(i-n/2)/(n/2)*.55,a=(.15+v*.75*(.5+.5*Math.sin(te*sp*4+i*.7))*(.6+.4*Math.sin(te*1.7+i*.3)))*m,bh=Math.max(4,a*(h-top)*.9);
-      vizPk[i]=Math.max(bh,(vizPk[i]||0)-3);x.globalAlpha=.9;x.beginPath();x.roundRect(60+i*bw+bw*.15,h*.94-bh,bw*.7,bh,4);x.fill();x.globalAlpha=.5;x.fillStyle="#fff";x.fillRect(60+i*bw+bw*.15,h*.94-vizPk[i]-6,bw*.7,3);x.fillStyle=ac}}
-  else if(vizSt==="rings"){if(beat>.9&&now-vizB>180){vizB=now;vizRg.push(0)}vizRg=vizRg.map(r=>r+.016*sp).filter(r=>r<1);
-    x.lineWidth=4;vizRg.forEach(r=>{x.globalAlpha=(1-r)*.8;x.beginPath();x.arc(cx,cy,R*.3+r*R*.7,0,6.283);x.stroke()});
-    x.globalAlpha=.85;x.beginPath();x.arc(cx,cy,R*(.28+v*.16+beat*.05),0,6.283);x.fill();x.globalAlpha=.25;x.lineWidth=2;x.beginPath();x.arc(cx,cy,R*(.45+v*.2),0,6.283);x.stroke()}
-  else if(vizSt==="spikes"){const n=90,t=te*sp*.6;x.lineWidth=3;x.lineCap="round";x.globalAlpha=.9;x.beginPath();
-    for(let i=0;i<n;i++){const a=i/n*6.283+t,j=.5+.5*Math.sin(i*2.3+te*sp*6)*Math.sin(i*.7+te*2),l=R*(.3+v*.5*j+beat*.12*j),r0=R*.34;x.moveTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0);x.lineTo(cx+Math.cos(a)*(r0+l),cy+Math.sin(a)*(r0+l))}x.stroke();
-    x.globalAlpha=.18;x.beginPath();x.arc(cx,cy,R*.3,0,6.283);x.fill()}
-  else if(vizSt==="wave"){for(let k=0;k<4;k++){x.globalAlpha=.22+.12*k;x.beginPath();x.moveTo(0,h);for(let X=0;X<=w;X+=12){const y=cy+Math.sin(X/w*5+te*sp*(.5+k*.25)+k*1.7)*(18+v*95)*(1-k*.18)+Math.sin(X/w*11-te*sp*.8+k)*(8+v*30);x.lineTo(X,y+k*16)}x.lineTo(w,h);x.closePath();x.fill()}}
-  else{const cols=26,rows=12,bw=(w-120)/cols,bh=(h*.7)/rows;for(let i=0;i<cols;i++){const lv=Math.round(rows*Math.min(1,(.1+v*.9*(.45+.55*Math.sin(te*sp*3.4+i*.8)*Math.sin(te*1.3+i*.37+1)**2))*(1+beat*.2)));
-      for(let r=0;r<rows;r++){const on=r<lv;x.globalAlpha=on?(r>rows*.78?1:.8):.07;x.fillStyle=r>rows*.78?"#fff":ac;x.fillRect(60+i*bw+bw*.12,h*.94-(r+1)*bh+bh*.12,bw*.76,bh*.76)}}x.fillStyle=ac}
-  x.globalAlpha=1}
+  if(fN%90===0||!vizAc){const a=getComputedStyle(document.body).getPropertyValue("--accent").trim();if(a&&a!==vizAc){vizAc=a;x.fillStyle=a;const m=/^#(..)(..)(..)$/.exec(x.fillStyle);if(m){const r=parseInt(m[1],16)/255,g=parseInt(m[2],16)/255,b=parseInt(m[3],16)/255,M=Math.max(r,g,b),d=M-Math.min(r,g,b);if(d>.05)vizHu=60*(M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4)}}}
+  if(now-lvSeen>=3000){const bi=Math.floor(te*1.75);if(bi!==vizBi){vizBi=bi;beat=1}}   // no loudness from the PC: keep a steady pulse going
+  if(!vizG&&++vizT===260)setVz(en>.55?"tunnel":en<.22?"ribbons":"skyline");   // unknown genre: after ~9 s of listening, loud = tunnel, quiet = ribbons
+  const hu=vizHu+te*5,v=Math.min(1,lvS),bt=Math.min(1,beat),sp=.6+en*1.3,top=h*.2,cx=w/2,cy=(top+h*.96)/2,ah=h-top,R=Math.min(w*.5,ah)*.46,st=vizSt;
+  x.globalCompositeOperation="source-over";x.globalAlpha=1;x.fillStyle=`rgba(5,6,10,${st==="skyline"?1:st==="blobs"?.2:st==="ribbons"?.24:.3})`;x.fillRect(0,0,w,h);
+  if(st==="tunnel"){x.save();x.translate(cx,cy);x.rotate(Math.sin(te*.3)*.07+bt*.02);x.globalCompositeOperation="lighter";
+    for(let i=0;i<20;i++){const a=i/20*6.283+te*.08;x.strokeStyle=H(hu+i*9,80,55,.05+v*.12);x.lineWidth=2;x.beginPath();x.moveTo(Math.cos(a)*R*.3,Math.sin(a)*R*.3);x.lineTo(Math.cos(a)*w,Math.sin(a)*w);x.stroke()}
+    for(let i=0;i<16;i++){const z=(i/16+te*.09*sp)%1,sc=(z*z*1.2+.02)*(1+bt*.12),rw=w*sc,rh=ah*sc;x.lineWidth=1+z*5;x.strokeStyle=H(hu+i*14+z*60,85,50+v*18,Math.min(1,z*1.7)*(.5+v*.5));x.strokeRect(-rw/2,-rh/2,rw,rh)}
+    const rr=R*(.2+v*.22+bt*.1),g=x.createRadialGradient(0,0,0,0,0,rr);g.addColorStop(0,"#fff");g.addColorStop(.35,H(hu,90,60,.9));g.addColorStop(1,H(hu,90,50,0));x.fillStyle=g;x.beginPath();x.arc(0,0,rr,0,6.283);x.fill();x.restore()}
+  else if(st==="burst"){if(bt>.9&&now-vizB>200){vizB=now;vizRg.push(0);for(let i=0;i<16;i++){const a=Math.random()*6.283,sp2=2+Math.random()*5;vizP.push({x:0,y:0,vx:Math.cos(a)*sp2,vy:Math.sin(a)*sp2,l:1})}}
+    x.save();x.translate(cx+(Math.random()-.5)*bt*7,cy+(Math.random()-.5)*bt*7);x.rotate(te*.12*sp);x.globalCompositeOperation="lighter";
+    for(let pass=0;pass<2;pass++){x.fillStyle=H(hu+pass*40,90,pass?62:48,.8);x.beginPath();for(let i=pass;i<72;i+=2){const a=i/72*6.283,j=.5+.5*Math.sin(i*2.3+te*sp*7)*Math.sin(i*.9+te*2.1),l=R*(.34+(v*.55+bt*.22)*j),r0=R*.3,d=.04;x.moveTo(Math.cos(a-d)*r0,Math.sin(a-d)*r0);x.lineTo(Math.cos(a)*(r0+l),Math.sin(a)*(r0+l));x.lineTo(Math.cos(a+d)*r0,Math.sin(a+d)*r0)}x.fill()}
+    vizRg=vizRg.map(r=>r+.025*sp).filter(r=>r<1);x.lineWidth=3;vizRg.forEach(r=>{x.strokeStyle=H(hu+30,90,70,(1-r)*.7);x.beginPath();x.arc(0,0,R*(.3+r*.8),0,6.283);x.stroke()});
+    vizP=vizP.filter(q=>q.l>0).slice(-140);vizP.forEach(q=>{q.x+=q.vx*3;q.y+=q.vy*3;q.l-=.02;x.fillStyle=H(hu+60,95,70,q.l);x.fillRect(q.x,q.y,3,3)});
+    const g=x.createRadialGradient(0,0,0,0,0,R*.34);g.addColorStop(0,"#fff");g.addColorStop(1,H(hu,90,55,0));x.fillStyle=g;x.globalAlpha=.4+v*.6;x.beginPath();x.arc(0,0,R*(.3+bt*.06),0,6.283);x.fill();x.restore()}
+  else if(st==="ribbons"){x.globalCompositeOperation="lighter";
+    for(let k=0;k<6;k++){const y0=cy+(k-2.5)*(ah*.07);x.beginPath();for(let X=0;X<=w+10;X+=10){const y=y0+Math.sin(X/w*(3+k*.7)+te*sp*(.4+k*.13)+k*2)*(14+v*80)+Math.sin(X/w*9-te*sp*.9+k)*(5+v*20);X?x.lineTo(X,y):x.moveTo(X,y)}
+      x.strokeStyle=H(hu+k*30,80,60,.12);x.lineWidth=16;x.stroke();x.strokeStyle=H(hu+k*30,85,68,.85);x.lineWidth=2.5;x.stroke()}
+    if(!vizP.length)for(let i=0;i<46;i++)vizP.push({x:Math.random()*w,y:top+Math.random()*ah,p:Math.random()*6,s:.3+Math.random()});
+    vizP.forEach(q=>{q.y-=.25*q.s*sp;q.x+=Math.sin(te*.5+q.p)*.4;if(q.y<top)q.y=h;x.fillStyle=H(hu+q.p*14,80,80,.25+.6*(Math.sin(te*2+q.p)*.5+.5));x.beginPath();x.arc(q.x,q.y,1.5+q.s*2+v*3,0,6.283);x.fill()})}
+  else if(st==="blobs"){x.globalCompositeOperation="lighter";
+    for(let k=0;k<7;k++){const px=cx+Math.sin(te*sp*.23+k*1.7)*w*.32,py=cy+Math.cos(te*sp*.31+k*2.3)*ah*.3,r=R*(.6+.2*Math.sin(te*.7+k)+v*.4+bt*.12),g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,H(hu+k*32,85,52,.5));g.addColorStop(1,H(hu+k*32,90,55,0));x.fillStyle=g;x.beginPath();x.arc(px,py,r,0,6.283);x.fill()}}
+  else if(st==="orbit"){if(!vizP.length)for(let i=0;i<66;i++)vizP.push({r:i%3,a:Math.random()*6.283,p:Math.random()*6});
+    x.globalCompositeOperation="lighter";const pts=vizP.map(q=>{q.a+=(.004+q.r*.003)*(q.r%2?-1:1)*(1+sp);const rr=R*(.4+q.r*.34)*(1+bt*.14+v*.1*Math.sin(q.a*3+te*2));return[cx+Math.cos(q.a)*rr*1.7,cy+Math.sin(q.a)*rr*.95,q]});
+    x.lineWidth=1;for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const d=Math.hypot(pts[i][0]-pts[j][0],pts[i][1]-pts[j][1]);if(d<95){x.strokeStyle=H(hu+i*5,80,65,(1-d/95)*.55);x.beginPath();x.moveTo(pts[i][0],pts[i][1]);x.lineTo(pts[j][0],pts[j][1]);x.stroke()}}
+    pts.forEach(([X,Y,q],i)=>{x.fillStyle=H(hu+i*5,85,75,.95);x.beginPath();x.arc(X,Y,2+v*3.5+q.r*.6,0,6.283);x.fill()});
+    const g=x.createRadialGradient(cx,cy,0,cx,cy,R*.5);g.addColorStop(0,H(hu,90,65,.55+v*.4));g.addColorStop(1,H(hu,90,55,0));x.fillStyle=g;x.beginPath();x.arc(cx,cy,R*(.5+bt*.1),0,6.283);x.fill()}
+  else{const hz=h*.72,n=34,bw=w/n,sg=x.createLinearGradient(0,top,0,hz);sg.addColorStop(0,"#0a0420");sg.addColorStop(.6,H(hu+40,70,24,1));sg.addColorStop(1,H(hu+80,90,46,1));x.fillStyle=sg;x.fillRect(0,0,w,hz);
+    const sr=R*.5*(1+v*.1+bt*.05),sy=hz-sr*.35,g=x.createLinearGradient(0,sy-sr,0,sy+sr);g.addColorStop(0,"#ffe45c");g.addColorStop(1,H(hu+120,95,58,1));x.save();x.beginPath();x.rect(0,0,w,hz);x.clip();x.fillStyle=g;x.beginPath();x.arc(cx,sy,sr,0,6.283);x.fill();x.restore();
+    for(let i=0;i<n;i++){const bh=(.2+.5*hash(i))*(hz-top)*(.3+v*.9*(.5+.5*Math.sin(te*sp*3+i*.8))+bt*.12),bx=i*bw;x.fillStyle="#0b0718";x.fillRect(bx+1,hz-bh,bw-2,bh);x.fillStyle=H(hu+i*6,90,62,1);x.fillRect(bx+1,hz-bh,bw-2,3);
+      for(let r=0;r<bh-8;r+=9)if(hash(i*31+r)>.55){x.fillStyle=H(hu+60,90,75,.5+.5*Math.sin(te*2+i+r));x.fillRect(bx+bw*.3,hz-bh+6+r,3,4)}}
+    x.fillStyle="#07040f";x.fillRect(0,hz,w,h-hz);x.strokeStyle=H(hu+150,95,60,.55);x.lineWidth=1.5;
+    for(let i=-14;i<=14;i++){x.beginPath();x.moveTo(cx,hz);x.lineTo(cx+i*w*.09,h);x.stroke()}
+    for(let i=0;i<8;i++){const z=((i/8+te*.2*sp)%1)**2,y=hz+z*(h-hz);x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke()}}
+  x.globalCompositeOperation="source-over";x.globalAlpha=1;const tg=x.createLinearGradient(0,0,0,h*.27);tg.addColorStop(0,"rgba(5,6,10,.92)");tg.addColorStop(1,"rgba(5,6,10,0)");x.fillStyle=tg;x.fillRect(0,0,w,h*.27)}
 function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN++;
   const now=performance.now();
   if(!lite&&lastF&&playing&&!document.hidden){const d=now-lastF;slow=d>45?Math.min(slow+1,90):Math.max(slow-1,0);if(slow>=60){liteA=1;setLite();try{localStorage.pdLite=1}catch(e){}}}lastF=now;
