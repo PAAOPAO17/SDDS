@@ -635,7 +635,8 @@ function rapKind(){const tx=L.map(l=>l[1]).join(" ").toLowerCase(),w=tx.split(/\
   ln=L.map(l=>l[1].trim().toLowerCase()).filter(Boolean),rep=1-new Set(ln).size/Math.max(1,ln.length);
   return dr>=1.6?"hhdrill":(me>=2.4||(me>=1.6&&rep>.22))?"hhmel":"hh"}
 // the genre is looked up FIRST (the PC asks Deezer, iTunes, MusicBrainz, Wikipedia as soon as the song starts); the look is chosen only when that answer is in. One retry after 4 s when nothing came back.
-async function vibeApply(my){if(!vibeOn()){vibeLook=null;return}   // (the previous look stays until this song's genre is in, no flash of the saved one)
+let vibeDone="",vibeBusy="";   // the look is decided ONCE per song (genre found, or lyrics loaded): later calls and the loudness check no longer change it mid-song
+async function vibeApply(my,force){if(!vibeOn()){vibeLook=null;return}if(!force&&(vibeDone===my||vibeBusy===my))return;vibeBusy=my;   // (the previous look stays until this song's genre is in, no flash of the saved one)
   let g="",yr=0;const q=async()=>{try{const j=await(await fetch(api+"vibe")).json();g=(j.genre||"").toLowerCase();yr=+j.year||0}catch(e){}};
   await q();if(!g&&my===tid){await new Promise(r=>setTimeout(r,4000));if(my===tid)await q()}
   $("#vibe").title=g?"Auto style · "+g+(yr?" · "+yr:""):"Auto style · genre not found, using the lyrics";
@@ -652,12 +653,10 @@ async function vibeApply(my){if(!vibeOn()){vibeLook=null;return}   // (the previ
     const tx=L.map(l=>l[1]).join(" ").toLowerCase(),nw=Math.max(1,tx.split(/\s+/).length),lv=(tx.match(/(?<![\p{L}])(mahal(ko|kita)?|minamahal|iniibig|pag-?ibig|pagmamahal|puso|sinta|irog|giliw|yakap|halik|luha|pangako|kita|hinahanap|sana|babe|baby|love|loved|loving|heart|hearts|kiss|miss|forever|darling|honey|angel|tonight|stay|hold|tears|together|always|mine)(?![\p{L}])/gu)||[]).length/nw*100;
     if(lv>=3.2)p=(tl||p==="opm")?"opml":"love"}
   if(tl&&!/^hh/.test(p||"")&&(!p||["spotify","aurora","cassette","type","poster","tropic"].includes(p)))p="opm"   // any other Tagalog song: the OPM look
-  vibeSoft=!tl&&(!p||["cassette","spotify","type","poster"].includes(p));vibeT0=performance.now();vibeLook=p||null;lookT()}
+  vibeBusy="";if(g||L.length>3)vibeDone=my;vibeLook=p||null;lookT()}
 // a vague genre (alternative, pop, folk…) or none at all: after ~15 s of real loudness, heavy songs get the punchy look and very quiet ones the calm look
-let vibeSoft=false,vibeT0=0;setInterval(()=>{if(!vibeSoft||!vibeOn()||!playing||performance.now()-vibeT0<15000||performance.now()-lvSeen>3000)return;const e=Math.min(1,lvAvg*3.2);
-  if(e>.62)vibeLook="glitch";else if(e<.2&&(!vibeLook||vibeLook==="spotify"))vibeLook="aurora";else return;vibeSoft=false;look()},3000);
 $("#vibe").classList.toggle("v",vibeOn());
-$("#vibe").onclick=()=>{manT="";try{localStorage.pdVibe=vibeOn()?"0":"1"}catch(e){}$("#vibe").classList.toggle("v",vibeOn());vibeApply(tid);look()};
+$("#vibe").onclick=()=>{manT="";try{localStorage.pdVibe=vibeOn()?"0":"1"}catch(e){}$("#vibe").classList.toggle("v",vibeOn());vibeDone="";vibeApply(tid,1);look()};
 const isHH=k=>/^(hh|opm)/.test(k),grp=k=>/^hh/.test(k)?"hh":/^opm/.test(k)?"opm":"",subs=k=>LOOKS.filter(x=>grp(x[0])===grp(k)),WL=LOOKS.filter(x=>!isHH(x[0])||x[0]==="hh"||x[0]==="opm");   // hip-hop and OPM are each ONE entry on the wheel, their sub-styles turn with a swipe down / up
 function wheel(n){const g=isHH(n[0])?WL.find(x=>x[0]===grp(n[0])):n,i=WL.indexOf(g),q=$("#slook"),sub=q.children[3];q.children[0].textContent=WL[(i+WL.length-1)%WL.length][1];q.children[1].textContent=g[1];q.children[2].textContent=WL[(i+1)%WL.length][1];
   sub.textContent=isHH(n[0])?(n[0]==="hh"?"Trap":n[0]==="opm"?"Classic":n[1])+" ›":"";sub.classList.toggle("on",isHH(n[0]))}
