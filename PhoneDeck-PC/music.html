@@ -867,8 +867,12 @@ const scroller=head=>({line(k,cur){const s=scn();
   if(s.className!=="scroll"||this.L!==L||this.n!==L.length){this.L=L;this.n=L.length;s.className="scroll";s.innerHTML=(head?head():"")+'<div class="'+(head?"vp":"vq")+'"><div class="lst">'+L.map(l=>`<p>${wordsHTML(l[1])}</p>`).join("")+'</div></div>';this.lst=s.querySelector(".lst");this.vp=this.lst.parentNode;this.ps=[...this.lst.children];this.k=-1;const mh=this.vp.clientHeight*.48,hs=this.ps.map(e=>e.offsetHeight);this.ps.forEach((e,i)=>{if(hs[i]>mh)e.style.fontSize=parseFloat(getComputedStyle(e).fontSize)*mh/hs[i]*.93+'px'});this.first=true}
   const o=this.ps[this.k];if(o&&this.k!==k){o.classList.remove("on");[...o.children].forEach(w=>{w.style.setProperty("--p",0);w._v=null})}
   this.k=k;const e=this.ps[k];this.w=e?[...e.children]:[];if(e)e.classList.add("on");
-  const ch=this.vp.clientHeight,y=e?Math.min(Math.max(e.offsetTop-ch*.3,e.offsetTop+e.offsetHeight-ch*.74),e.offsetTop-ch*.24):0,l=this.lst;if(this.first){l.style.transition="none";this.first=false;l.style.transform=`translate3d(0,${-y}px,0)`;void l.offsetWidth;l.style.transition=""}else l.style.transform=`translate3d(0,${-y}px,0)`},
- prog(sp){spP(this.w||[],sp)}});
+  // smooth scroll: no CSS jump per line. The list drifts from this line's spot to the next line's spot as the line is sung, and the view eases toward that target every frame (also glides after a seek)
+  const ch=this.vp.clientHeight,yo=i=>{const q=this.ps[i];return q?Math.min(Math.max(q.offsetTop-ch*.3,q.offsetTop+q.offsetHeight-ch*.74),q.offsetTop-ch*.24):0};
+  this.y0=yo(k);this.y1=this.ps[k+1]?yo(k+1):this.y0;this.lst.style.transition="none";if(this.first||this.cy==null){this.first=false;this.cy=this.y0;this.lst.style.transform=`translate3d(0,${-this.cy}px,0)`}},
+ prog(sp,te){spP(this.w||[],sp);if(!this.lst||this.y0==null)return;const now=performance.now(),dt=Math.min(.1,(now-(this.pt||now))/1000);this.pt=now;
+  const a0=L[this.k]?L[this.k][0]:0,gp=Math.min(7,Math.max(1.2,L[this.k+1]?L[this.k+1][0]-a0:4)),f=te==null?Math.min(1,Math.max(0,avg(sp))):Math.min(1,Math.max(0,(te-a0)/gp)),t=this.y0+(this.y1-this.y0)*f,d=t-this.cy;   // steady drift over the whole gap to the next line (constant speed, no per-line catch-up)
+  if(Math.abs(d)>.2){this.cy+=d*Math.min(1,dt*4);this.lst.style.transform=`translate3d(0,${-this.cy.toFixed(2)}px,0)`}}});
 document.fonts&&(document.fonts.onloadingdone=()=>{if(SCENE&&SCENE.n!=null&&curMode!=="flow"){SCENE.n=-1;fillStage()}});
 ["spotify","classic","ransom"].forEach(n=>SC[n]=scroller());   // ransom = the original dark-room chips (the paper-collage version was dropped)
 SC.news=scroller(()=>`<div class="mast"><b>The Lyric Times</b><small>${new Date().toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric",year:"numeric"})} · Late edition · Price: one song</small></div>`);
@@ -968,7 +972,7 @@ function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN+
   if(L.length){let k=act<0?-1:act;while(k+1<L.length&&L[k+1][0]<=te)k++;while(k>=0&&L[k][0]>te)k--;
     if(k!==act)lineChange(k);
     const m=modeFor(k,te);if(m!==curMode)setMode(m);
-    if(k>=0){const el=curMode==="flow"?E.lyr.children[k]:E.sc;if(el){setProg(el.children,k,te);if(SCENE&&curMode!=="flow")SCENE.prog(el.children)}}}
+    if(k>=0){const el=curMode==="flow"?E.lyr.children[k]:E.sc;if(el){setProg(el.children,k,te);if(SCENE&&curMode!=="flow")SCENE.prog(el.children,te)}}}
   if(curMode==="viz")drawViz(te,now);
   // music-reactive visuals (real loudness from the PC when available, a soft pulse otherwise)
   const live=now-lvSeen<3000;beat*=.92;if(/^(hh|opm)/.test(body.dataset.look)){let f=$("#hhf");if(!f){f=document.createElement("div");f.id="hhf";$("#stage").prepend(f)}f.style.opacity=(Math.min(1,beat)*.22).toFixed(2);if(!lite)hhTick(te,beat)}else if(hhK){hhK="";$("#sin").style.transform=""}lvS+=((live?Math.min(1,lvRaw*3.2):.22+.14*Math.sin(te*3.1))-lvS)*.3;
