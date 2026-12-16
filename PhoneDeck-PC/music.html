@@ -468,7 +468,7 @@ body[data-look=vinyl] #sin{margin-bottom:0;margin-top:2.5vh}body[data-look=vinyl
 @keyframes spin{to{rotate:360deg}}
 #scn .vn text{font-weight:800;font-family:inherit}#scn .vn tspan{fill:color-mix(in srgb,#fff calc(var(--p)*100%),#ffffff4d)}
 /* Ransom note: every word is a paper cut-out in its own typeface, glued on at a slant; sung words slam into full colour */
-body[data-look=ransom] #stage{background-color:var(--rb,#f5c518);background-image:radial-gradient(ellipse at 50% 50%,#ffffff40,#0000 75%),repeating-linear-gradient(45deg,#00000009 0 6px,#0000 6px 12px);transition:background-color .7s ease}body[data-look=ransom] #sin{margin-bottom:0}body[data-look=ransom] #scn{height:100%}body[data-scene="1"] #scn.rs{position:relative}body[data-look=ransom] .sl{display:none}body[data-look=ransom] #sglow,body[data-look=ransom] #sg,body[data-look=ransom] #sbars{display:none}
+body[data-look=ransom] #stage{background:#1a1612 repeating-linear-gradient(45deg,#ffffff06 0 6px,#0000 6px 12px)}body[data-look=ransom] #sglow,body[data-look=ransom] #sg,body[data-look=ransom] #sbars{display:none}
 body[data-look=ransom] #sc{font-size:calc(clamp(28px,8vw,56px)*var(--sf,1));line-height:1.5}
 body[data-look=ransom] #sc .w{-webkit-text-fill-color:#111;color:#111;padding:.02em .22em .06em;margin-right:.12em;border-radius:.06em;box-shadow:0 .08em .18em #0009;rotate:calc((var(--n)*37 % 9 - 4) * 1deg);opacity:calc(.3 + var(--p)*3);transition:opacity .2s}
 body[data-look=ransom] #sc .w:nth-child(5n+1){background:#f4ecd8;font-family:"Playfair Display",Georgia,serif;font-style:italic;font-weight:700}
@@ -863,7 +863,7 @@ const scroller=head=>({line(k,cur){const s=scn();
   const ch=this.vp.clientHeight,y=e?Math.min(Math.max(e.offsetTop-ch*.3,e.offsetTop+e.offsetHeight-ch*.74),e.offsetTop-ch*.24):0,l=this.lst;if(this.first){l.style.transition="none";this.first=false;l.style.transform=`translate3d(0,${-y}px,0)`;void l.offsetWidth;l.style.transition=""}else l.style.transform=`translate3d(0,${-y}px,0)`},
  prog(sp){spP(this.w||[],sp)}});
 document.fonts&&(document.fonts.onloadingdone=()=>{if(SCENE&&SCENE.n!=null&&curMode!=="flow"){SCENE.n=-1;fillStage()}});
-["spotify","classic"].forEach(n=>SC[n]=scroller());
+["spotify","classic","ransom"].forEach(n=>SC[n]=scroller());   // ransom = the original dark-room chips (the paper-collage version was dropped)
 SC.news=scroller(()=>`<div class="mast"><b>The Lyric Times</b><small>${new Date().toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric",year:"numeric"})} · Late edition · Price: one song</small></div>`);
 function pickScene(n){body.classList.remove("fs");$("#scn").innerHTML="";$("#scn").className="";SCENE=SC[n]||null;body.dataset.scene=SCENE&&!SCENE.ov?"1":"0";if(!SCENE||SCENE.ov){$("#scn").innerHTML="";$("#scn").className=""}else if(curMode!=="flow")fillStage()}
 function fillStage(){const k=act,cur=L[k];E.sg.textContent=cur?(cur[1].trim()||"♪"):"";$("#sp").textContent=L[k-1]?L[k-1][1]:"";$("#sn").textContent=L[k+1]?L[k+1][1]:"";
