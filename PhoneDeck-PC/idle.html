@@ -129,6 +129,14 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
 .pill b{font-weight:200;letter-spacing:-.03em}.upl{letter-spacing:.06em}
 .wd{animation-name:wIn2}@keyframes wIn2{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (orientation:landscape) and (max-height:520px){#w:not(.free):not(.blk) .clock.l,#w:not(.free):not(.blk) .date.l{grid-column:span 2}.date{align-self:center}}
+
+/* colour carries meaning: load goes mint -> amber -> rose, the colon breathes, the music card glows with its cover */
+:root{--ok:#62dac2;--warn:#f8c54f;--hi:#f47183}
+[data-lv=lo]{--lc:var(--ok)}[data-lv=mid]{--lc:var(--warn)}[data-lv=hi]{--lc:var(--hi)}
+.bar i{background:var(--lc,var(--accent))}.ring .rf{stroke:var(--lc,var(--accent))}.sp polyline{stroke:var(--lc,var(--accent))}.bar i,.ring .rf{transition:width .8s,stroke-dashoffset .8s,background .6s,stroke .6s}
+.big .co{color:var(--accent);animation:cob 2s steps(1) infinite}@keyframes cob{50%{opacity:.3}}
+.ms-card{overflow:hidden;isolation:isolate}.ms-card::before{content:"";position:absolute;inset:-25%;z-index:-1;background:var(--cv,none) center/cover;filter:blur(26px) saturate(1.6);opacity:.24;transform:translateZ(0);pointer-events:none}
+.ms-card .cv{box-shadow:0 8px 22px #0007}.mw b{letter-spacing:-.01em}
 </style></head><body>
 <div id=w></div><div id=ed></div>
 <div id=nn><i></i><div><small></small><b></b><span></span></div></div>
@@ -243,7 +251,7 @@ const B={
  clock(w,e){const o=w.opts||{};e.innerHTML=`<div class="big ${o.style||"thin"}"></div>`;let last="";
    e.tick=()=>{const d=new Date();let h=d.getHours();const ap=h<12?"AM":"PM";h=o.h12?(h%12||12):pad(h);
      const s=h+":"+pad(d.getMinutes())+(o.sec?":"+pad(d.getSeconds()):"")+(o.h12&&o.ampm!==false?"|"+ap:"");
-     if(s===last)return;last=s;const[tm,a]=s.split("|");e.firstChild.innerHTML=esc(tm)+(a?`<span class=ap>${a}</span>`:"")}},
+     if(s===last)return;last=s;const[tm,a]=s.split("|");e.firstChild.innerHTML=esc(tm).replace(/:/g,"<span class=co>:</span>")+(a?`<span class=ap>${a}</span>`:"")}},
  date(w,e){const f={long:{weekday:"long",day:"numeric",month:"long"},short:{weekday:"short",day:"numeric",month:"short"},numeric:{day:"2-digit",month:"2-digit",year:"numeric"}}[(w.opts||{}).fmt]||{weekday:"long",day:"numeric",month:"long"};
    e.innerHTML="<div class=sub style='font-size:clamp(18px,4vw,34px)'></div>";e.tick=()=>e.firstChild.textContent=new Date().toLocaleDateString(undefined,f)},
  gif(w,e){const o=w.opts||{},A=(o.url||o.file||"").trim(),B=(o.url2||o.file2||"").trim(),hh=W.blocks&&w.gw&&w.gh?Math.max(80,Math.round(300*(w.gh*SH/GR)/(w.gw*SW/GC))-24):210;   // in Blocks the picture takes the shape of its box
@@ -266,7 +274,7 @@ const B={
    else e.innerHTML=keys.map(k=>`<div class=bar data-k=${k}><b>${R(k)}</b><span><i></i></span><em>–</em></div>`).join("");
    e.insertAdjacentHTML("beforeend","<div class=upl></div>");
    e.tick=async c=>{if(c%2)return;try{const s=await(await fetch("/api/stats")).json();if(s.error)return;const V={cpu:s.cpu,ram:s.ram,disk:s.disk,bat:s.battery?s.battery.pct:null};
-     keys.forEach(k=>{const v=V[k],r=e.querySelector(`[data-k=${k}]`);if(v==null){r.style.display="none";return}r.style.display="";const h=H[k];h.push(v);if(h.length>40)h.shift();const n=Math.round(v);
+     keys.forEach(k=>{const v=V[k],r=e.querySelector(`[data-k=${k}]`);if(v==null){r.style.display="none";return}r.style.display="";r.dataset.lv=v>85?"hi":v>60?"mid":"lo";const h=H[k];h.push(v);if(h.length>40)h.shift();const n=Math.round(v);
        if(st==="rings"){r.querySelector(".rf").style.strokeDashoffset=113.1*(1-v/100);r.querySelector("b").textContent=n+"%"}
        else if(st==="compact")r.querySelector("b").textContent=n+"%";
        else if(st==="spark"){r.querySelector("em").textContent=n+"%";const m=Math.max(h.length-1,1);r.querySelector("polyline").setAttribute("points",h.map((x,i)=>(i/(Math.max(h.length,2)-1)*100).toFixed(1)+","+(24-x/100*22).toFixed(1)).join(" "))}
@@ -276,7 +284,7 @@ const B={
    e.tick=async()=>{try{const s=await(await fetch("/api/music/now")).json();const t=e.querySelector("b");
      if(!s.active){t.textContent="Nothing playing";return}t.textContent=s.title;e.querySelector("small").textContent=s.artist;
      e.querySelector(".pb i").style.width=(s.dur?s.pos/s.dur*100:0)+"%";
-     const ak=s.art?s.id+":"+s.artv:"";if(ak!==id){id=ak;e.querySelector(".cv").style.backgroundImage=ak?`url(/api/music/art?k=${s.id}&v=${s.artv})`:"none"}}catch(x){}}}
+     const ak=s.art?s.id+":"+s.artv:"";if(ak!==id){id=ak;const cu=ak?`url(/api/music/art?k=${s.id}&v=${s.artv})`:"none";e.querySelector(".cv").style.backgroundImage=cu;e.style.setProperty("--cv",cu)}}catch(x){}}}
 };
 // free layout (set in Studio > Idle screen): a stage the size of THIS phone's landscape screen (reported by the phone, 937x411 until it has); each widget has fx,fy (position) and fk (scale)
 const BASE={gif:300,fps:300,health:400,analog:260,timer:300,progress:360,gauge:220,ticker:520,clock:520,date:520,stats:400,music:400,volume:320,text:400,notif:400,weather:400,crypto:400,phonebat:260,worldclock:360,countdown:360,calendar:340};let dx=0,dy=0,SW=937,SH=411;const BW=w=>w.type==='weather'&&(w.opts||{}).style==='compact'?260:BASE[w.type];
