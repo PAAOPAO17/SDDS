@@ -672,8 +672,10 @@ body[data-scene="1"] #scn.scroll.vy p{text-align:left;font:italic 700 clamp(16px
 #scn.scroll.vy .w{--text:#f6ead2;--dim:#f6ead233}
 #scn.vy .bgd{background:radial-gradient(ellipse at 28% 55%,#3a2418 0,#150d09 55%,#080504),#0c0706;overflow:hidden}
 #scn.vy .vy_dk{position:absolute;left:3vw;top:13vh;width:90vh;height:90vh;border-radius:50%;background:repeating-radial-gradient(circle,#0b0b0b 0 1px,#171717 1px 2.4px);box-shadow:0 0 0 .7vh #1d1d20,0 3vh 7vh #000;animation:vyr 3.4s linear infinite}@keyframes vyr{to{transform:rotate(360deg)}}
-#scn.vy .vy_lb{position:absolute;left:32%;top:32%;width:36%;height:36%;border-radius:50%;background:radial-gradient(circle,#0d0d0d 0 5%,#0000 6%),radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--a1,#d9503a) 85%,#fff),var(--a1,#d9503a) 55%,color-mix(in srgb,var(--a1,#d9503a) 55%,#000));box-shadow:inset 0 0 0 .5vh #0003}
-#scn.vy .vy_lb:after{content:"A";position:absolute;left:50%;bottom:11%;translate:-50% 0;font:700 3.4vh/1 "Playfair Display",serif;color:#fff;opacity:.85}
+#scn.vy .vy_lb{position:absolute;left:29%;top:29%;width:42%;height:42%;border-radius:50%;background:radial-gradient(circle,#0d0d0d 0 4.5%,#c4c4cc 5% 6.4%,#0000 7%),var(--artf,radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--a1,#d9503a) 85%,#fff),var(--a1,#d9503a) 55%,color-mix(in srgb,var(--a1,#d9503a) 55%,#000))) center/cover;box-shadow:0 0 0 .6vh #050505,inset 0 0 0 .4vh #0005}
+#scn.vy .vy_dk:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#0000 0 4deg,#ffffff24 4.4deg,#0000 5.2deg 37deg,#ffffff16 37.5deg,#0000 38.3deg 83deg,#ffffff20 83.4deg,#0000 84.2deg 131deg,#ffffff14 131.5deg,#0000 132.3deg 187deg,#ffffff22 187.4deg,#0000 188.2deg 242deg,#ffffff16 242.5deg,#0000 243.3deg 296deg,#ffffff20 296.4deg,#0000 297.2deg);-webkit-mask-image:radial-gradient(circle,#0000 0 44%,#000 46% 97%,#0000 99%);mask-image:radial-gradient(circle,#0000 0 44%,#000 46% 97%,#0000 99%)}
+#scn.vy .vy_dk:after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#0000 0 56%,#ffffff1a 56.4%,#0000 57.2% 69%,#ffffff14 69.4%,#0000 70.2% 82%,#ffffff1a 82.4%,#0000 83.2%)}
+body.np #scn.vy .vy_dk{animation-play-state:paused}   /* the record stops when the music does */
 #scn.vy .vy_hl{position:absolute;left:3vw;top:13vh;width:90vh;height:90vh;border-radius:50%;background:conic-gradient(from 20deg,#0000 0 8%,#ffffff22 12%,#0000 19% 55%,#ffffff18 60%,#0000 68%)}
 #scn.vy .vy_arm{position:absolute;left:31vw;top:5vh;width:18vh;height:29vh;transform-origin:82% 11%;rotate:var(--r,4deg);transition:rotate .6s linear;filter:drop-shadow(.6vh 1vh .8vh #0008)}
 #scn.vy .vy_nt{position:absolute;right:5vw;top:15vh;font:400 2.5vh/1 "Share Tech Mono",monospace;letter-spacing:.2em;color:#b49a78}
@@ -934,9 +936,9 @@ function artPal(d){const bin=Array.from({length:12},()=>({w:0,h:0,s:0,l:0}));
   const hs=(h,s,l)=>`hsl(${h|0},${(s*100)|0}%,${(l*100)|0}%)`;
   body.style.setProperty("--a1",hs(h1,Math.max(.6,Math.min(1,o[0].s/o[0].w)),.58));body.style.setProperty("--a2",hs(h2,.75,.6));body.style.setProperty("--a3",hs(h1,.4,.07))}
 function setCover(s){const ak=s.art?s.id+":"+s.artv:"";if(ak===lastArt)return;lastArt=ak;const tok=++artTok,c=$("#cover");
-  if(!ak){["--a1","--a2","--a3","--artc"].forEach(n=>body.style.removeProperty(n));artUrl="";c.style.backgroundImage="none";c.classList.add("empty");$("#glow").style.backgroundImage="none";return}
+  if(!ak){["--a1","--a2","--a3","--artc","--artf"].forEach(n=>body.style.removeProperty(n));artUrl="";c.style.backgroundImage="none";c.classList.add("empty");$("#glow").style.backgroundImage="none";return}
   const u=`${api}art?k=${s.id}&v=${s.artv}`,im=new Image();
-  im.onload=()=>{if(tok!==artTok)return;artUrl=u;const sf=soft(im)||u;body.style.setProperty("--art",`url(${sf})`);c.style.backgroundImage=`url(${u})`;$("#glow").style.backgroundImage=`url(${sf})`;
+  im.onload=()=>{if(tok!==artTok)return;artUrl=u;const sf=soft(im)||u;body.style.setProperty("--art",`url(${sf})`);body.style.setProperty("--artf",`url(${u})`);c.style.backgroundImage=`url(${u})`;$("#glow").style.backgroundImage=`url(${sf})`;
     c.classList.remove("empty","pop");void c.offsetWidth;c.classList.add("pop");accent()};im.src=u}
 // ---- lyrics model
 const norm=t=>t.toLowerCase().replace(/[^a-z0-9 ]+/g,"").replace(/\s+/g," ").trim();
@@ -1293,7 +1295,7 @@ async function poll(){
       if(ad>(now-settle<3000?.4:1.2)||dvN>=2){smp=[{o,r:rtt}];est=o+now/1000;dvN=0}              // a seek, or a stall / small seek made in the player (two odd readings in a row): forget the old samples
       else{if(ad>.15)setTimeout(poll,250);smp.push({o,r:rtt});if(smp.length>12)smp.shift();const q=Math.min(...smp.map(x=>x.r))+12,g=smp.filter(x=>x.r<=q).map(x=>x.o).sort((a,b)=>a-b);
         est=cur+Math.max(-.2,Math.min(.2,(g[g.length>>1]+now/1000-cur)*.35))}}                              // otherwise glide toward the best estimate (max 20 ms per 100 ms: no visible jump)
-    tEst=now;playing=s.playing;const newTrack=s.id!==tid;st=s;if(!newTrack)cv=s.curve&&s.curve.length?s.curve:null;if(newTrack)lyv=s.lyv;else if(s.lyv!==lyv){lyv=s.lyv;loadLyrics()}     // the Lyric doctor switched to a better version: reload;     // the PC just worked out the real timing by listening to the song
+    tEst=now;playing=s.playing;body.classList.toggle("np",!playing);const newTrack=s.id!==tid;st=s;if(!newTrack)cv=s.curve&&s.curve.length?s.curve:null;if(newTrack)lyv=s.lyv;else if(s.lyv!==lyv){lyv=s.lyv;loadLyrics()}     // the Lyric doctor switched to a better version: reload;     // the PC just worked out the real timing by listening to the song
     $("#pp").innerHTML=playing?ICON.pause:ICON.play;
     if(newTrack){tid=s.id;key=s.key;lastArt="";artTok++;artUrl="";const c=$("#cover");c.style.backgroundImage="none";c.classList.add("empty");$("#glow").style.backgroundImage="none";
       $("#ti").textContent=s.title;$("#ar").textContent=s.artist;$("#sti").textContent=s.title;$("#sar").textContent=s.artist;lastSec=-1;syncUI();loadLyrics()}
