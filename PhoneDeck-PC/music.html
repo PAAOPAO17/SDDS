@@ -671,12 +671,17 @@ body[data-scene="1"] #scn.scroll.vy{left:47vw;right:max(4vw,62px);top:max(28vh,1
 body[data-scene="1"] #scn.scroll.vy p{text-align:left;font:italic 700 clamp(16px,6.4vh,30px)/1.2 "Playfair Display",Georgia,serif;letter-spacing:0;margin:.55em 0;transform:none}
 #scn.scroll.vy .w{--text:#f6ead2;--dim:#f6ead233}
 #scn.vy .bgd{background:radial-gradient(ellipse at 28% 55%,#3a2418 0,#150d09 55%,#080504),#0c0706;overflow:hidden}
-#scn.vy .vy_dk{position:absolute;left:3vw;top:13vh;width:90vh;height:90vh;border-radius:50%;background:repeating-radial-gradient(circle,#0b0b0b 0 1px,#171717 1px 2.4px);box-shadow:0 0 0 .7vh #1d1d20,0 3vh 7vh #000;animation:vyr 3.4s linear infinite}@keyframes vyr{to{transform:rotate(360deg)}}
-#scn.vy .vy_lb{position:absolute;left:29%;top:29%;width:42%;height:42%;border-radius:50%;background:radial-gradient(circle,#0d0d0d 0 4.5%,#c4c4cc 5% 6.4%,#0000 7%),var(--artf,radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--a1,#d9503a) 85%,#fff),var(--a1,#d9503a) 55%,color-mix(in srgb,var(--a1,#d9503a) 55%,#000))) center/cover;box-shadow:0 0 0 .6vh #050505,inset 0 0 0 .4vh #0005}
-#scn.vy .vy_dk:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#0000 0 4deg,#ffffff24 4.4deg,#0000 5.2deg 37deg,#ffffff16 37.5deg,#0000 38.3deg 83deg,#ffffff20 83.4deg,#0000 84.2deg 131deg,#ffffff14 131.5deg,#0000 132.3deg 187deg,#ffffff22 187.4deg,#0000 188.2deg 242deg,#ffffff16 242.5deg,#0000 243.3deg 296deg,#ffffff20 296.4deg,#0000 297.2deg);-webkit-mask-image:radial-gradient(circle,#0000 0 44%,#000 46% 97%,#0000 99%);mask-image:radial-gradient(circle,#0000 0 44%,#000 46% 97%,#0000 99%)}
-#scn.vy .vy_dk:after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#0000 0 56%,#ffffff1a 56.4%,#0000 57.2% 69%,#ffffff14 69.4%,#0000 70.2% 82%,#ffffff1a 82.4%,#0000 83.2%)}
-body.np #scn.vy .vy_dk{animation-play-state:paused}   /* the record stops when the music does */
-#scn.vy .vy_hl{position:absolute;left:3vw;top:13vh;width:90vh;height:90vh;border-radius:50%;background:conic-gradient(from 20deg,#0000 0 8%,#ffffff22 12%,#0000 19% 55%,#ffffff18 60%,#0000 68%)}
+/* the record (also the stand-alone one shown instead of the visualizer): grooves in bands with smooth gaps between the tracks, lead-in, dead wax, a rim; the cover is the label */
+#scn.vy .vy_dk,#scn.vy .vy_hl{left:3vw;top:12vh;width:86vh;height:86vh}
+#vdisc{position:absolute;inset:0;display:none;overflow:hidden;background:radial-gradient(ellipse at 50% 55%,#3a2418 0,#150d09 55%,#080504),#0c0706}
+body[data-m=viz][data-look=vinyl] #vdisc{display:block}body[data-m=viz][data-look=vinyl] #viz{display:none}body[data-m=viz][data-look=vinyl] #stage{background:#0c0706!important}
+#vdisc .vy_dk,#vdisc .vy_hl{left:50%;top:61%;translate:-50% -50%;width:68vh;height:68vh}   /* below the style tabs and the song title */
+:is(#scn.vy,#vdisc) .vy_dk{position:absolute;border-radius:50%;background:radial-gradient(circle closest-side,#101013 0 50%,#0000 50.3% 62.6%,#2c2c31 62.8% 63.5%,#0000 63.7% 75.6%,#2c2c31 75.8% 76.5%,#0000 76.7% 86.6%,#2c2c31 86.8% 87.5%,#0000 87.7% 94%,#121215 94.3% 97%,#1d1d21 97.4% 100%),repeating-radial-gradient(circle closest-side,#080808 0 .6px,#1b1b1d .6px 1.3px,#0d0d0e 1.3px 2.1px),#0b0b0b;box-shadow:0 0 0 .5vh #131316,0 0 0 .8vh #232327,0 3vh 7vh #000,inset 0 0 1.4vh #000;animation:vyr 2.4s linear infinite}@keyframes vyr{to{transform:rotate(360deg)}}
+:is(#scn.vy,#vdisc) .vy_dk:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#0000 0 4deg,#ffffff10 4.2deg,#0000 4.7deg 37deg,#ffffff0a 37.3deg,#0000 37.8deg 83deg,#ffffff0e 83.2deg,#0000 83.7deg 131deg,#ffffff09 131.3deg,#0000 131.8deg 187deg,#ffffff0f 187.2deg,#0000 187.7deg 242deg,#ffffff0a 242.3deg,#0000 242.8deg 296deg,#ffffff0e 296.2deg,#0000 296.7deg);-webkit-mask-image:radial-gradient(circle closest-side,#0000 0 49%,#000 51% 96%,#0000 98%);mask-image:radial-gradient(circle closest-side,#0000 0 49%,#000 51% 96%,#0000 98%)}
+:is(#scn.vy,#vdisc) .vy_lb{position:absolute;left:29%;top:29%;width:42%;height:42%;border-radius:50%;background:radial-gradient(circle closest-side,#060607 0 5.5%,#b9b9c1 6% 7.4%,#0000 7.9%),radial-gradient(circle closest-side,#0000 0 90%,#0007 100%),var(--artf,radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--a1,#d9503a) 85%,#fff),var(--a1,#d9503a) 55%,color-mix(in srgb,var(--a1,#d9503a) 55%,#000))) center/cover;box-shadow:0 0 0 .5vh #050505,0 0 0 .9vh #1b1b1f}
+:is(#scn.vy,#vdisc) .vy_hl{position:absolute;border-radius:50%;pointer-events:none;background:conic-gradient(from 28deg,#0000 0 2%,#ffffff0d 5%,#ffffff2e 8%,#ffffff0d 11%,#0000 15% 50%,#0000 52%,#ffffff0b 55%,#ffffff26 58%,#ffffff0b 61%,#0000 65%);-webkit-mask-image:radial-gradient(circle closest-side,#0000 0 49%,#000 51% 96%,#0000 98%);mask-image:radial-gradient(circle closest-side,#0000 0 49%,#000 51% 96%,#0000 98%)}
+body.np :is(#scn.vy,#vdisc) .vy_dk{animation-play-state:paused}   /* the record stops when the music does */
+body.lite :is(#scn.vy,#vdisc) .vy_dk{animation-iteration-count:infinite!important}   /* Lite mode (the phone switches to it when it runs slow) stops every loop after one turn: the record keeps spinning, it is one cheap layer */
 #scn.vy .vy_arm{position:absolute;left:31vw;top:5vh;width:18vh;height:29vh;transform-origin:82% 11%;rotate:var(--r,4deg);transition:rotate .6s linear;filter:drop-shadow(.6vh 1vh .8vh #0008)}
 #scn.vy .vy_nt{position:absolute;right:5vw;top:15vh;font:400 2.5vh/1 "Share Tech Mono",monospace;letter-spacing:.2em;color:#b49a78}
 /* Aurora borealis: a real sky - canvas curtains with rays, stars, shooting star, mountains, pines, a cabin, and the lake mirroring it all */
@@ -788,7 +793,7 @@ body.lite #scn.dz :is(.dz_lt,.dz_tr,.dz_gn,.dz_fk){animation:none}
  <div id="ctl"><div class="sk"><span id="tc">0:00</span><input type="range" id="sk" min="0" max="1000" value="0"><span id="td">0:00</span></div>
   <div class="bt"><button id="pv"></button><button id="pp"></button><button id="nx"></button></div></div>
 </div>
-<div id="stage"><canvas id="viz"></canvas><div id="sglow"></div><div id="sbars"></div><div id="lkf"></div>
+<div id="stage"><canvas id="viz"></canvas><div id="vdisc"><div class="vy_dk"><i class="vy_lb"></i></div><i class="vy_hl"></i></div><div id="sglow"></div><div id="sbars"></div><div id="lkf"></div>
  <button class="sbtn" id="sexit" aria-label="Exit full-screen lyrics" title="Exit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="sbtn" id="sdeck" aria-label="Back to the deck" title="Deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7M6 10v9h12v-9"/></svg></button><div class="sbtn" id="slook" data-noswipe role="slider" aria-label="Lyric look: swipe left or right"><span class="wp"></span><b class="wc"></b><span class="wn"></span><i class="ws"></i></div>
  <div id="sft"><b id="sti"></b> · <span id="sar"></span></div>
  <div id="sin"><div id="sp" class="sl"></div><div id="sgrp"><div id="sg" aria-hidden="true"></div><div id="sc"></div></div><div id="scn"></div><div id="sn" class="sl"></div></div>
@@ -1196,7 +1201,7 @@ async function vizStart(my){noLy=true;vizG="";vizT=0;setVz("ribbons");sgoUpd();
   try{vizG=((await(await fetch(api+"vibe")).json()).genre||"").toLowerCase()}catch(e){}
   if(my!==tid)return;const g=VZ.find(x=>x[0].test(vizG));if(g)setVz(g[1]);else vizG="";vibeApply(my)}   // vibeApply also picks the look (and so the colours) from the genre
 const H=(h,s,l,a)=>`hsla(${((h%360)+360)%360},${s}%,${l}%,${a})`,hash=i=>Math.abs(Math.sin(i*12.9898)*43758.5453)%1,H0=H;
-function drawViz(te,now){const c=vizC||(vizC=$("#viz"));if(!c)return;if(fN%(lite?4:2))return;
+function drawViz(te,now){const c=vizC||(vizC=$("#viz"));if(!c||body.dataset.look==="vinyl")return;if(fN%(lite?4:2))return;
   const w=innerWidth,h=innerHeight;if(c.width!==w||c.height!==h){c.width=w;c.height=h}
   const x=vizX||(vizX=c.getContext("2d")),en=Math.min(1,lvAvg*3.2);
   const vk=VLK[body.dataset.look];if(vk){if(vizSt!==vk[0])setVz(vk[0]);vizHu=vk[1]}
@@ -1284,11 +1289,15 @@ let smp=[],settle=0,lyv=null,cv=null;
 // a player's steady lag, learned by listening across songs (browsers start with a typical value: a tab reports its position a little late)
 const appBias=()=>{const a=st&&st.app;if(!a)return 0;const l=(PD.settings().appOff||{})[a];return l!=null?l:/chrome|brave|edge|firefox|opera|vivaldi|zen/i.test(a)?.35:0};
 const offAt=t=>{if(!cv||!cv.length)return off+appBias();let a=cv[0];if(t<=a[0])return a[1];for(let i=1;i<cv.length;i++){const b=cv[i];if(t<=b[0])return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]||1);a=b}return a[1]};   // timing curve: the lyric offset at each point of the song
+// nothing playing, or paused, for a few seconds (a bit longer if this page was opened with nothing playing): hand over to the idle screen; idle.html brings music mode back by itself when a song plays
+let qT=0,seenP=0,idleGo=0;
+function idleCheck(on){if(idleGo)return;const n=performance.now();if(on){seenP=1;qT=0;return}if(!qT)qT=n;if(n-qT>(seenP?6000:20000)&&featureOn("idle")){idleGo=1;try{localStorage.pdAutoIdle="1"}catch(e){}go("/idle")}}
+try{localStorage.removeItem("pdAutoIdle")}catch(e){}
 async function poll(){
   try{const t0=performance.now(),s=await(await fetch(api+"now")).json(),now=performance.now();
     if(s.error){$("#ti").textContent="Setup needed";$("#ar").textContent=s.error;st=s;return}
-    if(!s.active){st=s;$("#ti").textContent="Nothing playing";$("#ar").textContent="Start YT Music on the PC";return}
-    const was=playing,cur=est+(was?(now-tEst)/1000:0),w=Math.min(s.w||0,now-t0),rtt=now-t0-w,mid=now-rtt/2;   // the clock was read after w ms of PC work: only the network part is split in two
+    if(!s.active){idleCheck(0);st=s;$("#ti").textContent="Nothing playing";$("#ar").textContent="Start YT Music on the PC";return}
+    idleCheck(s.playing);const was=playing,cur=est+(was?(now-tEst)/1000:0),w=Math.min(s.w||0,now-t0),rtt=now-t0-w,mid=now-rtt/2;   // the clock was read after w ms of PC work: only the network part is split in two
     if(!s.playing||!was||s.id!==tid){smp=[];settle=now;est=s.pos+(s.playing?(now-mid)/1000:0);if(s.playing)smp.push({o:s.pos-mid/1000,r:rtt})}     // pause / new song: jump straight to the PC clock
     else{const o=s.pos-mid/1000;
       const dv=o+now/1000-cur,ad=Math.abs(dv);dvN=ad>.3?(Math.sign(dv)===dvS?dvN+1:1):0;dvS=Math.sign(dv);

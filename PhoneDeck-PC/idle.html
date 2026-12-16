@@ -392,7 +392,9 @@ setInterval(async()=>{if(!W||!W.notify||!W.notify.on||editing)return;try{const s
 const own=ev=>ev.target.closest&&ev.target.closest(".pdv,#nt,#nn,.tmb,.gsw"),down=ev=>{if(own(ev))return;tm=setTimeout(()=>{lp=true;edit()},700)},up=()=>{clearTimeout(tm);setTimeout(()=>lp=false,400)};
 ["touchstart","mousedown"].forEach(e=>document.addEventListener(e,ev=>{if(!editing)down(ev)}));
 ["touchend","mouseup","touchmove"].forEach(e=>document.addEventListener(e,up));
-document.addEventListener("click",ev=>{if(editing||lp||own(ev))return;go("/")});
+document.addEventListener("click",ev=>{if(editing||lp||own(ev))return;try{localStorage.removeItem("pdAutoIdle")}catch(e){}go("/")});
+// music mode sent us here because nothing was playing: when a song plays again, go back to it (not when idle was opened by hand)
+setInterval(async()=>{let f;try{f=localStorage.pdAutoIdle==="1"}catch(e){}if(!f||editing||document.hidden||!featureOn("music"))return;try{const s=await(await fetch("/api/music/now")).json();if(s.active&&s.playing){localStorage.removeItem("pdAutoIdle");go("/music")}}catch(e){}},2500);
 let stageSent=0;
 const loadW=()=>fetch("/api/widgets").then(r=>r.json()).then(j=>{W=j;SW=j.stage?.w||937;SH=j.stage?.h||411;const g=$("#w");g.style.setProperty("--sw",SW+"px");g.style.setProperty("--sh",SH+"px");render();
   // tell the PC this phone's real landscape size once, so Studio's preview and the free layout fit this model
