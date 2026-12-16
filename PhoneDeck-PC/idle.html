@@ -8,7 +8,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
 @media (orientation:portrait){#w{grid-template-columns:repeat(2,1fr)}.m{grid-column:span 2!important}}
 .s{grid-column:span 1}.m{grid-column:span 2}.l{grid-column:span 4}
 @media (orientation:portrait){.l{grid-column:span 2}}
-.wd{position:relative;background:linear-gradient(160deg,var(--s2),var(--s1));border:1px solid #ffffff14;border-radius:26px;padding:18px;box-shadow:inset 0 1px 0 #ffffff12,0 3px 8px #0004}.wd::after{content:"";position:absolute;left:18px;right:18px;bottom:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.55;pointer-events:none}body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(900px 380px at 100% -12%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 65%)}html[data-ui=classic] .wd,html[data-ui=minimal] .wd{background:var(--s1);border:0;box-shadow:none}html[data-ui] .clock,html[data-ui] .date{background:none}html[data-ui=classic] .wd::after,html[data-ui=classic] body::before{display:none}html[data-ui=minimal] .wd::after,html[data-ui=minimal] body::before{display:none}#nt,#nn{border:1px solid #ffffff14;box-shadow:inset 0 1px 0 #ffffff12,0 10px 24px #0007}
+.wd{position:relative;background:var(--s1);border:1px solid color-mix(in srgb,var(--text) 8%,transparent);border-radius:20px;padding:16px 18px}html[data-ui=classic] .wd,html[data-ui=minimal] .wd{background:var(--s1);border:0;box-shadow:none}html[data-ui] .clock,html[data-ui] .date{background:none}html[data-ui=classic] .wd::after,html[data-ui=classic] body::before{display:none}html[data-ui=minimal] .wd::after,html[data-ui=minimal] body::before{display:none}#nt,#nn{border:1px solid color-mix(in srgb,var(--text) 9%,transparent);border-radius:16px;box-shadow:0 10px 28px #0007}
 #w.free{display:block;position:relative;width:var(--sw,937px);height:var(--sh,411px);flex:none;gap:0}
 .fx{position:absolute;transform-origin:0 0}
 #w.free .big{font-size:110px}#w.free .sub{font-size:30px!important}#w.free .tw{font-size:22px}.gf{display:block;width:300px;height:210px;border-radius:22px;background:var(--s1)}.gsw{cursor:pointer}.gh{display:none}.gf0{width:300px;height:210px;border-radius:22px;background:var(--s1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:44px}.gf0 small{font-size:15px;color:var(--muted)}
@@ -115,6 +115,20 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;dis
 .wd[data-vert="1"] .pbat{flex-direction:column;text-align:center;gap:6px}.wd[data-vert="1"] .pbat .bt{width:100%;flex:none}.wd[data-vert="1"] .pbat b{font-size:44px}
 #w.blk .ms-compact .cv{width:56px;height:56px}#w.blk .ms-big .cv{width:min(46vmin,150px);height:min(46vmin,150px)}
 #w.blk .wd{display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;animation:none}#w.blk .fx{transform-origin:0 0}
+
+/* quiet look (default): flat surfaces, hairlines, one accent, tracked small caps for labels; classic and minimal keep their own rules above */
+#w{gap:12px}
+.big{font-weight:200;letter-spacing:-.045em;font-size:clamp(56px,min(19vw,28vh),170px)}.big.bold{font-weight:700;letter-spacing:-.05em}
+.date .sub{font-size:clamp(12px,min(2.2vw,3.4vh),18px)!important;letter-spacing:.22em;text-transform:uppercase;font-weight:600}
+.nh,.cxh,.ring small,.pill small,.sp small,.ni small{letter-spacing:.14em;font-size:11px}
+.bar{gap:12px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;font-variant-numeric:tabular-nums}.bar b{width:44px}.bar em{font-style:normal}
+.bar span{height:4px;border-radius:2px;background:color-mix(in srgb,var(--text) 9%,transparent)}.bar i{border-radius:2px}
+.pb{height:3px;border-radius:2px;background:color-mix(in srgb,var(--text) 9%,transparent)}.pb i{border-radius:2px}
+.cv{border-radius:10px}.ms-big .cv{border-radius:14px}
+.ring circle{stroke-width:3}.ring .rb{stroke:color-mix(in srgb,var(--text) 9%,transparent)}
+.pill b{font-weight:200;letter-spacing:-.03em}.upl{letter-spacing:.06em}
+.wd{animation-name:wIn2}@keyframes wIn2{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (orientation:landscape) and (max-height:520px){#w:not(.free):not(.blk) .clock.l,#w:not(.free):not(.blk) .date.l{grid-column:span 2}.date{align-self:center}}
 </style></head><body>
 <div id=w></div><div id=ed></div>
 <div id=nn><i></i><div><small></small><b></b><span></span></div></div>
