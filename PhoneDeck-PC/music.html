@@ -797,11 +797,12 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
 const mmss=s=>{s=Math.max(0,s|0);return(s/60|0)+":"+String(s%60).padStart(2,"0")};
 let st={active:false},playing=false,tid="",key="",L=[],W=[],run=[],runEnd=[],act=-2,suppress=-2,curMode="flow";
 const E={sk:$("#sk"),tc:$("#tc"),td:$("#td"),lyr:$("#lyr"),sc:$("#sc"),sg:$("#sg"),sgrp:$("#sgrp"),sglow:$("#sglow"),glow:$("#glow"),cover:$("#cover")};
-let est=0,tEst=0,off=0,drag=false,lastArt="",artTok=0,lvRaw=0,lvAvg=0,lvS=0,beat=0,lvSeen=0,fN=0,lastSec=-1;
+let dvN=0,dvS=0,est=0,tEst=0,off=0,drag=false,lastArt="",artTok=0,lvRaw=0,lvAvg=0,lvS=0,beat=0,lvSeen=0,fN=0,lastSec=-1;
 // one lyric delay per OUTPUT (each Bluetooth speaker / headphone / the phone's own speaker has its own latency); it follows the PC's current output automatically
 const devKey=()=>window.phoneAudioOn&&phoneAudioOn()?"phone":(st&&st.dev)||"";
 // automatic timing: base trim + the extra delay Bluetooth outputs have (the PC reports which output is active); nothing to tap or adjust
 const BT=/bluetooth|hands-free|airpods|buds|headset|wh-|wf-|tws|soundcore|jbl/i;
+const ADV={hh:.09,hhdrill:.09};   // seconds: the pop / shrink animation of those looks takes a moment to be seen, so words start a little early
 const lead=()=>(PD.settings().lyricLead??0.1)+(BT.test(devKey())?0.2:0);
 const ctl=(cmd,value)=>fetch(api+"ctl",{method:"POST",body:JSON.stringify({cmd,value})}).then(()=>setTimeout(poll,300));
 [["#back","back"],["#vd","volDown"],["#mu","mute"],["#vu","volUp"],["#pv","prev"],["#nx","next"],["#pp","play"]].forEach(([s,i])=>$(s).innerHTML=ICON[i]);
@@ -837,10 +838,19 @@ const GENRE=[[/christmas|xmas|holiday|noel|carol|navidad|pasko/,"vinyl"],[/drill
 const MOODS={sad:/\b(cry(ing)?|tears?|alone|lonely|goodbye|broken|hurt(s|ing)?|lost|miss(ing)?|pain|empty|sorry|rain|gone|leave|left|without|fade|fading|darkness|sad|never)\b/g,love:/\b(love|loved|loving|heart|hearts|kiss|baby|darling|forever|mine|hold|angel|touch|beautiful|honey|together|marry)\b/g,party:/\b(dance|dancing|party|tonight|club|drink|drinks|move|body|jump|shake|wild|fire|everybody|hands|up|DJ|bass|floor|loud|lights)\b/gi,rage:/\b(kill|burn|hate|fight|scream|blood|war|die|hell|destroy|rage|break|smash|enemy|revenge|dead|fear)\b/g,chill:/\b(summer|sun|sunshine|beach|ocean|sea|breeze|island|palm|sky|wave|waves|paradise|vacation|golden|sunset|lazy)\b/g};
 const MOODL={pop:{sad:"aurora",love:"vinyl",party:"poster",rage:"kinetic",chill:"synth","":"spotify"},rock:{sad:"vinyl",love:"cassette",party:"kinetic",rage:"kinetic",chill:"cassette","":"cassette"},rnb:{sad:"lofi",love:"lofi",party:"poster",rage:"hhdrill",chill:"lofi","":"lofi"}};
 function moodOf(){if(L.length<4)return "";const tx=L.map(l=>l[1]).join(" ").toLowerCase(),nw=Math.max(1,tx.split(/\s+/).length);let b="",bv=1.6;for(const k in MOODS){const v=(tx.match(MOODS[k])||[]).length/nw*100*(k==="party"?.7:k==="sad"?.8:1);if(v>bv){bv=v;b=k}}return b}
-function rapKind(){const tx=L.map(l=>l[1]).join(" ").toLowerCase(),w=tx.split(/\s+/).filter(Boolean),nw=Math.max(1,w.length),cnt=r=>(tx.match(r)||[]).length/nw*100,
-  dr=cnt(/\b(opps?|glock|spin|smoke|slide|sliding|drill|blicky|ops|section|stick)\b/g),me=cnt(/\b(love|heart|baby|feel(ing|ings)?|pain|lonely|tears?|cry(ing)?|miss|forever|angel|dream(s)?|heaven|hurt|girl|trust|alone|fall(ing)?|lost|soul|mind|night(s)?)\b/g),
-  ln=L.map(l=>l[1].trim().toLowerCase()).filter(Boolean),rep=1-new Set(ln).size/Math.max(1,ln.length);
-  return dr>=1.6?"hhdrill":(me>=2.4||(me>=1.6&&rep>.22))?"hhmel":"hh"}
+// drill artists (the tags only say "Rap" for most of them) + the words of the song decide drill / melodic / trap
+const DRILLA=/central cee|headie one|digga d\b|russ millions|tion wayne|unknown t\b|k-?trap|loski|harlem spartans|skengdo|pop smoke|fivio foreign|king von|lil durk|chief keef|g herbo|sheff g|sleepy hallow|kay flock|dd osama|b-?lovee|cdot honcho|sha ek|22gz|kyle richh|jenn carter|ice spice|bizzy banks|rah swish|bandmanrill|\bolgang\b|\bolg \w+|o[\s.]*[s$]ide mafia|ck yg|nateman|realest cram|tu\$? brother/i;
+const DRL_S=/\b(opps?|ops|glocks?|drill|drilling|spin(ning)?|slid(e|es|ing)|sticks?|blicky|blickies|choppas?|choppers?|section|ends|mandem|bruv|wagwan|innit|wallahi|ting|peng|bando|tropa|pare|barilan|baril|bala|patay|kalaban|gera|sugod|kanto|kalye|lagot|bangkay|wetty|rip|ski ?masks?|run(ning)? up|pull(ing)? up|bodied|bodies)\b/g,
+  DRL_W=/\b(gang|gangs|shoot(ers?|in|ing)?|shots?|dead|kill(ed|ing|er|ers)?|body|block|blocks|hood|smoke|smokin|mask(ed)?|murder|funeral|grave|revenge|diss(in|ing)?|switch(es)?|tools?|straps?|burner|macs?|draco)\b/g,
+  TRP=/\b(bands?|drip|racks?|ice|iced|chain|chains|bag|bags|molly|percs?|percocet|lean|plug|cash|flex(in|ing)?|designer|chanel|gucci|rollie|patek|lambo|diamonds?|wraith|benz|money|rich|millions?)\b/g,
+  MEL=/\b(love[sd]?|loving|hearts?|baby|babe|forever|angels?|heaven|dreams?|lonely|alone|tears?|cry(ing)?|miss(ing)?|pain|hurts?|hurting|trust|feelings?|feeling|soul|falling|stay|promise|darling)\b/g,
+  VOC=/\b(o+h+|a+h+|wo+a+h+|whoa|mm+|na na|la la|yeah yeah)\b/g;
+function rapKind(){const tx=L.map(l=>l[1]).join(" ").toLowerCase(),nw=Math.max(1,tx.split(/\s+/).filter(Boolean).length),c=r=>(tx.match(r)||[]).length,
+  dr=(c(DRL_S)*2+c(DRL_W))/nw*100,tr=c(TRP)/nw*100,me=(c(MEL)+c(VOC)*.5)/nw*100,
+  ln=L.map(l=>l[1].trim().toLowerCase()).filter(Boolean),rep=1-new Set(ln).size/Math.max(1,ln.length),a=(st&&st.artist)||"",t=(st&&st.title)||"";
+  if(DRILLA.test(a)||/\bdrill\b/i.test(t))return"hhdrill";
+  if(dr>=2.2&&dr>=tr*.9||dr>=1.4&&dr>=tr*1.5&&dr*2.2>=me)return"hhdrill";   // a few street words are not enough, but they beat a trap song's money words and a melodic song's soft ones
+  return me>=3.6||(me>=2.4&&rep>.3)?"hhmel":"hh"}
 // the genre is looked up FIRST (the PC asks Deezer, iTunes, MusicBrainz, Wikipedia as soon as the song starts); the look is chosen only when that answer is in. One retry after 4 s when nothing came back.
 let vibeDone="",vibeBusy="";   // the look is decided ONCE per song (genre found, or lyrics loaded): later calls and the loudness check no longer change it mid-song
 async function vibeApply(my,force){if(!vibeOn()){vibeLook=null;return}if(!force&&(vibeDone===my||vibeBusy===my))return;vibeBusy=my;   // (the previous look stays until this song's genre is in, no flash of the saved one)
@@ -1244,7 +1254,7 @@ function hhTick(te,beat){const k=body.dataset.look,E2=hhFxEl,sin=$("#sin"),b=Mat
 function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN++;
   const now=performance.now();
   if(!lite&&lastF&&playing&&!document.hidden){const d=now-lastF;slow=d>45?Math.min(slow+1,90):Math.max(slow-1,0);if(slow>=60){liteA=1;setLite();try{localStorage.pdLite=1}catch(e){}}}lastF=now;
-  const t=playing?est+(now-tEst)/1000:est,te=t+lead()+offAt(t);
+  const t=playing?est+(now-tEst)/1000:est,te=t+lead()+offAt(t)+(curMode==='stage'&&body.dataset.look in ADV?ADV[body.dataset.look]:0);
   if(!drag&&fN%6===0){const pc=st.dur?t/st.dur*100:0;E.sk.value=pc*10;E.sk.style.setProperty("--p",pc.toFixed(1)+"%")}
   const sec=t|0;if(sec!==lastSec){lastSec=sec;E.tc.textContent=mmss(t);E.td.textContent=mmss(st.dur)}
   if(!L.length){const m=modeFor(-1,0);if(m!==curMode)setMode(m)}
@@ -1275,8 +1285,9 @@ async function poll(){
     const was=playing,cur=est+(was?(now-tEst)/1000:0),w=Math.min(s.w||0,now-t0),rtt=now-t0-w,mid=now-rtt/2;   // the clock was read after w ms of PC work: only the network part is split in two
     if(!s.playing||!was||s.id!==tid){smp=[];settle=now;est=s.pos+(s.playing?(now-mid)/1000:0);if(s.playing)smp.push({o:s.pos-mid/1000,r:rtt})}     // pause / new song: jump straight to the PC clock
     else{const o=s.pos-mid/1000;
-      if(Math.abs(o+now/1000-cur)>(now-settle<3000?.4:1.2)){smp=[{o,r:rtt}];est=o+now/1000}              // a seek: forget the old samples
-      else{smp.push({o,r:rtt});if(smp.length>12)smp.shift();const q=Math.min(...smp.map(x=>x.r))+12,g=smp.filter(x=>x.r<=q).map(x=>x.o).sort((a,b)=>a-b);
+      const dv=o+now/1000-cur,ad=Math.abs(dv);dvN=ad>.3?(Math.sign(dv)===dvS?dvN+1:1):0;dvS=Math.sign(dv);
+      if(ad>(now-settle<3000?.4:1.2)||dvN>=2){smp=[{o,r:rtt}];est=o+now/1000;dvN=0}              // a seek, or a stall / small seek made in the player (two odd readings in a row): forget the old samples
+      else{if(ad>.15)setTimeout(poll,250);smp.push({o,r:rtt});if(smp.length>12)smp.shift();const q=Math.min(...smp.map(x=>x.r))+12,g=smp.filter(x=>x.r<=q).map(x=>x.o).sort((a,b)=>a-b);
         est=cur+Math.max(-.2,Math.min(.2,(g[g.length>>1]+now/1000-cur)*.35))}}                              // otherwise glide toward the best estimate (max 20 ms per 100 ms: no visible jump)
     tEst=now;playing=s.playing;const newTrack=s.id!==tid;st=s;if(!newTrack)cv=s.curve&&s.curve.length?s.curve:null;if(newTrack)lyv=s.lyv;else if(s.lyv!==lyv){lyv=s.lyv;loadLyrics()}     // the Lyric doctor switched to a better version: reload;     // the PC just worked out the real timing by listening to the song
     $("#pp").innerHTML=playing?ICON.pause:ICON.play;
