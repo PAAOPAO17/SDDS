@@ -828,7 +828,7 @@ SC.aurora=FS("au",{intro:"cv",art:()=>'<i class="f_cu" style="left:-8%"></i><i c
 
 const hn=(o,e)=>{o.t.querySelectorAll(".nw").forEach(x=>x.classList.remove("nw"));e.classList.add("nw")};
 SC.hh=FS("tp",{intro:"lb",art:(k)=>'<i class="f2_sm"></i><i class="f2_sm b" style="animation-delay:-8s"></i><i class="f2_gh"></i><i class="f2_ht" style="display:flex">'+Array.from({length:32},(_,i)=>`<i style="--i:${i}"></i>`).join("")+'</i><i class="f2_gr"></i><i class="f2_lb t"></i><i class="f2_lb b"></i>',max:.3,set:(o)=>{o.gh=o.s.querySelector(".f2_gh")},
-  hit:(o,e)=>{hn(o,e);const g=o.gh,w=e.textContent.replace(/[^\p{L}\p{N}']/gu,"");if(g){g.textContent=w;g.style.setProperty("--n",Math.max(2,w.length));g.style.animation="none";void g.offsetWidth;g.style.animation=""}o.s.classList.remove("kk");void o.s.offsetWidth;o.s.classList.add("kk")}});
+  hit:(o,e)=>{hn(o,e);const g=o.gh,w=e.textContent.replace(/[^\p{L}\p{N}']/gu,"");if(g){g.textContent=w;g.style.setProperty("--n",Math.max(2,w.length));g.style.animation="none";void g.offsetWidth;g.style.animation=""}}});
 SC.hhdrill=FS("dl",{intro:"sc",art:(k)=>`<i class="f2_sc"></i><i class="f2_vg"></i><span class="f2_cm">CAM 0${k%9+1}</span>`,max:.16,set:(o,k,n,W,H,w)=>{w.forEach((e,i)=>e.dataset.id=`ID ${String(i+1).padStart(2,"0")} · ${90+(hash(i+k)*9|0)}%`)},hit:hn});
 SC.hhmel=FS("mo",{intro:"ir",fit:0,art:()=>'<i class="f2_mn"></i>',set:(o,k,n,W,H,w,t)=>{
     const two=n>5,per=two?Math.ceil(n/2):n,mx=Math.max(3,...w.map(wlen)),px=Math.max(24,Math.min(58,W*.8/per/(mx*.5))),ph=hash(k)*6,pts=[];
@@ -952,10 +952,13 @@ function hhFx(k){const st=$("#stage");let x=$("#hhx");if(!x){x=document.createEl
   H.opml='<div class="cd"></div>'+Array.from({length:16},(_,i)=>`<i class="ff" style="left:${(i*17+5)%94}%;top:${(i*23+40)%52+30}%;animation-delay:-${(i*.9).toFixed(1)}s;animation-duration:${7+i%4*1.6}s"></i>`).join("");
   H.hhmel+='<svg class="wv" viewBox="0 0 400 40" preserveAspectRatio="none" style="bottom:6vh"><path d="M0 20 Q50 0 100 20 T200 20 T300 20 T400 20" fill="none" stroke="#ff8fd8" stroke-width="2"/></svg><svg class="wv b" viewBox="0 0 400 40" preserveAspectRatio="none" style="bottom:2vh"><path d="M0 20 Q50 40 100 20 T200 20 T300 20 T400 20" fill="none" stroke="#5bd0ff" stroke-width="2"/></svg>';
   x.innerHTML=H[k]||"";for(const e of x.children){const c=(e.getAttribute("class")||"").split(" ")[0];hhFxEl[c]=hhFxEl[c]||e}hhFxEl.all=[...x.children]}
-function hhTick(te,beat){const k=body.dataset.look,E2=hhFxEl,sin=$("#sin"),b=Math.min(1,beat);hhFx(k);
+let gunB=0,gunT=0;   // a "gunshot" = a sudden huge spike in the beat (not every kick), at most once per 1.5 s: only then does anything shake
+function gunshot(b,now){const g=b>.85&&b-gunB>.45&&now-gunT>1500;gunB=b;if(g)gunT=now;return g}
+function hhTick(te,beat){const k=body.dataset.look,E2=hhFxEl,sin=$("#sin"),b=Math.min(1,beat),gs=gunshot(b,performance.now());hhFx(k);
+  if(gs){const sc=$("#scn");if(sc&&sc.classList.contains("tp")){sc.classList.remove("kk");void sc.offsetWidth;sc.classList.add("kk")}}
   if(k==="opm"&&E2.sun)E2.sun.style.scale=(1+b*.06).toFixed(3);   // the sun swells on the beat
   if(k==="hh"){if(E2.ring){E2.ring.style.opacity=(b*.55).toFixed(2);E2.ring.style.transform="scale("+(.5+(1-b)*.9).toFixed(2)+")"}
-    sin.style.transform=b>.55?`translate(${((Math.random()-.5)*b*5).toFixed(1)}px,${((Math.random()-.5)*b*5).toFixed(1)}px)`:""}   // bass drop: the lyrics shake and a ring shoots out on each kick
+    sin.style.transform=(gs||performance.now()-gunT<130)?`translate(${((Math.random()-.5)*9).toFixed(1)}px,${((Math.random()-.5)*9).toFixed(1)}px)`:""}   // bass drop: the lyrics shake and a ring shoots out on each kick
   else sin.style.transform="";
   if(k==="hh"&&E2.sub){const q=E2.sub.children,v=Math.min(1,lvS);for(let i=0;i<q.length;i++)q[i].style.transform="scaleY("+(.04+v*(.3+.7*Math.abs(Math.sin(te*5+i*.9)))*(1-i%5*.12)).toFixed(2)+")"}   // 808 sub-bass meter along the floor
   if(k==="hhdrill"&&E2.tear){E2.tear.style.opacity=b>.6?.9:0;if(b>.6)E2.tear.style.top=(Math.random()*85|0)+"%"}   // the picture tears on the hard hits
