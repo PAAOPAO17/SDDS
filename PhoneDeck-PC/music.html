@@ -793,6 +793,10 @@ body.lite #scn.dz :is(.dz_lt,.dz_tr,.dz_gn,.dz_fk){animation:none}
 #scn.pk .pk_rw:after{content:"";position:absolute;left:7vh;right:0;top:0;bottom:0;background:linear-gradient(90deg,color-mix(in srgb,var(--a1,#7aa7ff) 30%,#0000),#0000 55%);opacity:0;transition:opacity .7s ease;pointer-events:none}
 #scn.pk .pk_rw.on:after{opacity:1;transition-duration:.15s}
 #scn.pk .pk_bm{position:absolute;pointer-events:none;transform-origin:0 50%;border-radius:0 3em 3em 0;opacity:0;background:linear-gradient(90deg,#0000,color-mix(in srgb,var(--c,#7aa7ff) 55%,#0000) 65%,var(--c,#7aa7ff))}
+/* Melodic: three playheads a third of a turn apart (the bright one follows the line, the two echoes keep it from looking like one line starting over); they move with transform only and sit behind the words */
+#scn.pk .pk_ph{left:0;opacity:0;will-change:transform,opacity}
+#scn.pk .pk_ph.g1{top:24%;width:1px;background:var(--a2,#ff6db0);box-shadow:0 0 1.2vh .2vh var(--a2,#ff6db0),-5vh 0 4vh -1vh color-mix(in srgb,var(--a2,#ff6db0) 35%,#0000)}
+#scn.pk .pk_ph.g2{top:15%;bottom:10%;width:1px;background:color-mix(in srgb,var(--a1,#7aa7ff) 45%,#fff);box-shadow:0 0 1.2vh .2vh var(--a1,#7aa7ff),-5vh 0 4vh -1vh color-mix(in srgb,var(--a1,#7aa7ff) 35%,#0000)}
 </style></head><body data-m="flow">
 <div id="glow"></div><div id="shade"></div>
 <div id="app">
@@ -1094,9 +1098,8 @@ SC.hhold=FS("bq",{max:.27,art:()=>'<i class="bq_cv"></i><i class="bq_bd"></i><i 
   w.forEach((e,i)=>e.style.rotate=((hash(i+k*5)-.5)*8).toFixed(1)+"deg")},
  hit:(o,e,i)=>{hn(o,e);const ov=o.s.querySelector(".dd_ov");if(!ov)return;const h=hash(i*7+o.k*13),r=e.getBoundingClientRect();
   let kind=h<.1?"loop":h<.22?"under":h<.29?"strike":h<.37?"crown":h<.45?"box":"";if(kind==="box"&&o.ubox)kind="under";if(kind==="box")o.ubox=1;if(kind==="loop"&&r.top<140)kind="under";if((kind==="loop"||kind==="strike")&&o["u"+kind]){kind="under"}if(kind==="loop"||kind==="strike")o["u"+kind]=1;if(kind==="crown"&&(o.cr||r.top<175))kind="";if(kind==="crown")o.cr=1;if(kind)doodle(ov,kind,r,kind==="strike"||kind==="loop"?o.acc:o.ink,3.4,5)}});
-SC.hhmel=FS("pk",{max:.2,art:()=>{const N=Math.ceil(100/4.4)+1,bk=[1,3,6,8,10];let r="";for(let i=0;i<N;i++)r+=`<div class="pk_rw${bk.includes(i%12)?" b":""}" style="top:${(i*4.4).toFixed(1)}vh"><i></i></div>`;let l="";for(let i=1;i<8;i++)l+=`<i class="pk_bl" style="left:${7+i*(100/8)*.93}%"></i>`;return r+l+'<i class="pk_ph"></i><div class="pk_at"><b></b>AUTO-TUNE · KEY A MIN · RETUNE 0 ms</div>'},
+SC.hhmel=FS("pk",{max:.2,art:()=>{const N=Math.ceil(100/4.4)+1,bk=[1,3,6,8,10];let r="";for(let i=0;i<N;i++)r+=`<div class="pk_rw${bk.includes(i%12)?" b":""}" style="top:${(i*4.4).toFixed(1)}vh"><i></i></div>`;let l="";for(let i=1;i<8;i++)l+=`<i class="pk_bl" style="left:${7+i*(100/8)*.93}%"></i>`;return r+l+'<i class="pk_ph"></i><i class="pk_ph g1"></i><i class="pk_ph g2"></i><div class="pk_at"><b></b>AUTO-TUNE · KEY A MIN · RETUNE 0 ms</div>'},
  set:(o,k,n,W,H,w)=>w.forEach((e,i)=>{const st=Math.max(-1,Math.min(1,Math.round(Math.sin(i*.9+k*1.7)*1.2+Math.sin(i*2.3+k)*.8)));e.style.translate="0 "+(-st*.2).toFixed(2)+"em"}),hit:pkHit});
-{const _p=SC.hhmel.prog;SC.hhmel.prog=function(sp,te){_p.call(this,sp);const ph=this.s&&this.s.querySelector(".pk_ph");if(ph&&te!=null&&L[this.k]){const a0=L[this.k][0],g=Math.min(8,Math.max(1.2,L[this.k+1]?L[this.k+1][0]-a0:4));ph.style.left=(7*(innerHeight/100)+(Math.min(1,Math.max(0,(te-a0)/g)))*(innerWidth-7*(innerHeight/100))).toFixed(1)+"px"}}}
 SC.poster=FS("pr",{intro:"vt",max:.34,art:()=>'<i class="f2_ln t"></i><i class="f2_ln b"></i>',set:()=>0,hit:hn});
 SC.glitch=FS("gx",{intro:"sc",art:(k)=>Array.from({length:14},(_,i)=>`<i class="f2_rn" style="left:${i*7.2+hash(i)*3}%;--t:${6+hash(i+2)*7}s;--l:-${hash(i+5)*9}s">${Array.from({length:26},(_,j)=>"01ABCDEF"[(hash(i*9+j)*8)|0]).join("")}</i>`).join(""),set:()=>0,max:.22});
 SC.synth=FS("rw",{intro:"lb",art:()=>'<i class="f2_sn"></i><i class="f2_gd"></i><i class="f2_hz"></i>',set:()=>0,max:.2});
@@ -1220,6 +1223,12 @@ const vySync=d=>{const m=$("#vdisc .vy_dk");if(!m||!d||m===d)return;try{const a=
   const eat=ev=>{ev.stopPropagation();ev.preventDefault()};addEventListener("click",eat,{capture:true,once:true});setTimeout(()=>removeEventListener("click",eat,true),400)};   // the tap that ends a drag must not leave the stage
  addEventListener("pointerup",end,true);addEventListener("pointercancel",end,true);
  setInterval(()=>{if(on&&armed&&performance.now()-lm>4000)end({pointerId:id})},1000)})();   // a lost pointerup must never leave the clock frozen
+
+// Melodic: three playheads sweep the roll a third of a turn apart. The bright one follows the lyric line; the two echoes carry on from line to line (and fade out in a long gap), so it never looks like a single line starting over.
+{const _p=SC.hhmel.prog;SC.hhmel.prog=function(sp,te){_p.call(this,sp);const s=this.s;if(!s||te==null||!L[this.k])return;const ph=s.querySelectorAll(".pk_ph");if(ph.length<3)return;
+  const a0=L[this.k][0],g=Math.min(8,Math.max(1.2,L[this.k+1]?L[this.k+1][0]-a0:4)),q=(te-a0)/g,ke=innerHeight*.07,w=innerWidth-ke,fd=x=>Math.max(0,Math.min(1,x/.07,(1-x)/.07));
+  this.go=(this.go||0)+((q<=1.05?1:0)-(this.go||0))*.08;   // echoes ease in / out (no popping)
+  ph.forEach((e,i)=>{const x=i?(((q+i/3)%1)+1)%1:Math.min(1,Math.max(0,q));e.style.transform=`translate3d(${(ke+x*w).toFixed(1)}px,0,0)`;e.style.opacity=((i?[0,.75,.5][i]*this.go:1)*fd(x)).toFixed(2)})}}
 function pickScene(n){body.classList.remove("fs");$("#scn").innerHTML="";$("#scn").className="";SCENE=SC[n]||null;body.dataset.scene=SCENE&&!SCENE.ov?"1":"0";if(!SCENE||SCENE.ov){$("#scn").innerHTML="";$("#scn").className=""}else if(curMode!=="flow")fillStage()}
 function fillStage(){const k=act,cur=L[k];E.sg.textContent=cur?(cur[1].trim()||"♪"):"";$("#sp").textContent=L[k-1]?L[k-1][1]:"";$("#sn").textContent=L[k+1]?L[k+1][1]:"";
   const sc=$("#sc");sc.innerHTML=cur?wordsHTML(cur[1]):"";sc.classList.remove("in");void sc.offsetWidth;sc.classList.add("in");if(SCENE)SCENE.line(k,cur);fitStage()}
