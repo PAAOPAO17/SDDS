@@ -907,10 +907,10 @@ function wheel(n){const g=isHH(n[0])?WL.find(x=>x[0]===grp(n[0])):n,i=WL.indexOf
 const OLDL={opm:"vinyl",opml:"vinyl",love:"vinyl",cinema:"film",script:"hw",chalk:"hw",arcade:"pix",blue:"bp",sub:"film",spot:"film",ball:"tropic"};
 const lookTarget=()=>{let l=(vibeOn()&&vibeLook&&manT!==tid&&vibeLook)||PD.settings().stageLook||"classic";l=OLDL[l]||l;return LOOKS.find(x=>x[0]===l)||LOOKS[0]};
 // look change: the old look melts away in a blur, a glow in the new look's colour swells, the new look comes out of the blur ("merge")
-let lkBusy=0;const lkGo=(n,f)=>{const h=(VLK[n]||[0,220])[1];f.style.background=`radial-gradient(circle at 50% 55%,hsl(${h} 85% 42%),#000 82%)`;$("#stage").classList.add("mrg");f.classList.add("on")},
+let xlk=0,lkBusy=0;const lkGo=(n,f)=>{const h=(VLK[n]||[0,220])[1];f.style.background=`radial-gradient(circle at 50% 55%,hsl(${h} 85% 42%),#000 82%)`;$("#stage").classList.add("mrg");f.classList.add("on")},
  lkDone=f=>{const st=$("#stage");look();st.classList.remove("mrg");st.classList.add("lkin");f.classList.remove("on");setTimeout(()=>st.classList.remove("lkin"),560)};
-function lookT(){const n=lookTarget();if(n[0]===body.dataset.look||curMode==="flow"||lkBusy||lkT){look();return}lkBusy=1;const f=$("#lkf");lkGo(n[0],f);setTimeout(()=>{lkDone(f);lkBusy=0},210)}
-function look(){const n=lookTarget();body.dataset.look=n[0];wheel(n);if(SC[n[0]]!==SCENE)pickScene(n[0]);if(curMode!=="flow")fitStage()}
+const vzH=n=>curMode==="viz"&&n!=="vinyl"&&body.dataset.look!=="vinyl";   /* the look changes behind the visualizer: nobody sees it, so no dip (the visualizer to lyrics fade shows the new look) */function lookT(){const n=lookTarget();if(n[0]===body.dataset.look||curMode==="flow"||vzH(n[0])||lkBusy||lkT){look();return}lkBusy=1;const f=$("#lkf");lkGo(n[0],f);setTimeout(()=>{lkDone(f);lkBusy=0},210)}
+function look(){const n=lookTarget();if(xlk&&body.dataset.look&&n[0]!==body.dataset.look&&curMode!=="flow"&&!vzH(n[0])&&!lkBusy&&!lkT&&!document.hidden){lookT();return}body.dataset.look=n[0];wheel(n);if(SC[n[0]]!==SCENE)pickScene(n[0]);if(curMode!=="flow")fitStage()}
 // the look wheel: swipe left / right (or tap a side name) to turn it; a manual pick turns auto-style off
 let lkT=0,wl=null;
 function stepLook(d,sd=1){manT=tid;   // a hand-picked look holds for this song only; auto-style (✨) stays on for the next one
@@ -993,7 +993,7 @@ async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=fa
 function modeFor(k,te){const s=PD.settings().lyricStyle||"auto";if(!L.length)return noLy&&!vizOff&&(force||s!=="flow")?"viz":"flow";if(force&&k>=0)return"stage";if(s==="flow"||k<=suppress)return"flow";const gap=k>=0&&(!L[k][1].trim()||te-L[k][0]>8&&(!L[k+1]||L[k+1][0]-te>3));   // intro, instrumental break or the outro: the visualizer, never an empty screen
   if(s==="stage")return k<0||gap?"viz":"stage";
   if(k<0)return te<L[0][0]-1.5?"viz":"flow";if(gap)return"viz";return run[k]?"stage":"flow"}
-function setMode(m){if(m===curMode)return;curMode=m;body.dataset.m=m;sgoUpd();if(m!=="flow"&&m!=="viz")fillStage()}
+let fwM="",fwT=0;function setMode(m){if(m===curMode)return;let pv=curMode;if(m==="flow"){fwM=pv;fwT=performance.now()}else if(pv==="flow"&&fwM&&performance.now()-fwT<400)pv=fwM;   /* a new song parks the stage in "flow" for a moment: the fade runs from the look that was on screen, not from nothing */const sd=m==="viz"&&pv!=="flow"?getComputedStyle($("#sin")).display:"";curMode=m;body.dataset.m=m;sgoUpd();if(m!=="flow"&&m!=="viz")fillStage();modeFx(pv,m,sd)}
 // ---- scene looks: SCENE.line(k,cur) builds the scene when a new line starts, SCENE.prog(spans) follows the sung words (spans[j]._v = 0..1 of word j)
 const scn=()=>$("#scn");
 SC.chat={line(k,cur){const s=scn();s.className="chat";const o=this.cur;if(o&&o._t){clearTimeout(o._t);o._t=0;o.innerHTML=o._h}
@@ -1055,9 +1055,9 @@ const intro=(s,t)=>{const n={cv:2,ir:1,sl:5,vt:5,sc:1,lb:2}[t]||1,e=document.cre
   e.innerHTML=Array.from({length:n},(_,i)=>`<b style="--i:${i}${t==="sl"?`;top:${i*20}%`:t==="vt"?`;left:${i*20}%`:""}"></b>`).join("");document.getElementById("stage").appendChild(e);setTimeout(()=>e.remove(),900)};
 const ovf=t=>{if(t.closest(".tz,.dz")){let a=1e9,b=-1e9,l=1e9,r=-1e9;for(const e of t.children){a=Math.min(a,e.offsetTop);b=Math.max(b,e.offsetTop+e.offsetHeight);l=Math.min(l,e.offsetLeft);r=Math.max(r,e.offsetLeft+e.offsetWidth)}return b-a>t.clientHeight+2||a<-2||l<-2||r>t.clientWidth+2}   /* Trap/Drill words are scaled by their pop animation: measure the layout boxes, not the drawn ones */
   if(t.scrollHeight>t.clientHeight+2||t.scrollWidth>t.clientWidth+2)return 1;const r=t.getBoundingClientRect();let a=1e9,b=-1e9;for(const e of t.children){const q=e.getBoundingClientRect();if(q.height){a=Math.min(a,q.top);b=Math.max(b,q.bottom)}}return b-a>r.height+2};
-const FS=(c,cfg)=>({line(k,cur){const W=innerWidth,H=innerHeight,s=scn(),nx=L[k+1],d=Math.min(9,Math.max(2,nx&&L[k]?nx[0]-L[k][0]:5));body.classList.add("fs");s.className="fs "+c;
-    s.innerHTML=(cfg.art?'<div class="bgd">'+cfg.art(k,W,H,d)+"</div>":"")+'<div class="lt"></div>';s.querySelectorAll(".tr path").forEach(p=>p.style.setProperty("--len",Math.ceil(p.getTotalLength())));
-    lt(this,cur);if(cfg.intro&&this.ik!==k&&cur&&d>=2.4){this.ik=k;intro(s,cfg.intro)}this.k=k;this.d=d;this.s=s;cfg.set(this,k,(this.w||[]).length,W,H,this.w||[],this.t);if(cfg.fit!==0&&this.t.children.length){const fit=t=>{let f=H*(cfg.max||.2);t.style.fontSize=f+"px";for(let i=0;i<30&&ovf(t);i++){f*=.93;t.style.fontSize=f+"px"}},tt=this.t;fit(tt);if(document.fonts)document.fonts.ready.then(()=>{if(tt.isConnected&&tt.children.length)fit(tt)})}},
+const FS=(c,cfg)=>({line(k,cur){const W=innerWidth,H=innerHeight,s=scn(),nx=L[k+1],d=Math.min(9,Math.max(2,nx&&L[k]?nx[0]-L[k][0]:5));body.classList.add("fs");const kp=cfg.keep&&s.className==="fs "+c&&s.firstElementChild&&s.firstElementChild.classList.contains("bgd")&&s.lastElementChild&&s.lastElementChild.classList.contains("lt");s.className="fs "+c;
+    if(kp)s.lastElementChild.innerHTML="";else s.innerHTML=(cfg.art?'<div class="bgd">'+cfg.art(k,W,H,d)+"</div>":"")+'<div class="lt"></div>';s.querySelectorAll(".tr path").forEach(p=>p.style.setProperty("--len",Math.ceil(p.getTotalLength())));
+    lt(this,cur);if(cfg.intro&&this.ik!==k&&cur&&d>=2.4){this.ik=k;intro(s,cfg.intro)}this.k=k;this.d=d;this.s=s;cfg.set(this,k,(this.w||[]).length,W,H,this.w||[],this.t);if(cfg.fit!==0&&this.t.children.length){const fit=t=>{const f0=H*(cfg.max||.2),ov=n=>{t.style.fontSize=f0*.93**n+"px";return ovf(t)};let n=Math.min(30,this.fn||0);if(ov(n)){while(n<30&&ov(++n));}else{while(n>0&&!ov(n-1))n--}t.style.fontSize=f0*.93**n+"px";this.fn=n},tt=this.t;fit(tt);if(document.fonts&&document.fonts.status!=="loaded")document.fonts.ready.then(()=>{if(tt.isConnected&&tt.children.length)fit(tt)})}},
   prog(sp){spP(this.w||[],sp);(this.w||[]).forEach((e,i)=>{const v=e._v||0,h=e.classList.contains("hit");if(v>.03&&!h){e.classList.add("hit");cfg.hit&&cfg.hit(this,e,i)}else if(v<.004&&h)e.classList.remove("hit")})}});
 const SZ=(a,v="vh")=>(t,n)=>t.style.fontSize=fsz(n,a)+v;
 SC.aurora=FS("au",{intro:"cv",art:()=>'<i class="f_cu" style="left:-8%"></i><i class="f_cu" style="left:30%;animation-delay:-3s;background:linear-gradient(90deg,#0000,color-mix(in srgb,var(--a2,#6e5bff) 66%,#0000) 40%,color-mix(in srgb,var(--a1,#3bffb0) 55%,#0000) 70%,#0000)"></i><i class="f_cu" style="left:62%;animation-delay:-6s"></i><i class="f_rg2"></i>',set:()=>0,max:.22});
@@ -1098,7 +1098,7 @@ SC.hhold=FS("bq",{max:.27,art:()=>'<i class="bq_cv"></i><i class="bq_bd"></i><i 
   w.forEach((e,i)=>e.style.rotate=((hash(i+k*5)-.5)*8).toFixed(1)+"deg")},
  hit:(o,e,i)=>{hn(o,e);const ov=o.s.querySelector(".dd_ov");if(!ov)return;const h=hash(i*7+o.k*13),r=e.getBoundingClientRect();
   let kind=h<.1?"loop":h<.22?"under":h<.29?"strike":h<.37?"crown":h<.45?"box":"";if(kind==="box"&&o.ubox)kind="under";if(kind==="box")o.ubox=1;if(kind==="loop"&&r.top<140)kind="under";if((kind==="loop"||kind==="strike")&&o["u"+kind]){kind="under"}if(kind==="loop"||kind==="strike")o["u"+kind]=1;if(kind==="crown"&&(o.cr||r.top<175))kind="";if(kind==="crown")o.cr=1;if(kind)doodle(ov,kind,r,kind==="strike"||kind==="loop"?o.acc:o.ink,3.4,5)}});
-SC.hhmel=FS("pk",{max:.2,art:()=>{const N=Math.ceil(100/4.4)+1,bk=[1,3,6,8,10];let r="";for(let i=0;i<N;i++)r+=`<div class="pk_rw${bk.includes(i%12)?" b":""}" style="top:${(i*4.4).toFixed(1)}vh"><i></i></div>`;let l="";for(let i=1;i<8;i++)l+=`<i class="pk_bl" style="left:${7+i*(100/8)*.93}%"></i>`;return r+l+'<i class="pk_ph"></i><i class="pk_ph g1"></i><i class="pk_ph g2"></i><div class="pk_at"><b></b>AUTO-TUNE · KEY A MIN · RETUNE 0 ms</div>'},
+SC.hhmel=FS("pk",{keep:1,max:.2,art:()=>{if(pkKeep)return"";const N=Math.ceil(100/4.4)+1,bk=[1,3,6,8,10];let r="";for(let i=0;i<N;i++)r+=`<div class="pk_rw${bk.includes(i%12)?" b":""}" style="top:${(i*4.4).toFixed(1)}vh"><i></i></div>`;let l="";for(let i=1;i<8;i++)l+=`<i class="pk_bl" style="left:${7+i*(100/8)*.93}%"></i>`;return r+l+'<i class="pk_ph"></i><i class="pk_ph g1"></i><i class="pk_ph g2"></i><div class="pk_at"><b></b>AUTO-TUNE · KEY A MIN · RETUNE 0 ms</div>'},
  set:(o,k,n,W,H,w)=>w.forEach((e,i)=>{const st=Math.max(-1,Math.min(1,Math.round(Math.sin(i*.9+k*1.7)*1.2+Math.sin(i*2.3+k)*.8)));e.style.translate="0 "+(-st*.2).toFixed(2)+"em"}),hit:pkHit});
 SC.poster=FS("pr",{intro:"vt",max:.34,art:()=>'<i class="f2_ln t"></i><i class="f2_ln b"></i>',set:()=>0,hit:hn});
 SC.glitch=FS("gx",{intro:"sc",art:(k)=>Array.from({length:14},(_,i)=>`<i class="f2_rn" style="left:${i*7.2+hash(i)*3}%;--t:${6+hash(i+2)*7}s;--l:-${hash(i+5)*9}s">${Array.from({length:26},(_,j)=>"01ABCDEF"[(hash(i*9+j)*8)|0]).join("")}</i>`).join(""),set:()=>0,max:.22});
@@ -1229,6 +1229,18 @@ const vySync=d=>{const m=$("#vdisc .vy_dk");if(!m||!d||m===d)return;try{const a=
   const a0=L[this.k][0],g=Math.min(8,Math.max(1.2,L[this.k+1]?L[this.k+1][0]-a0:4)),q=(te-a0)/g,ke=innerHeight*.07,w=innerWidth-ke,fd=x=>Math.max(0,Math.min(1,x/.07,(1-x)/.07));
   this.go=(this.go||0)+((q<=1.05?1:0)-(this.go||0))*.08;   // echoes ease in / out (no popping)
   ph.forEach((e,i)=>{const x=i?(((q+i/3)%1)+1)%1:Math.min(1,Math.max(0,q));e.style.transform=`translate3d(${(ke+x*w).toFixed(1)}px,0,0)`;e.style.opacity=((i?[0,.75,.5][i]*this.go:1)*fd(x)).toFixed(2)})}}
+
+// Melodic: the piano roll (keys, rows, playheads) stays on screen from line to line; only the words are rebuilt. (Rebuilding ~100 elements and their shadows on every line made the phone stutter when a new line came in.)
+let pkKeep=0;
+{const l0=SC.hhmel.line;SC.hhmel.line=function(k,cur){const s=scn(),old=s.classList.contains("pk")?s.querySelector(".bgd"):null;if(old){old.remove();pkKeep=1}
+  try{l0.call(this,k,cur)}finally{pkKeep=0}
+  if(old){const n=s.querySelector(".bgd");if(n)n.replaceWith(old);else s.prepend(old)}}}
+
+// stage <-> visualizer: the lyrics and the visualizer fade into each other (the CSS hid / showed them at once)
+function modeFx(a,b,sd){const sin=$("#sin"),viz=$("#viz");if(!sin||!viz||a==="flow"||b==="flow"||a===b||document.hidden||a!=="viz"&&b!=="viz")return;
+  const fx=(el,from,to,ms,show)=>{if(el._xa)el._xa.cancel();if(show)el.style.display=show;const an=el._xa=el.animate([{opacity:from},{opacity:to}],{duration:ms,easing:"ease-in-out",fill:"both"});an.onfinish=()=>{if(el._xa===an){an.cancel();el._xa=null;if(show)el.style.display=""}}},vy=body.dataset.look==="vinyl";   // (the stand-alone record fades by itself)
+  if(b==="viz"){if(!vy)fx(viz,0,1,700);fx(sin,1,0,500,sd||"block")}
+  else{fx(sin,0,1,700);if(!vy)fx(viz,1,0,500,"block")}}
 function pickScene(n){body.classList.remove("fs");$("#scn").innerHTML="";$("#scn").className="";SCENE=SC[n]||null;body.dataset.scene=SCENE&&!SCENE.ov?"1":"0";if(!SCENE||SCENE.ov){$("#scn").innerHTML="";$("#scn").className=""}else if(curMode!=="flow")fillStage()}
 function fillStage(){const k=act,cur=L[k];E.sg.textContent=cur?(cur[1].trim()||"♪"):"";$("#sp").textContent=L[k-1]?L[k-1][1]:"";$("#sn").textContent=L[k+1]?L[k+1][1]:"";
   const sc=$("#sc");sc.innerHTML=cur?wordsHTML(cur[1]):"";sc.classList.remove("in");void sc.offsetWidth;sc.classList.add("in");if(SCENE)SCENE.line(k,cur);fitStage()}
@@ -1363,7 +1375,7 @@ async function poll(){
     tEst=now;playing=s.playing;body.classList.toggle("np",!playing);const newTrack=s.id!==tid;st=s;if(!newTrack)cv=s.curve&&s.curve.length?s.curve:null;if(newTrack)lyv=s.lyv;else if(s.lyv!==lyv){lyv=s.lyv;loadLyrics()}     // the Lyric doctor switched to a better version: reload;     // the PC just worked out the real timing by listening to the song
     $("#pp").innerHTML=playing?ICON.pause:ICON.play;
     if(newTrack){tid=s.id;key=s.key;lastArt="";artTok++;artUrl="";const c=$("#cover");c.style.backgroundImage="none";c.classList.add("empty");$("#glow").style.backgroundImage="none";
-      $("#ti").textContent=s.title;$("#ar").textContent=s.artist;$("#sti").textContent=s.title;$("#sar").textContent=s.artist;lastSec=-1;syncUI();loadLyrics()}
+      $("#ti").textContent=s.title;$("#ar").textContent=s.artist;$("#sti").textContent=s.title;$("#sar").textContent=s.artist;lastSec=-1;xlk=1;syncUI();xlk=0;loadLyrics()}
     setCover(s)
   }catch(e){$("#ti").textContent="PC offline";$("#ar").textContent=""}}
 $("#sk").oninput=()=>{drag=true;$("#sk").style.setProperty("--p",$("#sk").value/10+"%")};
