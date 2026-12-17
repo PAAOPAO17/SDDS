@@ -423,10 +423,7 @@ body.fs .sl{display:none}body[data-scene="1"] #scn.fs{height:100%;position:relat
 #scn.pk .lt{font-family:"Archivo Black","Arial Black",sans-serif;left:6%;right:2%;top:4%;bottom:12%;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:.95em .3em;line-height:1;padding:.9em 0;z-index:3;text-transform:lowercase}
 #scn.pk .lt .w{display:inline-block;color:#fff;-webkit-text-fill-color:#fff;padding:.12em .5em .16em;border-radius:.45em;background:linear-gradient(color-mix(in srgb,var(--a1,#6d6dff) 78%,#1a1b2c),color-mix(in srgb,var(--a1,#6d6dff) 52%,#0b0c18));border:1px solid color-mix(in srgb,var(--a1,#8d8dff) 80%,#fff);box-shadow:0 0 1.2em -.3em var(--a1,#6d6dff),inset 0 1px 0 #ffffff40;opacity:0;text-shadow:0 1px 2px #0009;letter-spacing:.01em}
 #scn.pk .lt .w:nth-child(2n){background:linear-gradient(color-mix(in srgb,var(--a2,#ff6db0) 78%,#1a1b2c),color-mix(in srgb,var(--a2,#ff6db0) 52%,#0b0c18));border-color:color-mix(in srgb,var(--a2,#ff6db0) 80%,#fff);box-shadow:0 0 1.2em -.3em var(--a2,#ff6db0),inset 0 1px 0 #ffffff40}
-#scn.pk .lt .w.hit{opacity:1;animation:pks .55s cubic-bezier(.2,1.7,.3,1) both}@keyframes pks{0%{transform:translateY(1.4em) scale(1.15,.9);filter:saturate(2.2) brightness(1.3)}60%{filter:none}100%{transform:none}}
-#scn.pk .lt .w.hit:after{content:"";position:absolute;inset:-.1em;border-radius:.55em;border:2px solid #fff;opacity:0;animation:pkr .6s ease-out .12s both}@keyframes pkr{from{opacity:.8;transform:scale(1)}to{opacity:0;transform:scale(1.35,1.7)}}
 #scn.pk .lt .w{position:relative}
-#scn.pk .lt .w.nw{filter:brightness(1.25);box-shadow:0 0 1.6em 0 var(--a1,#6d6dff),inset 0 1px 0 #fff8}
 /* Boom bap = a sampler: the lyrics run across its LCD, pads light up on every word, a waveform is chopped and a record spins (golden-age NYC: SP-1200 / MPC, vinyl, dusty) */
 #scn.mp .bgd{background:radial-gradient(ellipse at 50% 45%,#0000 45%,#000c 100%),repeating-linear-gradient(92deg,#ffffff07 0 2px,#0000 2px 9px),#18140f;overflow:hidden}
 #scn.mp .mp_bd{position:absolute;left:5%;right:5%;top:14%;bottom:6%;border-radius:1.6vh;background:linear-gradient(#37373d,#222227);border:1px solid #55555e;box-shadow:0 2vh 4vh #000c,inset 0 1px 0 #ffffff22}
@@ -785,6 +782,17 @@ body.lite #scn.dz :is(.dz_lt,.dz_tr,.dz_gn,.dz_fk){animation:none}
 #scn.vy .bgd{animation:vyfd .6s ease-out backwards}@keyframes vyfd{from{opacity:0}}
 #scn.vy .vy_arm.dr{animation:vyd 1.7s cubic-bezier(.45,.05,.3,1) .4s backwards}@keyframes vyd{0%{rotate:-40deg;filter:drop-shadow(1.8vh 2.8vh 1.6vh #0005)}62%{rotate:calc(var(--r,4deg) + 3deg)}80%{rotate:calc(var(--r,4deg) - 1.2deg)}}
 #scn.vy .vp{animation:vyin 1.1s ease-out 1.1s backwards}@keyframes vyin{from{opacity:0;translate:0 3.5vh}}
+/* Melodic (piano roll): a word is a note that slides OUT OF ITS PIANO KEY along the roll and settles in its place; the key lights while it plays. No pop, no flash, no ring, nothing grows. */
+#scn.pk .lt .w{z-index:calc(99 - var(--n,0))}
+#scn.pk .lt .w:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 1.8em .1em var(--a1,#6d6dff);opacity:0;transition:opacity .9s ease;pointer-events:none}
+#scn.pk .lt .w:nth-child(2n):after{box-shadow:0 0 1.8em .1em var(--a2,#ff6db0)}
+#scn.pk .lt .w.nw:after{opacity:1;transition-duration:.3s}
+#scn.pk .pk_rw i{transition:background-color .6s ease,translate .6s ease,box-shadow .6s ease}
+#scn.pk .pk_rw.on i{background:color-mix(in srgb,var(--a1,#7aa7ff) 50%,#fff);translate:-.4vh 0;box-shadow:0 0 1.6vh .2vh var(--a1,#7aa7ff);transition-duration:.12s}
+#scn.pk .pk_rw.b.on i{background:var(--a1,#7aa7ff);box-shadow:2.6vh 0 0 #d7d9e6,0 0 1.6vh .2vh var(--a1,#7aa7ff)}
+#scn.pk .pk_rw:after{content:"";position:absolute;left:7vh;right:0;top:0;bottom:0;background:linear-gradient(90deg,color-mix(in srgb,var(--a1,#7aa7ff) 30%,#0000),#0000 55%);opacity:0;transition:opacity .7s ease;pointer-events:none}
+#scn.pk .pk_rw.on:after{opacity:1;transition-duration:.15s}
+#scn.pk .pk_bm{position:absolute;pointer-events:none;transform-origin:0 50%;border-radius:0 3em 3em 0;opacity:0;background:linear-gradient(90deg,#0000,color-mix(in srgb,var(--c,#7aa7ff) 55%,#0000) 65%,var(--c,#7aa7ff))}
 </style></head><body data-m="flow">
 <div id="glow"></div><div id="shade"></div>
 <div id="app">
@@ -1087,7 +1095,7 @@ SC.hhold=FS("bq",{max:.27,art:()=>'<i class="bq_cv"></i><i class="bq_bd"></i><i 
  hit:(o,e,i)=>{hn(o,e);const ov=o.s.querySelector(".dd_ov");if(!ov)return;const h=hash(i*7+o.k*13),r=e.getBoundingClientRect();
   let kind=h<.1?"loop":h<.22?"under":h<.29?"strike":h<.37?"crown":h<.45?"box":"";if(kind==="box"&&o.ubox)kind="under";if(kind==="box")o.ubox=1;if(kind==="loop"&&r.top<140)kind="under";if((kind==="loop"||kind==="strike")&&o["u"+kind]){kind="under"}if(kind==="loop"||kind==="strike")o["u"+kind]=1;if(kind==="crown"&&(o.cr||r.top<175))kind="";if(kind==="crown")o.cr=1;if(kind)doodle(ov,kind,r,kind==="strike"||kind==="loop"?o.acc:o.ink,3.4,5)}});
 SC.hhmel=FS("pk",{max:.2,art:()=>{const N=Math.ceil(100/4.4)+1,bk=[1,3,6,8,10];let r="";for(let i=0;i<N;i++)r+=`<div class="pk_rw${bk.includes(i%12)?" b":""}" style="top:${(i*4.4).toFixed(1)}vh"><i></i></div>`;let l="";for(let i=1;i<8;i++)l+=`<i class="pk_bl" style="left:${7+i*(100/8)*.93}%"></i>`;return r+l+'<i class="pk_ph"></i><div class="pk_at"><b></b>AUTO-TUNE · KEY A MIN · RETUNE 0 ms</div>'},
- set:(o,k,n,W,H,w)=>w.forEach((e,i)=>{const st=Math.max(-1,Math.min(1,Math.round(Math.sin(i*.9+k*1.7)*1.2+Math.sin(i*2.3+k)*.8)));e.style.translate="0 "+(-st*.2).toFixed(2)+"em"}),hit:hn});
+ set:(o,k,n,W,H,w)=>w.forEach((e,i)=>{const st=Math.max(-1,Math.min(1,Math.round(Math.sin(i*.9+k*1.7)*1.2+Math.sin(i*2.3+k)*.8)));e.style.translate="0 "+(-st*.2).toFixed(2)+"em"}),hit:pkHit});
 {const _p=SC.hhmel.prog;SC.hhmel.prog=function(sp,te){_p.call(this,sp);const ph=this.s&&this.s.querySelector(".pk_ph");if(ph&&te!=null&&L[this.k]){const a0=L[this.k][0],g=Math.min(8,Math.max(1.2,L[this.k+1]?L[this.k+1][0]-a0:4));ph.style.left=(7*(innerHeight/100)+(Math.min(1,Math.max(0,(te-a0)/g)))*(innerWidth-7*(innerHeight/100))).toFixed(1)+"px"}}}
 SC.poster=FS("pr",{intro:"vt",max:.34,art:()=>'<i class="f2_ln t"></i><i class="f2_ln b"></i>',set:()=>0,hit:hn});
 SC.glitch=FS("gx",{intro:"sc",art:(k)=>Array.from({length:14},(_,i)=>`<i class="f2_rn" style="left:${i*7.2+hash(i)*3}%;--t:${6+hash(i+2)*7}s;--l:-${hash(i+5)*9}s">${Array.from({length:26},(_,j)=>"01ABCDEF"[(hash(i*9+j)*8)|0]).join("")}</i>`).join(""),set:()=>0,max:.22});
@@ -1179,6 +1187,18 @@ SC.synth=SCR("sw",()=>`<div class="bgd"><i class="sw_st" style="box-shadow:${sta
 SC.hh=FS("tz",{max:.24,art:()=>'<i class="tz_hz"></i><i class="tz_sm a"></i><i class="tz_sm b"></i><i class="tz_gn"></i><i class="tz_gf"></i><i class="tz_vg"></i>',set:(o)=>{o.q=1},hit:hn});
 wrapP(SC.hh,(o)=>{o.s.style.setProperty("--b",Math.min(1,lvS).toFixed(2))});
 SC.hhdrill=FS("dz",{max:.2,art:()=>'<i class="dz_lt"></i><i class="dz_tr"></i><i class="dz_gn"></i><i class="dz_fk"></i><i class="dz_fl"></i><i class="dz_vg"></i>',set:()=>0,hit:hn});
+// Melodic: the word is a note that slides out of the piano key(s) at its height and settles (nothing pops). Words that are already past when first seen (a seek) just fade in.
+function pkHit(o,e,i){hn(o,e);const bg=o.s&&o.s.querySelector(".bgd");if(!bg||!e.animate)return;
+  if((e._v||0)>.45){e.animate([{opacity:0},{opacity:1}],{duration:380,easing:"ease-out"});return}
+  const H=innerHeight,ke=H*.07,rh=H*.044,x=o.t.getBoundingClientRect().left+e.offsetLeft,kx=Math.max(0,x-ke),ww=e.offsetWidth,r=e.getBoundingClientRect(),
+    nw=performance.now(),gp=nw-(o.lh||0),du=Math.round(Math.min(800,Math.max(480,430+kx*.55),Math.max(320,gp*1.5))),ez="cubic-bezier(.13,.78,.2,1)";o.lh=nw;   // quick out of the key, long soft landing; fast rap = faster slides so words do not pile up
+  e.animate([{transform:`translateX(${-kx}px)`},{transform:"none"}],{duration:du,easing:ez});
+  e.animate([{opacity:0},{opacity:1}],{duration:Math.round(du*.3),easing:"linear"});
+  if(bg.querySelectorAll(".pk_bm").length<6){const bm=document.createElement("i");bm.className="pk_bm";
+    bm.style.cssText=`left:${ke}px;top:${r.top+r.height*.3}px;width:${kx+ww}px;height:${r.height*.4}px;--c:${i%2?"var(--a2,#ff6db0)":"var(--a1,#6d6dff)"}`;bg.appendChild(bm);
+    bm.animate([{transform:`scaleX(${ww/(kx+ww)})`},{transform:"scaleX(1)"}],{duration:du,easing:ez,fill:"both"});
+    bm.animate([{opacity:0},{opacity:.85,offset:.18},{opacity:0}],{duration:Math.round(du*1.8),easing:"ease-out"}).onfinish=()=>bm.remove()}
+  const rows=bg.querySelectorAll(".pk_rw");for(let n=Math.floor((r.top+r.height*.3)/rh);n<=Math.floor((r.bottom-r.height*.3)/rh);n++){const w=rows[n];if(!w)continue;w.classList.add("on");clearTimeout(w._t);w._t=setTimeout(()=>w.classList.remove("on"),Math.round(du*.9))}}
 function pickScene(n){body.classList.remove("fs");$("#scn").innerHTML="";$("#scn").className="";SCENE=SC[n]||null;body.dataset.scene=SCENE&&!SCENE.ov?"1":"0";if(!SCENE||SCENE.ov){$("#scn").innerHTML="";$("#scn").className=""}else if(curMode!=="flow")fillStage()}
 function fillStage(){const k=act,cur=L[k];E.sg.textContent=cur?(cur[1].trim()||"♪"):"";$("#sp").textContent=L[k-1]?L[k-1][1]:"";$("#sn").textContent=L[k+1]?L[k+1][1]:"";
   const sc=$("#sc");sc.innerHTML=cur?wordsHTML(cur[1]):"";sc.classList.remove("in");void sc.offsetWidth;sc.classList.add("in");if(SCENE)SCENE.line(k,cur);fitStage()}
