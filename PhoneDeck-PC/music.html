@@ -669,16 +669,16 @@ body[data-scene="1"] #scn.scroll.vy p{text-align:left;font:italic 700 clamp(16px
 #scn.scroll.vy .w{--text:#f6ead2;--dim:#f6ead233}
 #scn.vy .bgd{background:radial-gradient(ellipse at 28% 55%,#3a2418 0,#150d09 55%,#080504),#0c0706;overflow:hidden}
 /* the record (also the stand-alone one shown instead of the visualizer): grooves in bands with smooth gaps between the tracks, lead-in, dead wax, a rim; the cover is the label */
-#scn.vy .vy_dk,#scn.vy .vy_hl{left:3vw;top:12vh;width:86vh;height:86vh}
-#vdisc{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 55%,#3a2418 0,#150d09 55%,#080504),#0c0706;visibility:hidden;opacity:0;transition:opacity .5s,visibility 0s .5s}   /* fades out when the lyrics (the record on the left) arrive instead of popping */
+/* the record sits in the SAME place with or without lyrics (the stand-alone one used to move to the middle) */
+:is(#scn.vy,#vdisc) :is(.vy_dk,.vy_hl){left:3vw;top:12vh;width:86vh;height:86vh}
+#vdisc{position:fixed;inset:0;overflow:hidden;background:radial-gradient(ellipse at 28% 55%,#3a2418 0,#150d09 55%,#080504),#0c0706;visibility:hidden;opacity:0;transition:opacity .5s,visibility 0s .5s}   /* fades out when the lyrics (the record on the left) arrive instead of popping */
 body[data-m=viz][data-look=vinyl] #vdisc{visibility:visible;opacity:1;transition:opacity .5s}
-body:not([data-m=viz][data-look=vinyl]) #vdisc .vy_dk{animation-play-state:paused}   /* hidden: costs nothing */body[data-m=viz][data-look=vinyl] #viz{display:none}body[data-m=viz][data-look=vinyl] #stage{background:#0c0706!important}
-#vdisc .vy_dk,#vdisc .vy_hl{left:50%;top:61%;translate:-50% -50%;width:68vh;height:68vh}   /* below the style tabs and the song title */
+body:not([data-look=vinyl]) #vdisc .vy_dk{animation-play-state:paused}   /* another look: costs nothing (with the vinyl look it keeps turning in step with the one in the scene, so the two match when they fade into each other) */body[data-m=viz][data-look=vinyl] #viz{display:none}body[data-m=viz][data-look=vinyl] #stage{background:#0c0706!important}
 :is(#scn.vy,#vdisc) .vy_dk{position:absolute;border-radius:50%;background:radial-gradient(circle closest-side,#101013 0 50%,#0000 50.3% 62.6%,#2c2c31 62.8% 63.5%,#0000 63.7% 75.6%,#2c2c31 75.8% 76.5%,#0000 76.7% 86.6%,#2c2c31 86.8% 87.5%,#0000 87.7% 94%,#121215 94.3% 97%,#1d1d21 97.4% 100%),repeating-radial-gradient(circle closest-side,#080808 0 .6px,#1b1b1d .6px 1.3px,#0d0d0e 1.3px 2.1px),#0b0b0b;box-shadow:0 0 0 .5vh #131316,0 0 0 .8vh #232327,0 3vh 7vh #000,inset 0 0 1.4vh #000;animation:vyr 2.4s linear infinite}@keyframes vyr{to{transform:rotate(360deg)}}
 :is(#scn.vy,#vdisc) .vy_dk:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#0000 0 4deg,#ffffff10 4.2deg,#0000 4.7deg 37deg,#ffffff0a 37.3deg,#0000 37.8deg 83deg,#ffffff0e 83.2deg,#0000 83.7deg 131deg,#ffffff09 131.3deg,#0000 131.8deg 187deg,#ffffff0f 187.2deg,#0000 187.7deg 242deg,#ffffff0a 242.3deg,#0000 242.8deg 296deg,#ffffff0e 296.2deg,#0000 296.7deg);-webkit-mask-image:radial-gradient(circle closest-side,#0000 0 49%,#000 51% 96%,#0000 98%);mask-image:radial-gradient(circle closest-side,#0000 0 49%,#000 51% 96%,#0000 98%)}
 :is(#scn.vy,#vdisc) .vy_lb{position:absolute;left:29%;top:29%;width:42%;height:42%;border-radius:50%;background:radial-gradient(circle closest-side,#060607 0 5.5%,#b9b9c1 6% 7.4%,#0000 7.9%),radial-gradient(circle closest-side,#0000 0 90%,#0007 100%),var(--artf,radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--a1,#d9503a) 85%,#fff),var(--a1,#d9503a) 55%,color-mix(in srgb,var(--a1,#d9503a) 55%,#000))) center/cover;box-shadow:0 0 0 .5vh #050505,0 0 0 .9vh #1b1b1f}
 :is(#scn.vy,#vdisc) .vy_hl{position:absolute;border-radius:50%;pointer-events:none;background:conic-gradient(from 28deg,#0000 0 2%,#ffffff0d 5%,#ffffff2e 8%,#ffffff0d 11%,#0000 15% 50%,#0000 52%,#ffffff0b 55%,#ffffff26 58%,#ffffff0b 61%,#0000 65%);-webkit-mask-image:radial-gradient(circle closest-side,#0000 0 49%,#000 51% 96%,#0000 98%);mask-image:radial-gradient(circle closest-side,#0000 0 49%,#000 51% 96%,#0000 98%)}
-body.np :is(#scn.vy,#vdisc) .vy_dk{animation-play-state:paused}   /* the record stops when the music does */
+body:is(.np,.scrub) :is(#scn.vy,#vdisc) .vy_dk{animation-play-state:paused}   /* the record stops when the music does */
 body.lite :is(#scn.vy,#vdisc) .vy_dk{animation-iteration-count:infinite!important}   /* Lite mode (the phone switches to it when it runs slow) stops every loop after one turn: the record keeps spinning, it is one cheap layer */
 #scn.vy .vy_arm{position:absolute;left:31vw;top:5vh;width:18vh;height:29vh;transform-origin:82% 11%;rotate:var(--r,4deg);transition:rotate .6s linear;filter:drop-shadow(.6vh 1vh .8vh #0008)}
 #scn.vy .vy_nt{position:absolute;right:5vw;top:15vh;font:400 2.5vh/1 "Share Tech Mono",monospace;letter-spacing:.2em;color:#b49a78}
@@ -1146,7 +1146,7 @@ const SCR=(cls,art,hk)=>{const sc=scroller(art,cls),l0=sc.line,p0=sc.prog;
  sc.line=function(k,cur){body.classList.add("fs");l0.call(this,k,cur);this.q=hk&&hk.set?hk.set(this,k):null};
  sc.prog=function(sp,te){p0.call(this,sp,te);if(hk&&hk.tick&&this.q)hk.tick(this,te)};return sc};
 SC.vinyl=SCR("vy",()=>'<div class="bgd"><div class="vy_dk"><i class="vy_lb"></i></div><i class="vy_hl"></i><svg class="vy_arm dr" viewBox="0 0 100 160"><circle cx="82" cy="18" r="12" fill="#2a2a2e" stroke="#666" stroke-width="2"/><path d="M82 18 L82 80 L40 140" fill="none" stroke="#cfcfd6" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="29" y="134" width="23" height="13" rx="2" transform="rotate(-38 40 140)" fill="#3a3a40"/></svg><div class="vy_nt"></div></div>',
- {set:(o,k)=>{const s=scn(),n=s.querySelector(".vy_nt");if(n)n.textContent=`SIDE A · ${String(Math.max(0,k)+1).padStart(2,"0")}/${String(L.length).padStart(2,"0")}`;return s.querySelector(".vy_arm")},
+ {set:(o,k)=>{const s=scn(),n=s.querySelector(".vy_nt");{const d=s.querySelector(".vy_dk");vySync(d);requestAnimationFrame(()=>vySync(d));setTimeout(()=>vySync(d),300)}if(n)n.textContent=`SIDE A · ${String(Math.max(0,k)+1).padStart(2,"0")}/${String(L.length).padStart(2,"0")}`;return s.querySelector(".vy_arm")},
   tick:(o,te)=>{const d=sdur();if(d)o.q.style.setProperty("--r",(-3+Math.min(1,Math.max(0,te/d))*16).toFixed(1)+"deg")}});
 {const hueOf=c=>{const m=/hsla?\(\s*([\d.]+)/.exec(c||"");return m?+m[1]:null},
  PINE="M30 0L42 26 35 26 48 50 40 50 55 78 34 78 34 100 26 100 26 78 5 78 20 50 12 50 25 26 18 26Z",
@@ -1199,6 +1199,27 @@ function pkHit(o,e,i){hn(o,e);const bg=o.s&&o.s.querySelector(".bgd");if(!bg||!e
     bm.animate([{transform:`scaleX(${ww/(kx+ww)})`},{transform:"scaleX(1)"}],{duration:du,easing:ez,fill:"both"});
     bm.animate([{opacity:0},{opacity:.85,offset:.18},{opacity:0}],{duration:Math.round(du*1.8),easing:"ease-out"}).onfinish=()=>bm.remove()}
   const rows=bg.querySelectorAll(".pk_rw");for(let n=Math.floor((r.top+r.height*.3)/rh);n<=Math.floor((r.bottom-r.height*.3)/rh);n++){const w=rows[n];if(!w)continue;w.classList.add("on");clearTimeout(w._t);w._t=setTimeout(()=>w.classList.remove("on"),Math.round(du*.9))}}
+
+// ===== vinyl: spin the record with a finger. Forwards = fast-forward, backwards = rewind (like a turntable). The lyrics, the needle and the clock follow the record; the PC player is asked to follow every ~0.25 s and the last spot is exact =====
+let scrub=0,vyRot=0;   // scrub: a finger is turning the record (the clock follows it instead of the player)
+const vySync=d=>{const m=$("#vdisc .vy_dk");if(!m||!d||m===d)return;try{const a=m.getAnimations()[0],b=d.getAnimations()[0];if(a&&b)b.currentTime=a.currentTime;d.style.rotate=m.style.rotate}catch(e){}};   // the stand-alone record is the master: it turns in step with the scene's
+(()=>{const TURN=5,disc=()=>body.dataset.look==="vinyl"&&st.active&&st.dur?document.querySelector(body.dataset.m==="viz"?"#vdisc .vy_hl":"#scn.vy .vy_hl"):null;
+ let on=0,id,cx,cy,R,x0,y0,pa,acc,t0,lastSk=0,armed=0,lm=0;
+ const hit=e=>{if(e.target.closest&&e.target.closest("button,input,.seg,.pdv,#bar,[data-noswipe]"))return null;const h=disc();if(!h)return null;const b=h.getBoundingClientRect(),r=b.width/2,x=b.left+r,y=b.top+r;return Math.hypot(e.clientX-x,e.clientY-y)<=r*.97?{x,y,r}:null};
+ const ang=e=>Math.atan2(e.clientY-cy,e.clientX-cx)*180/Math.PI;
+ // the browser must not take the touch over as a page scroll (it would cancel the drag)
+ addEventListener("touchstart",e=>{const t=e.touches[0];if(t&&hit(t))e.preventDefault()},{passive:false,capture:true});
+ addEventListener("pointerdown",e=>{if(on||e.pointerType==="mouse"&&e.button)return;const g=hit(e);if(!g)return;on=1;armed=0;id=e.pointerId;cx=g.x;cy=g.y;R=g.r;x0=e.clientX;y0=e.clientY;pa=ang(e);acc=0;e.stopPropagation()},true);   // not a swipe to the next song
+ addEventListener("pointermove",e=>{if(!on||e.pointerId!==id)return;const a=ang(e);let d=a-pa;if(d>180)d-=360;if(d<-180)d+=360;pa=a;
+  if(!armed){if(Math.hypot(e.clientX-x0,e.clientY-y0)<9){acc+=d;return}   // a tap stays a tap
+   armed=1;scrub=1;body.classList.add("scrub");const n=performance.now();t0=playing?est+(n-tEst)/1000:est;d+=acc;acc=0}
+  lm=performance.now();acc+=d;vyRot+=d;document.querySelectorAll(".vy_dk").forEach(k=>k.style.rotate=vyRot.toFixed(1)+"deg");
+  const t=Math.max(0,Math.min(t0+acc/360*TURN,st.dur));est=t;tEst=performance.now();lastSec=-1;
+  if(tEst-lastSk>250){lastSk=tEst;fetch(api+"ctl",{method:"POST",body:JSON.stringify({cmd:"seek",value:t})}).catch(()=>{})}},true);
+ const end=e=>{if(!on||e.pointerId!==id)return;on=0;if(!armed)return;scrub=0;body.classList.remove("scrub");seekTo(est);
+  const eat=ev=>{ev.stopPropagation();ev.preventDefault()};addEventListener("click",eat,{capture:true,once:true});setTimeout(()=>removeEventListener("click",eat,true),400)};   // the tap that ends a drag must not leave the stage
+ addEventListener("pointerup",end,true);addEventListener("pointercancel",end,true);
+ setInterval(()=>{if(on&&armed&&performance.now()-lm>4000)end({pointerId:id})},1000)})();   // a lost pointerup must never leave the clock frozen
 function pickScene(n){body.classList.remove("fs");$("#scn").innerHTML="";$("#scn").className="";SCENE=SC[n]||null;body.dataset.scene=SCENE&&!SCENE.ov?"1":"0";if(!SCENE||SCENE.ov){$("#scn").innerHTML="";$("#scn").className=""}else if(curMode!=="flow")fillStage()}
 function fillStage(){const k=act,cur=L[k];E.sg.textContent=cur?(cur[1].trim()||"♪"):"";$("#sp").textContent=L[k-1]?L[k-1][1]:"";$("#sn").textContent=L[k+1]?L[k+1][1]:"";
   const sc=$("#sc");sc.innerHTML=cur?wordsHTML(cur[1]):"";sc.classList.remove("in");void sc.offsetWidth;sc.classList.add("in");if(SCENE)SCENE.line(k,cur);fitStage()}
@@ -1290,7 +1311,7 @@ function hhTick(te,beat){const k=body.dataset.look,E2=hhFxEl,sin=$("#sin"),b=Mat
 function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN++;
   const now=performance.now();
   if(!lite&&lastF&&playing&&!document.hidden){const d=now-lastF;slow=d>45?Math.min(slow+1,90):Math.max(slow-1,0);if(slow>=60){liteA=1;setLite();try{localStorage.pdLite=1}catch(e){}}}lastF=now;
-  const t=playing?est+(now-tEst)/1000:est,te=t+lead()+offAt(t)+(curMode==='stage'&&body.dataset.look in ADV?ADV[body.dataset.look]:0);
+  const t=playing&&!scrub?est+(now-tEst)/1000:est,te=t+lead()+offAt(t)+(curMode==='stage'&&body.dataset.look in ADV?ADV[body.dataset.look]:0);
   if(!drag&&fN%6===0){const pc=st.dur?t/st.dur*100:0;E.sk.value=pc*10;E.sk.style.setProperty("--p",pc.toFixed(1)+"%")}
   const sec=t|0;if(sec!==lastSec){lastSec=sec;E.tc.textContent=mmss(t);E.td.textContent=mmss(st.dur)}
   if(!L.length){const m=modeFor(-1,0);if(m!==curMode)setMode(m)}
@@ -1319,6 +1340,7 @@ let qT=0,seenP=0,idleGo=0;
 function idleCheck(on){if(idleGo)return;const n=performance.now();if(on){seenP=1;qT=0;return}if(!qT)qT=n;if(n-qT>(seenP?6000:20000)&&featureOn("idle")){idleGo=1;try{localStorage.pdAutoIdle="1"}catch(e){}go("/idle")}}
 try{localStorage.removeItem("pdAutoIdle")}catch(e){}
 async function poll(){
+  if(scrub)return;   // a finger is turning the record: it owns the clock
   try{const t0=performance.now(),s=await(await fetch(api+"now")).json(),now=performance.now();
     if(s.error){$("#ti").textContent="Setup needed";$("#ar").textContent=s.error;st=s;return}
     if(!s.active){idleCheck(0);st=s;$("#ti").textContent="Nothing playing";$("#ar").textContent="Start YT Music on the PC";return}
