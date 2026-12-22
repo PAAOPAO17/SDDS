@@ -1,8 +1,11 @@
 package com.phonedeck.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
@@ -13,6 +16,7 @@ import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.os.CancellationSignal;
@@ -35,6 +39,7 @@ public class DeckActivity extends Activity {
     SharedPreferences sp;
     final Handler h = new Handler(Looper.getMainLooper());
     final Bridge bridge = new Bridge();
+    PermissionRequest camReq;   // a page asked for the camera before the app had the Android permission
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -52,7 +57,23 @@ public class DeckActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            /** Camera preview on the Phone webcam page (the picture stays on the phone). Only the PC deck's own pages may ask, and only for video. */
+            @Override public void onPermissionRequest(final PermissionRequest r) {
+                runOnUiThread(() -> {
+                    boolean mine = r.getOrigin() != null && String.valueOf(r.getOrigin().getHost()).equals(Uri.parse(url).getHost());
+                    boolean video = r.getResources().length == 1 && PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r.getResources()[0]);
+                    if (!mine || !video) { r.deny(); return; }
+                    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) r.grant(r.getResources());
+                    else {
+                        if (camReq != null) camReq.deny();
+                        camReq = r;
+                        requestPermissions(new String[]{Manifest.permission.CAMERA}, 7);
+                    }
+                });
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest r) { if (camReq == r) camReq = null; }
+        });
         web.addJavascriptInterface(bridge, "PhoneDeckNative");
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView v, String u) {
@@ -77,6 +98,14 @@ public class DeckActivity extends Activity {
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); readUrl(i); fails = 0; web.loadUrl(url); }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        PermissionRequest r = camReq;
+        camReq = null;
+        if (code != 7 || r == null) return;
+        if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) r.grant(r.getResources()); else r.deny();
+    }
 
     void leave() { finish(); overridePendingTransition(R.anim.fade_in, R.anim.zoom_out); }
 
