@@ -53,17 +53,6 @@
   ]
  },
  {
-  "id": "pkg:webcam",
-  "kind": "package",
-  "label": "Phone webcam",
-  "icon": "📷",
-  "path": "/x/webcam",
-  "files": [
-   "pages/webcam.html",
-   "ext/webcam.py"
-  ]
- },
- {
   "id": "pkg:diag",
   "kind": "package",
   "label": "Diagnose",
@@ -189,6 +178,17 @@
   "files": [
    "pages/lyricdoctor.html",
    "ext/lyricdoctor.py"
+  ]
+ },
+ {
+  "id": "pkg:webcam",
+  "kind": "package",
+  "label": "Phone webcam",
+  "icon": "📷",
+  "path": "/x/webcam",
+  "files": [
+   "pages/webcam.html",
+   "ext/webcam.py"
   ]
  }
 ]

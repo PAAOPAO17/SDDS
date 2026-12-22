@@ -117,7 +117,6 @@ Drop one of these into Studio > Features:
 | 🖥️ | PC screen / second monitor | package | On |
 | ◐ | Interface | package | On |
 | 🔊 | Volume control | package | On |
-| 📷 | Phone webcam | package | On |
 | 🩺 | Diagnose | package | On |
 | 🛡️ | PC health | package | On |
 | ₿ | Crypto | package | On |
@@ -130,4 +129,5 @@ Drop one of these into Studio > Features:
 | 🖥️ | Wake screen | package | On |
 | ⌨️ | Keyboard lights | package | On |
 | 🩺 | Lyric doctor | package | On |
+| 📷 | Phone webcam | package | On |
 <!-- FEATURES:END -->

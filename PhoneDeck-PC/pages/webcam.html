@@ -15,6 +15,11 @@ h2{margin:16px 4px 8px;font:700 12px system-ui;letter-spacing:.08em;text-transfo
 .tag{font:700 12px system-ui;border-radius:999px;padding:4px 11px;background:var(--s2);color:var(--muted)}.tag.g{background:var(--accent);color:var(--on)}
 .go{display:block;width:100%;border:0;border-radius:18px;padding:17px;margin-top:14px;font:700 17px system-ui;background:var(--accent);color:var(--on)}.go.stop{background:#e5484d;color:#fff}
 .sec{display:block;width:100%;border:0;border-radius:16px;padding:13px;margin-top:10px;font:600 14px system-ui;background:var(--s1);color:var(--text)}
+.r.pr{flex-direction:column;align-items:stretch;gap:9px}
+.pv{position:relative;height:190px;background:#000;border-radius:14px;overflow:hidden}
+.pv img{position:absolute;left:50%;top:50%;display:none;object-fit:contain;transform-origin:50% 50%}
+.pv span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;color:#aaa;font:13px/1.4 system-ui}
+.pvb{width:100%;border:0;border-radius:14px;padding:12px;font:600 14px system-ui;background:var(--s2);color:var(--text)}.pvb.on{background:var(--accent);color:var(--on)}.pvb:disabled{opacity:.5}
 #msg{min-height:20px;margin:10px 4px 0;font-size:13.5px;color:var(--muted);text-align:center}#msg.e{color:#ff8a8a}
 details{margin-top:14px;color:var(--muted);font-size:13.5px;line-height:1.55}summary{font-weight:700;color:var(--text);padding:6px 4px}details ol{padding-left:22px;margin:6px 0}
 </style></head><body><div class="w">
@@ -26,7 +31,8 @@ details{margin-top:14px;color:var(--muted);font-size:13.5px;line-height:1.55}sum
 <div class="r"><b>Camera</b><div class="seg" data-k="facing"><button data-v="back">Back</button><button data-v="front">Front</button></div></div>
 <div class="r"><b>Quality</b><div class="seg" data-k="size"><button data-v="640x480">480p</button><button data-v="1280x720">720p</button><button data-v="1920x1080">1080p</button></div></div>
 <div class="r"><b>Frame rate</b><div class="seg" data-k="fps"><button data-v="15">15</button><button data-v="30">30</button><button data-v="60">60</button></div></div>
-<div class="r"><b>Rotate<small>Phone upside down? Pick 180°</small></b><div class="seg" data-k="rot"><button data-v="0">0°</button><button data-v="90">90°</button><button data-v="180">180°</button><button data-v="270">270°</button></div></div>
+<div class="r pr"><div class="pv" id="pvbox"><img id="pv" alt=""><span id="pvt"></span></div><button class="pvb" id="pvb">Show camera preview</button></div>
+<div class="r"><b>Rotate<small>Upside down in the preview? Pick 180°</small></b><div class="seg" data-k="rot"><button data-v="0">0°</button><button data-v="90">90°</button><button data-v="180">180°</button><button data-v="270">270°</button></div></div>
 <div class="r"><b>Mirror<small>Flip left and right</small></b><button class="sw" id="mir"></button></div>
 <div class="r"><b>Capture-friendly mode<small>Turn on if OBS shows a black picture</small></b><button class="sw" id="cmp"></button></div>
 <div class="r"><b>Phone microphone<small>Also send the phone's mic to the PC</small></b><button class="sw" id="mic"></button></div></div>
@@ -41,24 +47,42 @@ details{margin-top:14px;color:var(--muted);font-size:13.5px;line-height:1.55}sum
 <li>In Zoom / Discord / Meet choose the camera <b>OBS Virtual Camera</b>.</li></ol>
 Needs Android 12 or newer on the phone, USB cable plugged in, and USB debugging on. Close any app using the phone camera first.</details>
 </div><script>
-const A="/api/x/webcam",$=s=>document.querySelector(s);let want=false,tries=0,again=false;let P={facing:"back",size:"1280x720",fps:"30",rot:"0",mirror:false,compat:false,mic:false},S={},busy=false;
+const A="/api/x/webcam",$=s=>document.querySelector(s);let want=false,tries=0,again=false,pvTok=0,pvUrl="";let P={facing:"back",size:"1280x720",fps:"30",rot:"0",mirror:false,compat:false,mic:false},S={},busy=false;
 try{Object.assign(P,JSON.parse(localStorage.pdCam||"{}"))}catch(e){}
 const say=(t,e)=>{$("#msg").textContent=t||"";$("#msg").className=e?"e":""};
 const api=async(q,b)=>{try{const r=await fetch(A+q,b?{method:"POST",body:JSON.stringify(b)}:{});return await r.json()}catch(e){return{error:"Can't reach the PC"}}};
 function draw(){document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===String(P[g.dataset.k]))));
  $("#mic").classList.toggle("on",!!P.mic);$("#cmp").classList.toggle("on",!!P.compat);$("#mir").classList.toggle("on",!!P.mirror);
  [["1","scrcpy"],["2","obs"]].forEach(([n,k])=>{const t=$("#t"+n),i=$("#i"+n);t.textContent=S[k]?"Installed":S[k]===false?"Missing":"…";t.classList.toggle("g",!!S[k]);i.hidden=S[k]!==false});
+ const pb=$("#pvb");pb.textContent=S.running?"Stop the camera to use the preview":S.preview?"Stop preview":"Show camera preview";pb.classList.toggle("on",!!S.preview);pb.disabled=!!S.running||pvBusy;fitPv();
+ if(S.preview&&!pvTok&&!pvBusy)pvLoop();if(!S.preview&&!pvBusy)pvClear(S.running?"":"Tap the button to see what the camera sees. Rotate and Mirror apply to it right away.");
  $("#lg").textContent=!S.running&&S.log?"Last scrcpy message: "+S.log:"";const g=$("#go");g.textContent=S.running?"Stop camera":"Start camera";g.classList.toggle("stop",!!S.running)}
 async function load(){const s=await api("");if(s.error)return;S=s;draw();
  if(S.running){tries=0;want=true}else if(want&&!busy&&tries<3){tries++;say("Camera stopped, starting it again…");restart()}else if(want&&tries>=3){want=false;say("Camera keeps stopping. See the message below.",true)}}
-let rt;const chg=()=>{localStorage.pdCam=JSON.stringify(P);draw();if(!S.running)return;clearTimeout(rt);rt=setTimeout(restart,900)};   // a running camera restarts by itself
+let rt,pt,pvBusy=false;const chg=k=>{localStorage.pdCam=JSON.stringify(P);draw();if(S.preview&&/^(facing|size|fps)$/.test(k)){clearTimeout(pt);pt=setTimeout(pvStart,900)}if(!S.running)return;clearTimeout(rt);rt=setTimeout(restart,900)};
+// preview: the PC shows the raw camera picture in a small window and sends snapshots; Rotate/Mirror are applied here with the same rules as scrcpy (mirror first, then clockwise rotation)
+function fitPv(){const b=$("#pvbox"),i=$("#pv"),w=b.clientWidth,h=b.clientHeight,q=P.rot==="90"||P.rot==="270";
+ i.style.width=(q?h:w)+"px";i.style.height=(q?w:h)+"px";i.style.transform="translate(-50%,-50%) rotate("+P.rot+"deg) scaleX("+(P.mirror?-1:1)+")"}
+function pvClear(t){pvTok=0;$("#pv").style.display="none";$("#pvt").style.display="";$("#pvt").textContent=t}
+async function pvLoop(){const my=pvTok=Date.now(),nap=t=>new Promise(r=>setTimeout(r,t));$("#pvt").textContent="Opening the camera…";
+ while(pvTok===my&&S.preview){if(document.hidden){await nap(500);continue}
+  let u="",t="";
+  try{const r=await fetch(A+"?act=snap&w=480&t="+Date.now());if((r.headers.get("content-type")||"").startsWith("image/"))u=URL.createObjectURL(await r.blob());else t=(await r.json()).error||"…"}catch(e){t="Can't reach the PC"}
+  if(pvTok!==my){if(u)URL.revokeObjectURL(u);break}   // preview was stopped while this picture was on its way
+  const i=$("#pv");if(u){i.src=u;i.style.display="block";$("#pvt").style.display="none";if(pvUrl)URL.revokeObjectURL(pvUrl);pvUrl=u;fitPv()}else{i.style.display="none";$("#pvt").style.display="";$("#pvt").textContent=t}
+  await nap(170)}
+ if(pvTok===my)pvTok=0}
+async function pvStart(){if(pvBusy)return;pvBusy=true;pvTok=0;S.preview=false;say("Opening the camera preview…");$("#pvt").textContent="Opening the camera…";$("#pvt").style.display="";$("#pv").style.display="none";draw();
+ const r=await api("?act=pstart",P);pvBusy=false;if(r.error){say(r.error,true);return load()}say("");S.preview=true;draw()}
+$("#pvb").onclick=async()=>{if(pvBusy||S.running)return;if(S.preview){pvBusy=true;S.preview=false;pvClear("Closing the preview…");draw();await api("?act=pstop",{});pvBusy=false;load()}else pvStart()};
+addEventListener("resize",fitPv);   // a running camera restarts by itself
 async function restart(){if(busy){again=true;return}busy=true;say("Applying…");const r=await api("?act=restart",P);busy=false;want=!r.error;say(r.error||"Applied",!!r.error);await load();if(again){again=false;restart()}}
-document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{P[b.parentNode.dataset.k]=b.dataset.v;chg()});
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{P[b.parentNode.dataset.k]=b.dataset.v;chg(b.parentNode.dataset.k)});
 $("#mir").onclick=()=>{P.mirror=!P.mirror;chg()};
 $("#cmp").onclick=()=>{P.compat=!P.compat;chg()};
 $("#mic").onclick=()=>{P.mic=!P.mic;chg()};
-$("#go").onclick=async()=>{if(busy)return;busy=true;want=!S.running;tries=0;say(S.running?"Stopping…":"Starting…");const r=S.running?await api("?act=stop",{}):await api("?act=start",P);busy=false;if(r.error)want=false;say(r.error||(S.running?"Stopped":"Camera is on. Add it in OBS (see below)."),!!r.error);load()};
+$("#go").onclick=async()=>{if(busy||pvBusy)return;busy=true;S.preview=false;pvTok=0;want=!S.running;tries=0;say(S.running?"Stopping…":"Starting…");const r=S.running?await api("?act=stop",{}):await api("?act=start",P);busy=false;if(r.error)want=false;say(r.error||(S.running?"Stopped":"Camera is on. Add it in OBS (see below)."),!!r.error);load()};
 $("#obs").onclick=async()=>{const r=await api("?act=obs",{});say(r.error||"OBS is starting. If it was already open, press Start Virtual Camera in OBS.",!!r.error)};
 [1,2].forEach(n=>$("#i"+n).onclick=async()=>{const r=await api("?act=install&id="+(n==1?"scrcpy":"obs"),{});say(r.error||"An install window opened on the PC. Accept it, then tap Refresh here after it finishes.",!!r.error)});
-$("#back").onclick=()=>go("/");load();setInterval(()=>{if(!document.hidden&&!busy)load()},4000);
+$("#back").onclick=()=>go("/");load();setInterval(()=>{if(!document.hidden&&!busy&&!pvBusy)load()},4000);
 </script></body></html>
