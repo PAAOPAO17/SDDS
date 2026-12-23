@@ -316,6 +316,19 @@
         "target": "/x/webcam"
       },
       "img": "/icons/pkgwebcam_1797950016.png"
+    },
+    {
+      "id": "pkg-gesture",
+      "page": "Controls",
+      "label": "Gesture volume",
+      "icon": "🎛️",
+      "color": "#8b5cf6",
+      "feature": "pkg:gesture",
+      "action": {
+        "type": "open",
+        "target": "/x/gesture"
+      },
+      "img": "/icons/pkggesture_1798031704.png"
     }
   ]
 }

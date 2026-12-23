@@ -116,7 +116,6 @@ Drop one of these into Studio > Features:
 | 🎙️ | Voicemod | package | On |
 | 🖥️ | PC screen / second monitor | package | On |
 | ◐ | Interface | package | On |
-| 🔊 | Volume control | package | On |
 | 🩺 | Diagnose | package | On |
 | 🛡️ | PC health | package | On |
 | ₿ | Crypto | package | On |
@@ -130,4 +129,6 @@ Drop one of these into Studio > Features:
 | ⌨️ | Keyboard lights | package | On |
 | 🩺 | Lyric doctor | package | On |
 | 📷 | Phone webcam | package | On |
+| 🔊 | Volume control | package | On |
+| 🎛️ | Gesture volume | package | On |
 <!-- FEATURES:END -->

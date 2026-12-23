@@ -42,17 +42,6 @@
   ]
  },
  {
-  "id": "pkg:volume",
-  "kind": "package",
-  "label": "Volume control",
-  "icon": "🔊",
-  "path": "",
-  "files": [
-   "ext/volume.py",
-   "pages/volume.js"
-  ]
- },
- {
   "id": "pkg:diag",
   "kind": "package",
   "label": "Diagnose",
@@ -189,6 +178,28 @@
   "files": [
    "pages/webcam.html",
    "ext/webcam.py"
+  ]
+ },
+ {
+  "id": "pkg:volume",
+  "kind": "package",
+  "label": "Volume control",
+  "icon": "🔊",
+  "path": "",
+  "files": [
+   "ext/volume.py",
+   "pages/volume.js"
+  ]
+ },
+ {
+  "id": "pkg:gesture",
+  "kind": "package",
+  "label": "Gesture volume",
+  "icon": "🎛️",
+  "path": "/x/gesture",
+  "files": [
+   "pages/gesture.html",
+   "ext/gesture.py"
   ]
  }
 ]

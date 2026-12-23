@@ -44,7 +44,7 @@ const ICON=m=>`<svg viewBox="0 0 24 24" aria-hidden="true">${SPK}${m?'<path d="M
 const SWI='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h13l-3-3M17 16H4l3 3" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 async function req(act,body){try{return await(await fetch(API+"?act="+act,body?{method:"POST",body:JSON.stringify(body)}:undefined)).json()}catch(e){return null}}
 function paint(){ctrls.forEach(c=>c.paint())}
-async function pull(){if(busy||document.hidden)return;const j=await req("get");if(j&&j.ok){st.ok=true;st.v=j.v;st.mute=j.mute;paint()}else if(j)st.ok=false}
+async function pull(){if(busy||sending||want!=null||document.hidden)return;const j=await req("get");if(j&&j.ok&&!busy){const ch=st.ok&&(j.v!==st.v||j.mute!==st.mute);st.ok=true;st.v=j.v;st.mute=j.mute;paint();if(ch)ctrls.forEach(c=>c.flash&&c.flash())}else if(j&&!j.ok)st.ok=false}   // moved by the gesture knob or the PC: show it
 async function push(){if(sending)return;sending=true;
   while(want!=null){const v=want;want=null;
     if(st.ok){const j=await req("set",{v});if(j&&j.ok===false)st.ok=false}
@@ -57,7 +57,7 @@ async function toggleMute(){st.mute=!st.mute;paint();const j=await req("mute",{m
 function mount(el,o){o=o||{};let style=o.style||"slider",hide;
   const root=document.createElement("div");root.className="pdv"+(o.wide?" wide":"");root.style.setProperty("--sz",o.size||1);
   const ctl={destroy(){ctrls.delete(ctl);root.remove()},setStyle(s){style=s;build();o.onStyle&&o.onStyle(s)},paint:()=>{}};
-  const flash=()=>{root.classList.add("show");clearTimeout(hide);hide=setTimeout(()=>root.classList.remove("show"),950)};
+  const flash=()=>{root.classList.add("show");clearTimeout(hide);hide=setTimeout(()=>root.classList.remove("show"),950)};ctl.flash=flash;
   function tile(){
     root.classList.add("tile");const L=2*Math.PI*42*ARC/360;
     root.innerHTML=`<div class="pdv-kn" tabindex="0" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><svg viewBox="0 0 100 100"><circle class="kbg" cx="50" cy="50" r="42" transform="rotate(135 50 50)" stroke-dasharray="${L} 999"/>
@@ -117,6 +117,6 @@ function mount(el,o){o=o||{};let style=o.style||"slider",hide;
   function end(){busy=Math.max(0,busy-1);root.classList.remove("act");flash()}
   build();ctrls.add(ctl);el.append(root);return ctl}
 req("get").then(j=>{if(j&&j.ok){st.v=st.sent=j.v;st.mute=j.mute}else if(j)st.ok=false;paint()});
-poll=setInterval(pull,2500);document.addEventListener("visibilitychange",pull);
+poll=setInterval(pull,1000);document.addEventListener("visibilitychange",pull);
 window.PDVolume={mount,state:st};
 })();
