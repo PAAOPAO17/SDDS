@@ -52,15 +52,15 @@ input[type=range]{flex:1;min-width:120px;max-width:260px;accent-color:var(--acce
 <h2>Camera</h2><div class="card" id="cams"></div>
 <button class="sec" id="rf">Look for cameras again</button>
 <h2>Feel</h2><div class="card">
-<div class="r"><b>Sensitivity<small>How far you turn for 0 to 100%</small></b><input type="range" id="sens" min="0.3" max="3" step="0.1"><span class="val" id="sv"></span></div>
+<div class="r"><b>Glide speed<small>How fast the volume moves while you lean</small></b><input type="range" id="sens" min="0.3" max="3" step="0.1"><span class="val" id="sv"></span></div>
 <div class="r"><b>Reverse direction<small>Turn it on if right makes it quieter</small></b><button class="sw" id="rev"></button></div>
 <div class="r"><b>Speed<small>Saver uses less CPU, Smooth follows faster</small></b><div class="seg" id="fps"><button data-v="8">Saver</button><button data-v="12">Normal</button><button data-v="15">Smooth</button></div></div></div>
 <div id="msg"></div>
 <details><summary>How to use it</summary><ol>
 <li>Tap <b>Turn on</b>, then show your open hand to the camera.</li>
-<li><b>Pinch</b> your thumb and index finger together. That grabs the knob.</li>
-<li>Keep pinching and <b>twist your hand</b> like a real knob: right = louder, left = quieter.</li>
-<li>Open your fingers to let go. The volume stays where you left it.</li>
+<li><b>Pinch</b> your thumb and index finger together and keep them pinched. Where your hand is at that moment counts as level.</li>
+<li><b>Lean your hand about 30°</b> to the right and hold it: the volume slowly rises. Lean left: it slowly falls. Lean further to go a little faster.</li>
+<li>Bring it back to level and it stops. Open your fingers to let go; the volume stays where it is.</li>
 <li>Phone camera: start <b>Phone webcam</b> and OBS Virtual Camera first. Auto picks it by itself and falls back to the webcam.</li></ol>
 Works with the volume knob on the phone: whichever one you touch last wins. Nothing runs while it is off.</details>
 </div><script>

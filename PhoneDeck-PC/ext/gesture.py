@@ -1,4 +1,4 @@
-"""Gesture volume: pinch to grab an invisible volume knob, then twist your hand to turn it. Hand tracking (MediaPipe) runs in its own process, only while switched on.
+"""Gesture volume: pinch to grab, then lean your hand about 30 degrees right (louder) or left (quieter) and the volume glides; level again and it stops. Hand tracking (MediaPipe) runs in its own process, only while switched on.
 GET  /api/x/gesture                     -> status: setup, cameras, live volume / hand / direction
 POST /api/x/gesture?act=cfg             {on, cam, sens, reverse, fps}
 POST /api/x/gesture?act=install         one-time: pip install + the hand model download (in the background)
@@ -26,14 +26,17 @@ def metrics(pts):
     return {"p": d(4, 8) / size, "a": [math.atan2(pts[j][1] - pts[i][1], pts[j][0] - pts[i][0]) for i, j in seg], "l": [d(i, j) for i, j in seg]}
 
 class Knob:
-    """Pinch = grab, twist = turn. feed() takes one tracking frame and returns how many percent to change the volume (0 when the hand is still).
+    """Pinch = grab, tilt = glide. feed() takes one tracking frame and returns how many percent to change the volume (0 when level).
+    The tilt is measured from where your hand was when you grabbed: lean it about 30 degrees right and the volume keeps rising slowly, lean left and it keeps falling, back to level and it stops.
     Angles in the picture grow clockwise (y points down); a camera facing you sees your twist mirrored, so camera-counter-clockwise = you turning right = louder."""
     ON, OFF = 0.55, 0.85                  # pinch ratio to grab / to let go (two values = no flicker)
     GRAB_FRAMES, OPEN_FRAMES, LOST_S = 3, 2, 0.5
-    START_DZ = math.radians(6)            # twist this much after grabbing before anything changes (hand wobble while closing the fingers)
-    NOISE = math.radians(0.7)             # per frame, smoothed: slower than this counts as "hand is still"
+    DZ = math.radians(7)                  # lean less than this and nothing moves (hand wobble, closing the fingers)
+    REF = math.radians(30)                # at this lean the volume glides at RATE
+    RATE = 12.0                           # percent per second at REF and sensitivity 1 (0 -> 100 in about 8 s)
+    TOP = 1.8                             # leaning further never glides faster than TOP x RATE
+    SMOOTH = 0.4                          # how fast the lean follows the hand (0..1 per frame): steadies tracking jitter
     MAX_STEP = math.radians(35)           # a bigger jump in one frame is a tracking glitch, ignored
-    DEG_FULL = 200.0                      # degrees of twist for 0 -> 100 % at sensitivity 1
     MAX_DV = 3.0                          # percent per frame at the very most: no sudden jumps
 
     def __init__(self, sens=1.0, reverse=False):
@@ -41,23 +44,24 @@ class Knob:
         self.on = False; self.dir = 0; self.dir_t = -9.0; self.reset()
 
     def reset(self):
-        self.on = False; self.n = self.open = 0; self.last = None; self.turn = self.v = 0.0; self.armed = False; self.seen = 0.0
+        self.on = False; self.n = self.open = 0; self.last = None; self.tilt = self.ts = 0.0; self.pt = None; self.seen = 0.0
 
     def direction(self, t): return self.dir if t - self.dir_t < 0.4 else 0
 
     def feed(self, m, t):
         if m is None:                                   # no hand in the picture
             if self.on and t - self.seen > self.LOST_S: self.reset()
-            self.n = 0; self.last = None
+            self.n = 0; self.last = None; self.pt = None
             return 0.0
         self.seen = t
         prev, self.last = self.last, m
         if not self.on:
             self.n = self.n + 1 if m["p"] < self.ON else 0
-            if self.n >= self.GRAB_FRAMES: self.on = True; self.turn = self.v = 0.0; self.armed = False; self.open = 0
+            if self.n >= self.GRAB_FRAMES: self.on = True; self.tilt = self.ts = 0.0; self.open = 0; self.pt = t
             return 0.0
         self.open = self.open + 1 if m["p"] > self.OFF else 0
         if self.open >= self.OPEN_FRAMES: self.reset(); self.seen = t; return 0.0
+        dt, self.pt = (min(t - self.pt, 0.25) if self.pt is not None else 0.0), t
         if prev is None: return 0.0
         num = den = 0.0
         for k in (0, 1):                                # average how far each line turned; skip a line that is nearly end-on
@@ -65,17 +69,15 @@ class Knob:
             if w >= 0.35 * max(m["l"]): num += w * wrap(m["a"][k] - prev["a"][k]); den += w
         d = num / den if den else 0.0
         if abs(d) > self.MAX_STEP: d = 0.0
-        d = d if self.reverse else -d                   # + = you turn right
-        self.v = 0.5 * self.v + 0.5 * d
-        self.turn += d
-        if not self.armed:
-            if abs(self.turn) >= self.START_DZ: self.armed = True
-            return 0.0
-        if abs(self.v) < self.NOISE: return 0.0
+        self.tilt += d if self.reverse else -d          # + = you lean right
+        self.ts += self.SMOOTH * (self.tilt - self.ts)
+        a = abs(self.ts)
+        if a <= self.DZ: return 0.0
+        sgn = 1 if self.ts > 0 else -1
         cap = self.MAX_DV * max(1.0, self.sens)
-        dv = max(-cap, min(cap, math.degrees(self.v) / self.DEG_FULL * self.sens * 100))
-        self.dir, self.dir_t = (1 if dv > 0 else -1), t
-        return dv
+        dv = sgn * min(self.TOP, (a - self.DZ) / (self.REF - self.DZ)) * self.RATE * self.sens * dt
+        self.dir, self.dir_t = sgn, t
+        return max(-cap, min(cap, dv))
 
 # ---------------------------------------------------------------- persistent state (the server re-reads this file on every request, so state lives in a shared module)
 _NS = sys.modules.setdefault("pd_gesture_state", types.ModuleType("pd_gesture_state"))
@@ -128,7 +130,7 @@ def _frame(msg, t):
     except Exception as e: st["err"] = "Can't reach the Windows volume: " + str(e)[:80]
     st.update(hand=bool(msg.get("h")), grab=kn.on, dir=kn.direction(t), state="grabbed" if kn.on else "hand" if msg.get("h") else "searching")
     if msg.get("h"): st["black"] = False
-    st["msg"] = "The camera picture is black. Start Phone webcam and OBS Virtual Camera." if st.get("black") else {"grabbed": "Turn your hand: right = louder, left = quieter", "hand": "Pinch your thumb and finger to grab the knob", "searching": "Show your hand to the camera"}[st["state"]]
+    st["msg"] = "The camera picture is black. Start Phone webcam and OBS Virtual Camera." if st.get("black") else {"grabbed": "Lean your hand: right = louder, left = quieter. Level = stop", "hand": "Pinch your thumb and finger to start", "searching": "Show your hand to the camera"}[st["state"]]
 
 # ---------------------------------------------------------------- cameras + the tracking process
 def _py():
