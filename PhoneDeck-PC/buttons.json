@@ -50,7 +50,7 @@
     {
       "id": "vault",
       "page": "Apps",
-      "label": "Files CP",
+      "label": "Files P",
       "icon": "🗂️",
       "color": "#0ea5e9",
       "action": {
