@@ -81,7 +81,7 @@ function draw(){const c=S.cfg||{},on=!!c.on,d=S.deps||{},ok=d.mp&&d.grab&&d.mode
  $("#arc").setAttribute("stroke-dasharray",(v*.75)+" 100");$("#ptr").style.transform="rotate("+(-135+v*2.7)+"deg)";
  $("#cw").classList.toggle("on",on&&S.dir>0);$("#ccw").classList.toggle("on",on&&S.dir<0);
  const e=S.state==="error",dot=$("#dot");dot.className="dot"+(!on?"":e?" e":S.state==="grabbed"?" g":S.state==="hand"?" h":"");
- $("#stt").textContent=!on?"Off. Nothing is running.":S.msg||"Starting…";$("#use").textContent=on&&S.cam&&S.state!=="error"?"Camera: "+S.cam+(S.fps?" · "+S.fps+" fps":""):"";
+ $("#stt").textContent=!on?"Off. Nothing is running.":S.msg||"Starting…";$("#use").textContent=on&&S.cam&&S.state!=="error"?"Camera: "+S.cam+(S.fps?" · "+S.fps+" fps":"")+(S.dark?" · dim room, brightened":""):"";
  const g=$("#go");g.disabled=!ok&&!on;g.textContent=on?"Turn off":ok?"Turn on":"Install hand tracking first";g.classList.toggle("stop",on);
  $("#setup").hidden=ok&&!j.running&&!j.err;$("#t1").textContent=d.mp&&d.grab?"Installed":"Missing";$("#t1").classList.toggle("g",!!(d.mp&&d.grab));$("#t2").textContent=d.model?"Ready":"Missing";$("#t2").classList.toggle("g",!!d.model);
  $("#jst").textContent=j.running?(j.step||"Working…")+(j.log?"  "+j.log.slice(0,70):""):j.err?j.err:"Not installed yet";$("#inst").hidden=!!j.running;$("#inst").textContent=j.err?"Try again":"Install";

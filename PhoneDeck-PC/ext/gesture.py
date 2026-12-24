@@ -23,14 +23,15 @@ def metrics(pts):
     d = lambda i, j: math.hypot(pts[j][0] - pts[i][0], pts[j][1] - pts[i][1])
     size = max(d(5, 17), 0.7 * d(0, 9)) or 1e-6      # knuckle width, or the palm if the hand is turned edge-on
     seg = ((0, 9), (5, 17))
-    return {"p": d(4, 8) / size, "a": [math.atan2(pts[j][1] - pts[i][1], pts[j][0] - pts[i][0]) for i, j in seg], "l": [d(i, j) for i, j in seg]}
+    return {"p": d(4, 8) / size, "a": [math.atan2(pts[j][1] - pts[i][1], pts[j][0] - pts[i][0]) for i, j in seg], "l": [d(i, j) for i, j in seg], "c": pts[0], "s": size}
 
 class Knob:
     """Pinch = grab, tilt = glide. feed() takes one tracking frame and returns how many percent to change the volume (0 when level).
     The tilt is measured from where your hand was when you grabbed: lean it about 30 degrees right and the volume keeps rising slowly, lean left and it keeps falling, back to level and it stops.
-    Angles in the picture grow clockwise (y points down); a camera facing you sees your twist mirrored, so camera-counter-clockwise = you turning right = louder."""
+    Angles in the picture grow clockwise (y points down); a camera facing you sees your twist mirrored, so camera-counter-clockwise = you turning right = louder.
+    A hand that swings or falls as a whole (dropping your arm) is not a lean: those frames are ignored, and if the hand then vanishes while still pinched `dropped` is set so the caller can take back the last moments."""
     ON, OFF = 0.55, 0.85                  # pinch ratio to grab / to let go (two values = no flicker)
-    GRAB_FRAMES, OPEN_FRAMES, LOST_S = 3, 2, 0.5
+    GRAB_FRAMES, OPEN_FRAMES, LOST_S = 3, 2, 0.2
     DZ = math.radians(7)                  # lean less than this and nothing moves (hand wobble, closing the fingers)
     REF = math.radians(30)                # at this lean the volume glides at RATE
     RATE = 12.0                           # percent per second at REF and sensitivity 1 (0 -> 100 in about 8 s)
@@ -38,46 +39,56 @@ class Knob:
     SMOOTH = 0.4                          # how fast the lean follows the hand (0..1 per frame): steadies tracking jitter
     MAX_STEP = math.radians(35)           # a bigger jump in one frame is a tracking glitch, ignored
     MAX_DV = 3.0                          # percent per frame at the very most: no sudden jumps
+    FAST_ROT = math.radians(160)          # degrees per second: a hand swinging faster than this is dropping, not leaning
+    FAST_MOVE = 2.2                       # hand sizes per second: moving the whole hand (arm falling), not leaning it
+    HOLD_S = 0.35                         # after a swing, wait this long before gliding again
+    SLEW_UP, SLEW_DN = 50.0, 150.0        # percent per second, per second: eases the glide in and out
 
     def __init__(self, sens=1.0, reverse=False):
         self.sens, self.reverse = sens, reverse
-        self.on = False; self.dir = 0; self.dir_t = -9.0; self.reset()
+        self.on = False; self.dir = 0; self.dir_t = -9.0; self.dropped = None; self.reset()
 
     def reset(self):
-        self.on = False; self.n = self.open = 0; self.last = None; self.tilt = self.ts = 0.0; self.pt = None; self.seen = 0.0
+        self.on = False; self.n = self.open = 0; self.last = None; self.tilt = self.ts = self.rate = 0.0; self.pt = None; self.seen = 0.0; self.hold = 0.0
 
     def direction(self, t): return self.dir if t - self.dir_t < 0.4 else 0
 
     def feed(self, m, t):
         if m is None:                                   # no hand in the picture
-            if self.on and t - self.seen > self.LOST_S: self.reset()
-            self.n = 0; self.last = None; self.pt = None
+            if self.on and t - self.seen > self.LOST_S: seen = self.seen; self.reset(); self.dropped = seen     # it vanished while pinched: probably dropped
+            self.n = 0; self.last = None; self.pt = None; self.rate = 0.0
             return 0.0
         self.seen = t
         prev, self.last = self.last, m
         if not self.on:
             self.n = self.n + 1 if m["p"] < self.ON else 0
-            if self.n >= self.GRAB_FRAMES: self.on = True; self.tilt = self.ts = 0.0; self.open = 0; self.pt = t
+            if self.n >= self.GRAB_FRAMES: self.on = True; self.tilt = self.ts = self.rate = 0.0; self.open = 0; self.pt = t; self.hold = 0.0
             return 0.0
         self.open = self.open + 1 if m["p"] > self.OFF else 0
         if self.open >= self.OPEN_FRAMES: self.reset(); self.seen = t; return 0.0
         dt, self.pt = (min(t - self.pt, 0.25) if self.pt is not None else 0.0), t
-        if prev is None: return 0.0
+        if prev is None or dt <= 0: return 0.0
         num = den = 0.0
         for k in (0, 1):                                # average how far each line turned; skip a line that is nearly end-on
             w = min(prev["l"][k], m["l"][k])
             if w >= 0.35 * max(m["l"]): num += w * wrap(m["a"][k] - prev["a"][k]); den += w
         d = num / den if den else 0.0
         if abs(d) > self.MAX_STEP: d = 0.0
-        self.tilt += d if self.reverse else -d          # + = you lean right
-        self.ts += self.SMOOTH * (self.tilt - self.ts)
-        a = abs(self.ts)
-        if a <= self.DZ: return 0.0
-        sgn = 1 if self.ts > 0 else -1
+        mv = math.hypot(m["c"][0] - prev["c"][0], m["c"][1] - prev["c"][1]) / max(m["s"], 1e-6) / dt if "c" in m and "c" in prev else 0.0
+        if abs(d) / dt > self.FAST_ROT or mv > self.FAST_MOVE: self.hold = t + self.HOLD_S      # the hand is swinging or falling
+        swing = t < self.hold
+        if not swing:
+            self.tilt += d if self.reverse else -d      # + = you lean right
+            self.ts += self.SMOOTH * (self.tilt - self.ts)
+        a = abs(self.ts); sgn = 1 if self.ts > 0 else -1
+        target = 0.0 if swing or a <= self.DZ else sgn * min(self.TOP, (a - self.DZ) / (self.REF - self.DZ)) * self.RATE * self.sens
+        up = target * self.rate >= 0 and abs(target) > abs(self.rate)
+        lim = (self.SLEW_UP if up else self.SLEW_DN) * max(1.0, self.sens) * dt
+        self.rate += max(-lim, min(lim, target - self.rate))
+        if abs(self.rate) < 0.05: return 0.0
+        self.dir, self.dir_t = (1 if self.rate > 0 else -1), t
         cap = self.MAX_DV * max(1.0, self.sens)
-        dv = sgn * min(self.TOP, (a - self.DZ) / (self.REF - self.DZ)) * self.RATE * self.sens * dt
-        self.dir, self.dir_t = sgn, t
-        return max(-cap, min(cap, dv))
+        return max(-cap, min(cap, self.rate * dt))
 
 # ---------------------------------------------------------------- persistent state (the server re-reads this file on every request, so state lives in a shared module)
 _NS = sys.modules.setdefault("pd_gesture_state", types.ModuleType("pd_gesture_state"))
@@ -116,21 +127,34 @@ def _apply(dv):
     G["vf"] = max(0.0, min(100.0, G["vf"] + dv)); nv = round(G["vf"])
     if nv != cur or (mute and dv > 0): vol.set(nv, unmute=dv > 0)
     G["w"] = nv; st["vol"] = nv; st["mute"] = mute and dv <= 0
+    if nv != cur: G.setdefault("hist", []).append((time.time(), nv - cur)); del G["hist"][:-60]
+
+UNDO_S = 0.5     # the hand vanished while pinched: take back this much of the last tilting
+def _undo(seen):
+    """Dropping your arm must never move the volume: give back what the last half second of leaning did (never when someone else has touched the volume since)."""
+    h, G["hist"] = G.get("hist", []), []
+    vol, st = _vol(), G["st"]
+    cur, mute = vol.get()
+    back = sum(d for t0, d in h if t0 >= seen - UNDO_S)
+    if G["w"] is None or abs(cur - G["w"]) >= 2 or abs(back) < 1: return
+    nv = max(0, min(100, cur - back)); vol.set(nv); G["w"] = nv; G["vf"] = float(nv); st["vol"] = nv
 
 def _frame(msg, t):
     st, kn, c = G["st"], G["knob"], cfg()
     kn.sens, kn.reverse = c["sens"], c["reverse"]
     was = kn.on
-    dv = kn.feed({"p": msg["p"], "a": msg["a"], "l": msg["l"]} if msg.get("h") else None, t)
+    dv = kn.feed({k: msg[k] for k in ("p", "a", "l", "c", "s") if k in msg} if msg.get("h") else None, t)
     try:
         if kn.on and not was:
-            cur, mute = _vol().get(); G["vf"], G["w"] = float(cur), cur; st["vol"], st["mute"] = cur, mute
+            cur, mute = _vol().get(); G["vf"], G["w"] = float(cur), cur; st["vol"], st["mute"] = cur, mute; G["hist"] = []
         if dv: _apply(dv)
+        if kn.dropped is not None: seen, kn.dropped = kn.dropped, None; _undo(seen)
         st["err"] = ""
     except Exception as e: st["err"] = "Can't reach the Windows volume: " + str(e)[:80]
     st.update(hand=bool(msg.get("h")), grab=kn.on, dir=kn.direction(t), state="grabbed" if kn.on else "hand" if msg.get("h") else "searching")
     if msg.get("h"): st["black"] = False
-    st["msg"] = "The camera picture is black. Start Phone webcam and OBS Virtual Camera." if st.get("black") else {"grabbed": "Lean your hand: right = louder, left = quieter. Level = stop", "hand": "Pinch your thumb and finger to start", "searching": "Show your hand to the camera"}[st["state"]]
+    st["dark"] = bool(msg.get("dk"))
+    st["msg"] = "The camera picture is black. Start Phone webcam and OBS Virtual Camera." if st.get("black") else {"grabbed": "Lean your hand: right = louder, left = quieter. Level = stop", "hand": "Pinch your thumb and finger to start", "searching": "Keep your whole hand inside the picture" if msg.get("edge") else "Show your hand to the camera"}[st["state"]]
 
 # ---------------------------------------------------------------- cameras + the tracking process
 def _py():
@@ -324,7 +348,7 @@ def handle(h, method):
 def _worker(a):
     def say(o): print(json.dumps(o), flush=True)
     try:
-        import cv2, mediapipe as mp
+        import cv2, numpy as np, mediapipe as mp
         from mediapipe.tasks import python as mpp
         from mediapipe.tasks.python import vision
     except ImportError: say({"e": "err", "k": "deps", "msg": "Hand tracking isn't installed. Tap Install."}); return 1
@@ -335,10 +359,10 @@ def _worker(a):
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640); cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
     try:
         lm = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(base_options=mpp.BaseOptions(model_asset_path=a.model), running_mode=vision.RunningMode.VIDEO,
-             num_hands=1, min_hand_detection_confidence=0.6, min_hand_presence_confidence=0.6, min_tracking_confidence=0.5))
+             num_hands=1, min_hand_detection_confidence=0.5, min_hand_presence_confidence=0.5, min_tracking_confidence=0.5))
     except Exception as e: say({"e": "err", "k": "model", "msg": "Can't load the hand model: " + str(e)[:100]}); return 1
     threading.Thread(target=lambda: (sys.stdin.read(), os._exit(0)), daemon=True).start()     # the server closed the pipe (or died): stop and free the camera
-    t0 = last_hand = time.time(); nxt = 0.0; black = fails = ms = 0
+    t0 = last_hand = time.time(); nxt = 0.0; black = fails = ms = 0; gm = 1.0; luts = {}
     while True:
         if not cap.grab():
             fails += 1
@@ -350,15 +374,28 @@ def _worker(a):
         if not ok: continue
         h, w = f.shape[:2]; sw = 320; sh = max(1, round(h * sw / w))
         small = cv2.resize(f, (sw, sh))
-        black = black + 1 if small.mean() < 4 else 0
+        mean = float(small.mean())
+        black = black + 1 if mean < 4 else 0
+        dark = mean < 95                            # dim room: brighten the shadows (gamma) so the hand still stands out; the hand model struggles in the dark
+        if dark:
+            tg = max(0.35, min(1.0, math.log(0.42) / math.log(max(mean, 8.0) / 255)))
+            gm = tg if gm == 1.0 else 0.8 * gm + 0.2 * tg      # jump to it when the light drops, then follow gently (no flicker)
+            k = round(gm, 2)
+            if k not in luts: luts[k] = (((np.arange(256) / 255.0) ** k) * 255).astype("uint8")
+            small = cv2.LUT(small, luts[k])
+        else: gm = 1.0
         if black == 30: say({"e": "black"})
         ms = max(ms + 1, int((now - t0) * 1000))
         res = lm.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(small, cv2.COLOR_BGR2RGB)), ms)
         if res.hand_landmarks:
-            last_hand = now
-            m = metrics([(p.x * sw, p.y * sh) for p in res.hand_landmarks[0]])
-            say({"e": "f", "h": 1, "p": round(m["p"], 3), "a": [round(x, 4) for x in m["a"]], "l": [round(x, 1) for x in m["l"]]})
-        else: say({"e": "f", "h": 0})
+            lms = res.hand_landmarks[0]
+            if min(p.x for p in lms) < 0.01 or max(p.x for p in lms) > 0.99 or min(p.y for p in lms) < 0.01 or max(p.y for p in lms) > 0.99:
+                say({"e": "f", "h": 0, "edge": 1, "dk": int(dark)})      # a hand leaving the picture (or dropped out of it) reads badly: treat it as gone
+            else:
+                last_hand = now
+                m = metrics([(p.x * sw, p.y * sh) for p in lms])
+                say({"e": "f", "h": 1, "p": round(m["p"], 3), "a": [round(x, 4) for x in m["a"]], "l": [round(x, 1) for x in m["l"]], "c": [round(m["c"][0], 1), round(m["c"][1], 1)], "s": round(m["s"], 1), "dk": int(dark)})
+        else: say({"e": "f", "h": 0, "dk": int(dark)})
         nxt = now + (1.0 / a.fps if now - last_hand < 3 else 0.25)     # nobody there for a while: look only 4 times a second
 
 def _list():
