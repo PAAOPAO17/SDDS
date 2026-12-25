@@ -57,14 +57,14 @@ Your **eyes** move the mouse pointer on the PC. Your **hand** only acts: click, 
 
 **Set up**
 
-1. Stand the phone upright right under the PC screen, front camera facing you, at the distance where you normally sit. Do not move it after calibrating. Light should fall on your face, not come from behind you.
+1. Put the phone under the PC screen, upright or on its side, and tilt it until your whole face is in its picture. Do not move it after calibrating. Light should fall on your face, not come from behind you.
 2. Open **Eye + hand control** on the Controls page and switch it on. The first time, the PC downloads the tracking files (about 31 MB); after that it works offline. Switching it on also adds one line to your own `theme.js` (the old file is kept in `backup`).
 3. **PC webcam helps too** uses the webcam together with the phone camera. If it shows **Install**, press it once. Another program that uses the webcam, such as Gesture volume, cannot run at the same time.
-4. Press **Calibrate** and look at each blue dot on the PC screen until it moves (about 45 seconds). When it asks, keep looking at the dot and turn your head slowly.
+4. Press **Calibrate** and look at the PC screen. It first says which cameras see your eyes, then shows blue dots: look at the middle of each one until it moves (about a minute). When it asks, keep looking at the dot and turn your head slowly.
 
 After that, a dot appears for a second each time you switch control on. Look at it: that corrects for how you sit today. Calibrate again when you move the phone or the webcam.
 
-**What to expect:** normal cameras cannot aim as exactly as a mouse. Expect the pointer to land a few centimetres from where you look, so big buttons, pictures and windows work and small buttons often do not. The real mouse always wins: nudge it to the right spot and the hand click lands there.
+**What to expect:** normal cameras cannot aim as exactly as a mouse. Expect the pointer to land a few centimetres from where you look, so big buttons, pictures and windows work and small buttons often do not. The real mouse always wins: nudge it to the right spot and the hand click lands there. Every click with the real mouse also corrects the eyes a little.
 
 - **Light in the top right corner of the PC screen and the phone:** yellow = on, blue = it sees your hand, grey ring = switched off with the off sign but still watching for the on sign, red = there is a problem (open the page to read it).
 - **On / off:** hold the 🖖 sign for on, the 🤟 sign for off, about half a second. **Swap** exchanges them.
