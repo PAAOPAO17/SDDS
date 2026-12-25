@@ -28,8 +28,24 @@ FILES = {"vision.js": ("package/vision_bundle.cjs", "text/javascript"),
          "face.task": (None, "application/octet-stream")}
 MAX = 60 * 1024 * 1024
 # this file is re-read on every call, so the download state lives outside it
-S = sys.modules.setdefault("_pd_handcontrol_state", types.SimpleNamespace(lock=threading.Lock(), busy=False, done=0, error="", pc=threading.Lock(), ov=None, ov_t=0.0, tap=(0.0, 0, 0), put=None, rest=0.0,
-                       cam=None, cam_t=0.0, cam_no=0.0, eyes={}, n=0, cam_msg="", pip=""))
+S = sys.modules.setdefault("_pd_handcontrol_state", types.SimpleNamespace(lock=threading.Lock(), pc=threading.Lock()))
+for _k, _v in dict(busy=False, done=0, error="", ov=None, ov_t=0.0, tap=(0.0, 0, 0), put=None, rest=0.0, cam=None, cam_t=0.0, cam_no=0.0, eyes={}, n=0, cam_msg="", pip="", src=None).items():
+    if not hasattr(S, _k): setattr(S, _k, _v)
+
+def _fresh():
+    """After an update the drawing and webcam programs of the old version may still run: they do not know the new messages, so replace them."""
+    src = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    if S.src == src: return
+    with S.lock:
+        if S.src == src: return
+        for k in ("ov", "cam"):
+            p = getattr(S, k); setattr(S, k, None)
+            if p is not None and p.poll() is None:
+                try: p.stdin.close()
+                except OSError: pass
+                try: p.wait(1)
+                except subprocess.TimeoutExpired: p.kill()
+        S.ov_t = S.cam_no = 0.0; S.src = src
 
 def _ready(): return all((LIB / n).is_file() for n in FILES)
 
@@ -479,6 +495,7 @@ def handle(h, method):
     u = urllib.parse.urlparse(h.path)
     parts = u.path.split("/")
     try:
+        _fresh()
         if method == "GET":
             if len(parts) == 7 and parts[4] == "lib": return _file(h, parts[6])
             if urllib.parse.parse_qs(u.query).get("act") == ["eyes"]:
