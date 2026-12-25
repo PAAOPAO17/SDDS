@@ -106,7 +106,7 @@ def _setup():
         threading.Thread(target=_download, daemon=True).start()
 
 def _status():
-    return {"ready": _ready(), "busy": S.busy, "pct": min(99, S.done * 100 // (ENGINE[1] + MODEL[1] + FACE[1])), "error": S.error, "ver": VER, "finder": S.finder, "target": S.tgt and S.tgt[0]}
+    return {"ready": _ready(), "busy": S.busy, "pct": min(99, S.done * 100 // (ENGINE[1] + MODEL[1] + FACE[1])), "error": S.error, "ver": VER, "finder": S.finder, "target": S.tgt and [S.tgt[0], round(time.time() - S.tgt[1], 1)], "drawing": S.ov is not None and S.ov.poll() is None}
 
 def _file(h, name):
     if name not in FILES or not (LIB / name).is_file(): return h.send('{"error":"not found"}', code=404)
@@ -280,7 +280,9 @@ def _overlay_read(p, S):
         try: m = json.loads(line)
         except ValueError: continue
         if "finder" in m: S.finder = m["finder"]
-        elif "tgt" in m: S.tgt = (m["tgt"], time.time())
+        elif "tgt" in m:
+            S.tgt = (m["tgt"], time.time())
+            if "at" in m: S.finder = "ready, last looked at " + str(m["at"])
         else: S.dot = m
 
 def _snap(x, y):
@@ -329,6 +331,7 @@ def _nearest(ua, el, walker, req, x, y, z):
             if time.time() > end: return best and best[1]
             try: e = ua.ElementFromPointBuildCache(POINT(int(x + d * z * math.cos(a)), int(y + d * z * math.sin(a))), req)
             except Exception: continue
+            if d == 0: _nearest.kind = getattr(e, "CachedControlType", 0) if e else -1
             for _ in range(4):
                 if not e: break
                 try: k, q, on = e.CachedControlType, e.CachedBoundingRectangle, e.CachedIsEnabled
@@ -356,7 +359,7 @@ def _finder(ask, found, z):
         ua = comtypes.client.CreateObject("{ff48dba4-60ef-4201-aa87-54103eef594e}", interface=U.IUIAutomation)
         req = ua.CreateCacheRequest()
         for p in (30001, 30003, 30010): req.AddProperty(p)              # place, kind, enabled
-        walker = ua.ControlViewWalker
+        walker = ua.ControlViewWalker; print('{"finder": "ready"}', flush=True)
     except Exception as e: print(json.dumps({"finder": str(e)[:200]}), flush=True); return
     while True:
         q = ask()
@@ -401,7 +404,7 @@ def _draw():
         p = look_at["now"]
         if p and time.time() - look_at["since"] > 0.12 and (look_at["done"] != p or time.time() - look_at["t"] > 1): look_at["done"], look_at["t"] = p, time.time(); return p
     def found(q, x, y):
-        look_at["rect"], look_at["at"] = q, (x, y); print(json.dumps({"tgt": [*q, x, y] if q else None}), flush=True)
+        look_at["rect"], look_at["at"] = q, (x, y); print(json.dumps({"tgt": [*q, x, y] if q else None, "at": [x, y, getattr(_nearest, "kind", None)]}), flush=True)
     if win: threading.Thread(target=_finder, args=(ask, found, z), daemon=True).start()
     edge = [pane(4, 4) for _ in range(4)]                  # a blue frame around what a click will hit
     for _, c in edge: c.config(bg="#2f8bff")
