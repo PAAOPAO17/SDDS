@@ -200,7 +200,9 @@
   "files": [
    "pages/handcontrol.html",
    "ext/handcontrol.py",
-   "pages/handcontrol.js"
+   "pages/handcontrol.js",
+   "pages/handcontrol-gaze.onnx",
+   "pages/handcontrol-gaze.LICENSE.txt"
   ]
  }
 ]
