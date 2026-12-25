@@ -130,5 +130,6 @@ Drop one of these into Studio > Features:
 | 🩺 | Lyric doctor | package | On |
 | 📷 | Phone webcam | package | On |
 | 🔊 | Volume control | package | On |
+| 🎛️ | Gesture volume | package | On |
 | ✋ | Hand control | package | On |
 <!-- FEATURES:END -->

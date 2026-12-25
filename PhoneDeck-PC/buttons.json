@@ -320,15 +320,28 @@
     {
       "id": "pkg-gesture",
       "page": "Controls",
-      "label": "Hand control",
-      "icon": "✋",
-      "color": "#2f8bff",
+      "label": "Gesture volume",
+      "icon": "🎛️",
+      "color": "#8b5cf6",
       "feature": "pkg:gesture",
       "action": {
         "type": "open",
         "target": "/x/gesture"
       },
-      "img": "/icons/pkggesture_1798182874.png"
+      "img": "/icons/pkggesture_1798183377.png"
+    },
+    {
+      "id": "pkg-handcontrol",
+      "page": "Controls",
+      "label": "Hand control",
+      "icon": "✋",
+      "color": "#2f8bff",
+      "feature": "pkg:handcontrol",
+      "action": {
+        "type": "open",
+        "target": "/x/handcontrol"
+      },
+      "img": "/icons/pkghandcontrol_1798183378.png"
     }
   ]
 }

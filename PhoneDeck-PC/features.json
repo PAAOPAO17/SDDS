@@ -194,12 +194,24 @@
  {
   "id": "pkg:gesture",
   "kind": "package",
-  "label": "Hand control",
-  "icon": "✋",
+  "label": "Gesture volume",
+  "icon": "🎛️",
   "path": "/x/gesture",
   "files": [
    "pages/gesture.html",
-   "ext/gesture.py",
+   "ext/gesture.py"
+  ]
+ },
+ {
+  "id": "pkg:handcontrol",
+  "kind": "package",
+  "label": "Hand control",
+  "icon": "✋",
+  "path": "/x/handcontrol",
+  "files": [
+   "pages/handcontrol.html",
+   "ext/handcontrol.py",
+   "pages/handcontrol.js",
    "pages/gesture.js"
   ]
  }

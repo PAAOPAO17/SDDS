@@ -1,60 +1,103 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hand control</title>
+<!doctype html><html><head><meta charset="utf-8"><title>Gesture volume</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/theme.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui;min-height:100vh}
-.w{max-width:680px;margin:auto;padding:calc(env(safe-area-inset-top,0px) + 12px) max(env(safe-area-inset-right),14px) 80px max(env(safe-area-inset-left),14px)}
-.top{display:flex;align-items:center;gap:8px;margin:0 14px 12px 0}.top h1{flex:1;margin:0;font:700 19px system-ui}
-button{font-family:inherit}.pill{border:0;border-radius:999px;padding:12px 18px;font:600 14px system-ui;background:var(--s2);color:var(--text)}
-h2{margin:18px 4px 8px;font:700 14px system-ui;color:var(--muted)}
+.w{max-width:680px;margin:auto;padding:calc(env(safe-area-inset-top,0px) + 12px) max(env(safe-area-inset-right),14px) 24px max(env(safe-area-inset-left),14px)}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:12px}.top h1{flex:1;margin:0;font:700 19px system-ui}
+button{font-family:inherit}.pill{border:0;border-radius:999px;padding:9px 16px;font:600 14px system-ui;background:var(--s2);color:var(--text)}
+h2{margin:16px 4px 8px;font:700 12px system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .card{background:var(--s1);border-radius:20px;padding:6px 16px}
-.r{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #ffffff0d;min-height:56px}.r:first-child{border-top:0}
-.r>b{font:600 15px system-ui;flex:1}.r small{display:block;color:var(--muted);font:13px/1.4 system-ui;margin-top:2px}
-.seg{display:flex;gap:4px;background:var(--s2);border-radius:999px;padding:3px}.seg button{border:0;background:none;color:var(--muted);border-radius:999px;padding:11px 14px;font:600 13px system-ui}.seg .on{background:var(--accent);color:var(--on)}
-.sw{flex:none;width:54px;height:44px;border:0;background:none;position:relative}.sw:before{content:"";position:absolute;left:0;right:0;top:6px;height:32px;border-radius:999px;background:var(--s2)}.sw:after{content:"";position:absolute;top:10px;left:4px;width:24px;height:24px;border-radius:50%;background:var(--text);transition:transform .2s}.sw.on:before{background:var(--accent)}.sw.on:after{transform:translateX(22px);background:var(--on)}
-#pv{position:relative;height:230px;background:#000;border-radius:20px;overflow:hidden}#pv canvas{width:100%;height:100%;display:block}
-#pv span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:#c3c8d4;font:14px/1.5 system-ui}
-#st{display:flex;align-items:center;gap:10px;padding:11px 0;font:600 15px system-ui}#st i{width:14px;height:14px;border-radius:50%;border:2px solid #8a8f9c;flex:none}
-#st[data-s=on] i{background:#ffd21f;border-color:#ffd21f}#st[data-s=hand] i{background:#2f8bff;border-color:#2f8bff}#st[data-s=offhand] i{border-color:#2f8bff}#st[data-s=err] i{background:#e5484d;border-color:#e5484d}
-.g>.r>span{font-size:26px;width:36px;text-align:center;flex:none}
+.r{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #ffffff0d;min-height:54px}.r:first-child{border-top:0}
+.r>b{font:600 15px system-ui;flex:1}.r small{display:block;color:var(--muted);font:12.5px system-ui;margin-top:2px}
+.seg{display:flex;gap:4px;background:var(--s2);border-radius:999px;padding:3px}.seg button{border:0;background:none;color:var(--muted);border-radius:999px;padding:7px 13px;font:600 13px system-ui}.seg .on{background:var(--accent);color:var(--on)}
+.sw{flex:none;width:46px;height:28px;border-radius:999px;background:var(--s2);position:relative;border:0}.sw:after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--text);transition:transform .2s}.sw.on{background:var(--accent)}.sw.on:after{transform:translateX(18px);background:var(--on)}
+.tag{font:700 12px system-ui;border-radius:999px;padding:4px 11px;background:var(--s2);color:var(--muted)}.tag.g{background:var(--accent);color:var(--on)}
+.go{display:block;width:100%;border:0;border-radius:18px;padding:17px;margin-top:14px;font:700 17px system-ui;background:var(--accent);color:var(--on)}.go.stop{background:#e5484d;color:#fff}
+.sec{display:block;width:100%;border:0;border-radius:16px;padding:13px;margin-top:10px;font:600 14px system-ui;background:var(--s1);color:var(--text)}
+.r.pr{flex-direction:column;align-items:stretch;gap:9px}
+.pv{position:relative;height:190px;background:#000;border-radius:14px;overflow:hidden}
+.pv video{position:absolute;left:50%;top:50%;display:none;object-fit:contain;transform-origin:50% 50%}
+.pv span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;color:#aaa;font:13px/1.4 system-ui}
+.pvb{width:100%;border:0;border-radius:14px;padding:12px;font:600 14px system-ui;background:var(--s2);color:var(--text)}.pvb.on{background:var(--accent);color:var(--on)}.pvb:disabled{opacity:.5}
+#msg{min-height:20px;margin:10px 4px 0;font-size:13.5px;color:var(--muted);text-align:center}#msg.e{color:#ff8a8a}
+details{margin-top:14px;color:var(--muted);font-size:13.5px;line-height:1.55}summary{font-weight:700;color:var(--text);padding:6px 4px}details ol{padding-left:22px;margin:6px 0}
+
+.hero{background:var(--s1);border-radius:20px;padding:16px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center}
+.kn{position:relative;width:150px;height:150px;flex:none}.kn svg{width:100%;height:100%;display:block}
+.kn circle{fill:none;stroke-width:9;stroke-linecap:round}.kn .t{stroke:var(--s2)}.kn .a{stroke:var(--accent);transition:stroke-dasharray .25s linear}
+.kn .p{transform-origin:60px 60px;transition:transform .25s linear}.kn .p circle{fill:var(--text);stroke:none}
+.kn .v{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}.kn .v b{font:700 34px/1 system-ui}.kn .v small{font:600 12px system-ui;color:var(--muted);margin-top:4px;min-height:15px}
+.hr{flex:1;min-width:200px;display:flex;flex-direction:column;gap:10px}
+.chips{display:flex;gap:8px}.chip{flex:1;text-align:center;border-radius:999px;padding:9px 6px;font:700 13px system-ui;background:var(--s2);color:var(--muted);transition:background .15s,color .15s}.chip.on{background:var(--accent);color:var(--on)}
+.st{display:flex;align-items:flex-start;gap:8px;font:13.5px/1.4 system-ui;color:var(--text)}.dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:4px;background:var(--s2)}.dot.g{background:var(--accent)}.dot.h{background:#f5a524}.dot.e{background:#e5484d}
+.use{font:12.5px system-ui;color:var(--muted);min-height:16px}
+.cam{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--text);padding:0;text-align:left;font:inherit}.cam b{flex:1;font:600 15px system-ui;min-width:0;overflow-wrap:anywhere}.cam small{display:block;color:var(--muted);font:12.5px system-ui;margin-top:2px;font-weight:400}
+.rad{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--s2);position:relative}.cam.on .rad{border-color:var(--accent)}.cam.on .rad:after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--accent)}
+input[type=range]{flex:1;min-width:120px;max-width:260px;accent-color:var(--accent);height:28px}.val{min-width:38px;text-align:right;font:600 14px system-ui;color:var(--muted)}
+.go:disabled{opacity:.5}
+@media(prefers-reduced-motion:reduce){.kn .a,.kn .p,.chip{transition:none}}
 </style></head><body><div class="w">
-<div class="top"><h1>✋ Hand control</h1><button class="pill" id="back">Back</button></div>
-<div class="card"><div class="r"><b id="onl">Use the camera for hand control<small>The picture stays on this phone. The phone uses more battery while this is on.</small></b><button class="sw" id="on" role="switch" aria-labelledby="onl"></button></div>
-<div id="st" role="status"><i></i><span></span></div></div>
-<h2>What the camera sees</h2><div id="pv"><canvas></canvas><span></span></div>
-<h2>Signs</h2><div class="card">
-<div class="r"><b><span id="s1"></span><small>Turns hand control on</small></b></div>
-<div class="r"><b><span id="s2"></span><small>Turns hand control off. The camera keeps watching for the on sign.</small></b><button class="pill" id="swap">Swap</button></div></div>
-<h2>Gestures</h2><div class="card g">
-<div class="r"><span>☝️</span><b>Point<small>Moves the pointer. A blue frame shows what you are pointing at.</small></b></div>
-<div class="r"><span>👆</span><b>Tap<small>Dip your pointing finger and bring it back, like touching a screen. A quick pinch works too.</small></b></div>
-<div class="r"><span>👋</span><b>Swipe<small>Wave your open hand left or right.</small></b></div>
-<div class="r"><span>✌️</span><b>Scroll<small>Hold up two fingers and move up or down.</small></b></div>
-<div class="r"><span>🤏</span><b>Copy a picture<small>Point at it, then pinch and hold.</small></b></div>
-<div class="r"><span>🖐️</span><b>Paste it<small>Close your hand, move, then open it. It goes to the PC window in front, the spot you point at on PC screen, or the open folder in Files.</small></b></div></div>
-<h2>Settings</h2><div class="card">
-<div class="r"><b>Camera</b><div class="seg" data-k="cam"><button data-v="user">Front</button><button data-v="environment">Back</button></div></div>
-<div class="r"><b>Pointer speed</b><div class="seg" data-k="speed"><button data-v="0.8">Slow</button><button data-v="1">Normal</button><button data-v="1.35">Fast</button></div></div></div>
-</div><script src="/x/gesture.js"></script><script>
-const $=s=>document.querySelector(s),H=window.PDHand,C=H.cfg,N={vulcan:"🖖 Fingers split in two pairs",horns:"🤟 Thumb, index and little finger out"};
-const cv=$("#pv canvas"),cx=cv.getContext("2d"),note=$("#pv span");
-const LINK=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];
-function draw(s){
- $("#on").classList.toggle("on",C.on);$("#on").setAttribute("aria-checked",C.on);
- $("#s1").textContent=N[C.onSign];$("#s2").textContent=N[C.onSign==="vulcan"?"horns":"vulcan"];
- document.querySelectorAll(".seg button").forEach(b=>{const v=b.dataset.v===String(C[b.parentNode.dataset.k]);b.classList.toggle("on",v);b.setAttribute("aria-pressed",v)});
- const st=$("#st"),run=s.state==="run";st.dataset.s=s.state==="err"?"err":!run?"":s.active?(s.hand?"hand":"on"):(s.hand?"offhand":"");
- st.lastChild.textContent=!s.on?"Off":s.state==="err"?s.err:!run?(s.err||"Starting the camera…"):s.active?(s.hand?"On, I can see your hand":"On, looking for a hand"):(s.hand?"Off, I can see your hand. Show the on sign.":"Off, waiting for the on sign");
- if(!run){cx.clearRect(0,0,cv.width,cv.height);note.textContent=!s.on?"Turn hand control on to see the camera here.":s.state==="err"?"No picture":"Starting…"}else note.textContent=""}
-H.onframe=(v,h)=>{const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(r.width*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
- const k=Math.min(cv.width/v.videoWidth,cv.height/v.videoHeight),w=v.videoWidth*k,hh=v.videoHeight*k,x=(cv.width-w)/2,y=(cv.height-hh)/2;
- cx.clearRect(0,0,cv.width,cv.height);cx.save();if(C.cam==="user"){cx.translate(cv.width,0);cx.scale(-1,1)}cx.drawImage(v,x,y,w,hh);cx.restore();
- if(!h)return;cx.strokeStyle="#2f8bff";cx.lineWidth=3*d;cx.lineCap=cx.lineJoin="round";
- LINK.forEach(l=>{cx.beginPath();l.forEach((i,n)=>cx[n?"lineTo":"moveTo"](x+h.p[i].x*w,y+h.p[i].y*hh));cx.stroke()});
- cx.fillStyle="#fff";h.p.forEach(p=>{cx.beginPath();cx.arc(x+p.x*w,y+p.y*hh,3*d,0,7);cx.fill()})};
-H.watch(draw);const upd=()=>draw(H.status());
-$("#on").onclick=()=>{H.set({on:!C.on});upd()};
-$("#swap").onclick=()=>{H.set({onSign:C.onSign==="vulcan"?"horns":"vulcan"});upd()};
-document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{const k=b.parentNode.dataset.k;H.set({[k]:k==="speed"?+b.dataset.v:b.dataset.v});upd()});
+<div class="top"><h1>🎛️ Gesture volume</h1><button class="pill" id="back">Back</button></div>
+<div class="hero">
+ <div class="kn"><svg viewBox="0 0 120 120"><circle class="t" cx="60" cy="60" r="48" pathLength="100" stroke-dasharray="75 100" transform="rotate(135 60 60)"/><circle class="a" id="arc" cx="60" cy="60" r="48" pathLength="100" stroke-dasharray="0 100" transform="rotate(135 60 60)"/><g class="p" id="ptr"><circle cx="60" cy="12" r="5"/></g></svg>
+ <div class="v"><b id="vol">–</b><small id="mut"></small></div></div>
+ <div class="hr"><div class="chips"><span class="chip" id="ccw">↺ Quieter</span><span class="chip" id="cw">Louder ↻</span></div>
+ <div class="st"><span class="dot" id="dot"></span><span id="stt">Off</span></div><div class="use" id="use"></div></div></div>
+<button class="go" id="go" disabled>…</button>
+<div id="setup"><h2>Setup (once)</h2><div class="card">
+<div class="r"><b>Hand tracking<small>Free, runs on this PC. About 100 MB.</small></b><span class="tag" id="t1">…</span></div>
+<div class="r"><b>Hand model<small>8 MB, downloaded once</small></b><span class="tag" id="t2">…</span></div>
+<div class="r"><b id="jst">Not installed yet</b><button class="pill" id="inst">Install</button></div></div></div>
+<h2>Camera</h2><div class="card" id="cams"></div>
+<button class="sec" id="rf">Look for cameras again</button>
+<h2>Feel</h2><div class="card">
+<div class="r"><b>Glide speed<small>How fast the volume moves while you lean</small></b><input type="range" id="sens" min="0.3" max="3" step="0.1"><span class="val" id="sv"></span></div>
+<div class="r"><b>Reverse direction<small>Turn it on if right makes it quieter</small></b><button class="sw" id="rev"></button></div>
+<div class="r"><b>Speed<small>Saver uses less CPU, Smooth follows faster</small></b><div class="seg" id="fps"><button data-v="8">Saver</button><button data-v="12">Normal</button><button data-v="15">Smooth</button></div></div></div>
+<div id="msg"></div>
+<details><summary>How to use it</summary><ol>
+<li>Tap <b>Turn on</b>, then show your open hand to the camera.</li>
+<li><b>Pinch</b> your thumb and index finger together and keep them pinched. Where your hand is at that moment counts as level.</li>
+<li><b>Lean your hand about 30°</b> to the right and hold it: the volume slowly rises. Lean left: it slowly falls. Lean further to go a little faster.</li>
+<li>Bring it back to level and it stops. Open your fingers to let go; the volume stays where it is.</li>
+<li>Phone camera: start <b>Phone webcam</b> and OBS Virtual Camera first. Auto picks it by itself and falls back to the webcam.</li></ol>
+Works with the volume knob on the phone: whichever one you touch last wins. Nothing runs while it is off.</details>
+</div><script>
+const A="/api/x/gesture",$=s=>document.querySelector(s);let S={cfg:{}},tm,fl=false,sT,sB=false;
+const api=async(q,b)=>{try{const r=await fetch(A+q,b?{method:"POST",body:JSON.stringify(b)}:{});return await r.json()}catch(e){return{error:"Can't reach the PC"}}};
+const say=(t,e)=>{$("#msg").textContent=t||"";$("#msg").className=e?"e":""};
+function camRow(id,name,sub,tag){const w=document.createElement("div");w.className="r";const b=document.createElement("button");b.className="cam"+((S.cfg.cam||"auto")===id?" on":"");
+ const r=document.createElement("span");r.className="rad";const t=document.createElement("b");t.textContent=name;if(sub){const s=document.createElement("small");s.textContent=sub;t.appendChild(s)}
+ b.append(r,t);if(tag){const g=document.createElement("span");g.className="tag"+(tag==="Phone"?" g":"");g.textContent=tag;b.append(g)}
+ b.onclick=async()=>{const r=await api("?act=cfg",{cam:id});if(r.cfg)S=r;draw();say(r.error||"",!!r.error)};w.appendChild(b);return w}
+function drawCams(){const c=$("#cams"),keep=c.dataset.k,k=JSON.stringify([S.cams,S.cfg.cam]);if(keep===k)return;c.dataset.k=k;c.textContent="";
+ c.appendChild(camRow("auto","Auto","Phone camera when it is on, otherwise the webcam"));
+ (S.cams||[]).forEach(m=>c.appendChild(camRow(m.name,m.name,"",m.phone?"Phone":"Webcam")));
+ if(!(S.cams||[]).length){const d=document.createElement("div");d.className="r";d.textContent="No camera found yet. Plug in a webcam, or start Phone webcam.";d.style.color="var(--muted)";d.style.font="13.5px system-ui";c.appendChild(d)}}
+function draw(){const c=S.cfg||{},on=!!c.on,d=S.deps||{},ok=d.mp&&d.grab&&d.model,j=S.job||{};
+ const v=Math.max(0,Math.min(100,S.vol||0));
+ $("#vol").textContent=S.vol==null?"–":v+"%";$("#mut").textContent=S.mute?"Muted":"";
+ $("#arc").setAttribute("stroke-dasharray",(v*.75)+" 100");$("#ptr").style.transform="rotate("+(-135+v*2.7)+"deg)";
+ $("#cw").classList.toggle("on",on&&S.dir>0);$("#ccw").classList.toggle("on",on&&S.dir<0);
+ const e=S.state==="error",dot=$("#dot");dot.className="dot"+(!on?"":e?" e":S.state==="grabbed"?" g":S.state==="hand"?" h":"");
+ $("#stt").textContent=!on?"Off. Nothing is running.":S.msg||"Starting…";$("#use").textContent=on&&S.cam&&S.state!=="error"?"Camera: "+S.cam+(S.fps?" · "+S.fps+" fps":"")+(S.dark?" · dim room, brightened":""):"";
+ const g=$("#go");g.disabled=!ok&&!on;g.textContent=on?"Turn off":ok?"Turn on":"Install hand tracking first";g.classList.toggle("stop",on);
+ $("#setup").hidden=ok&&!j.running&&!j.err;$("#t1").textContent=d.mp&&d.grab?"Installed":"Missing";$("#t1").classList.toggle("g",!!(d.mp&&d.grab));$("#t2").textContent=d.model?"Ready":"Missing";$("#t2").classList.toggle("g",!!d.model);
+ $("#jst").textContent=j.running?(j.step||"Working…")+(j.log?"  "+j.log.slice(0,70):""):j.err?j.err:"Not installed yet";$("#inst").hidden=!!j.running;$("#inst").textContent=j.err?"Try again":"Install";
+ drawCams();
+ if(!sB&&document.activeElement!==$("#sens")){$("#sens").value=c.sens||1}$("#sv").textContent=(+($("#sens").value)).toFixed(1)+"×";
+ $("#rev").classList.toggle("on",!!c.reverse);$("#fps").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===String(c.fps)));
+ const m=S.err||(S.job&&S.job.err)||"";if(m)say(m,true);else if($("#msg").className==="e")say("")}
+async function tick(){clearTimeout(tm);if(document.hidden)return;if(!fl){fl=true;const s=await api("");fl=false;if(s.cfg){S=s;draw();if(s.error)say(s.error,true)}else say(s.error||"",true)}
+ tm=setTimeout(tick,S.cfg&&S.cfg.on?250:S.job&&S.job.running?1000:1500)}
+async function set(b){const r=await api("?act=cfg",b);if(r.cfg){S=r;draw()}say(r.error||"",!!r.error)}
+$("#go").onclick=async()=>{const on=!!S.cfg.on;$("#go").disabled=true;$("#go").textContent=on?"Turning off…":"Starting…";await set({on:!on});tick()};
+$("#inst").onclick=async()=>{const r=await api("?act=install",{});if(r.cfg){S=r;draw()}say(r.error||"",!!r.error);tick()};
+$("#rf").onclick=async()=>{say("Looking for cameras…");const r=await api("?act=cams");if(r.cfg){S=r;draw()}say(r.error||"",!!r.error)};
+$("#rev").onclick=()=>set({reverse:!S.cfg.reverse});
+$("#fps").querySelectorAll("button").forEach(b=>b.onclick=()=>set({fps:+b.dataset.v}));
+$("#sens").oninput=()=>{sB=true;$("#sv").textContent=(+$("#sens").value).toFixed(1)+"×";clearTimeout(sT);sT=setTimeout(async()=>{await set({sens:+$("#sens").value});sB=false},250)};
 $("#back").onclick=()=>go("/");
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});tick();
 </script></body></html>
