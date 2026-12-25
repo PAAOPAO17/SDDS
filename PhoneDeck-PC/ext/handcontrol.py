@@ -488,7 +488,9 @@ def _watch_eyes(model, source=None):
         cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW) if os.name == "nt" else cv2.VideoCapture(idx)
     else: cap = cv2.VideoCapture(source)
     if not cap.isOpened(): say(msg="The webcam is missing or another program uses it (Gesture volume, a call)."); return
-    cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG")); cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280); cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280); cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720); cap.set(cv2.CAP_PROP_FPS, 30)
+    cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))      # last: Windows forgets it when the size changes, and without it many webcams give 10 pictures a second
+    fmt = "".join(chr(int(cap.get(cv2.CAP_PROP_FOURCC)) >> 8 * i & 255) for i in range(4)); rd = 0.0
     lm = vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(base_options=mpp.BaseOptions(model_asset_buffer=Path(model).read_bytes()), running_mode=vision.RunningMode.VIDEO,
          num_faces=1, output_face_blendshapes=True, output_facial_transformation_matrixes=True))
     threading.Thread(target=lambda: (sys.stdin.read(), os._exit(0)), daemon=True).start()      # nobody asks any more: free the camera
@@ -504,12 +506,14 @@ def _watch_eyes(model, source=None):
         if now < nxt: continue
         nxt = now + 0.03; H, W = f.shape[:2]; ms = max(ms + 1, int((now - t0) * 1000))
         light = float(f[::16, ::16].mean()); cnt += 1
-        if now - since > 2: say(info={"fps": round(cnt / (now - since), 1), "w": W, "h": H, "light": round(light)}); cnt = 0; since = now
+        if now - since > 2: say(info={"fps": round(cnt / (now - since), 1), "w": W, "h": H, "light": round(light), "fmt": fmt if fmt.isprintable() else "", "ms": round(1000 * rd / max(1, cnt))}); cnt = 0; since = now; rd = 0.0
         if light < 95:                   # dim room: brighten the shadows so the eyes stand out
             gm = 0.8 * gm + 0.2 * max(0.4, min(1.0, math.log(0.42) / math.log(max(light, 8.0) / 255)))
             f = cv2.LUT(f, (((np.arange(256) / 255.0) ** round(gm, 2)) * 255).astype("uint8"))
         else: gm = 1.0
+        t1 = time.time()
         r = lm.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB)), ms)
+        rd += time.time() - t1
         if not r.face_landmarks: say(f=None); continue
         b = {c.category_name: c.score for c in r.face_blendshapes[0]}
         if b["eyeBlinkLeft"] > 0.5 or b["eyeBlinkRight"] > 0.5: blink = now
