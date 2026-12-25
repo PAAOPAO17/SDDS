@@ -21,6 +21,9 @@ MODEL = ("https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_l
          "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1")
 FACE = ("https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task", 3758596,
         "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff")
+# MobileGaze (ResNet-34, MIT licence, github.com/yakhyo/gaze-estimation): only for the webcam, and everything works without it, so it comes by itself in the background
+GAZE = ("https://github.com/yakhyo/gaze-estimation/releases/download/weights/resnet34_gaze.onnx", 85491644,
+        "c8e6b14f6095d2425241b9302aa663d9a23b7dfb9d43941352b718c91dc7f2cf")
 FILES = {"vision.js": ("package/vision_bundle.cjs", "text/javascript"),
          "wasm.js": ("package/wasm/vision_wasm_internal.js", "text/javascript"),
          "wasm.wasm": ("package/wasm/vision_wasm_internal.wasm", "application/wasm"),
@@ -29,7 +32,7 @@ FILES = {"vision.js": ("package/vision_bundle.cjs", "text/javascript"),
 MAX = 60 * 1024 * 1024
 # this file is re-read on every call, so the download state lives outside it
 S = sys.modules.setdefault("_pd_handcontrol_state", types.SimpleNamespace(lock=threading.Lock(), pc=threading.Lock()))
-for _k, _v in dict(busy=False, done=0, error="", ov=None, ov_t=0.0, tap=(0.0, 0, 0), put=None, rest=0.0, cam=None, cam_t=0.0, cam_no=0.0, eyes={}, n=0, cam_msg="", pip="", src=None, dot=None, info=None, tgt=None, face=True, finder="").items():
+for _k, _v in dict(busy=False, done=0, error="", ov=None, ov_t=0.0, tap=(0.0, 0, 0), put=None, rest=0.0, cam=None, cam_t=0.0, cam_no=0.0, eyes={}, n=0, cam_msg="", pip="", src=None, dot=None, info=None, tgt=None, face=True, finder="", big="", big_t=0.0).items():
     if not hasattr(S, _k): setattr(S, _k, _v)
 
 def _fresh():
@@ -97,6 +100,17 @@ def _hook():
         tmp = ROOT / "theme.js.part"; tmp.write_bytes(new); os.replace(tmp, f)
     left = ROOT / "pages" / "gesture.js"
     if left.is_file() and b"window.PDHand" in left.read_bytes(): left.unlink()
+
+def _big():
+    """The second gaze network, once, in the background."""
+    if (LIB / "gaze.onnx").is_file(): S.big = ""; return
+    if S.big or time.time() < S.big_t: return
+    S.big = "Getting a second eye tracking network (82 MB), once"
+    def run():
+        try: _put("gaze.onnx", _get(GAZE))
+        except Exception: S.big_t = time.time() + 600
+        S.big = ""
+    threading.Thread(target=run, daemon=True).start()
 
 def _setup():
     with S.lock: _hook()
@@ -515,13 +529,14 @@ def _eyes(face=True):
                 importlib.invalidate_caches()
                 if not all(importlib.util.find_spec(n) for n in ("mediapipe", "cv2")): return {"on": False, "n": S.n, "need": True, "msg": "The webcam part is not installed yet."}
                 if not (LIB / "face.task").is_file(): return {"on": False, "n": S.n, "msg": "Getting the eye tracking files."}
+                _big()
                 S.cam_msg = "Opening the webcam"; S.face = True
                 flags = (subprocess.CREATE_NO_WINDOW | 0x4000) if os.name == "nt" else 0       # no window, below normal priority
                 S.cam = subprocess.Popen([_python(), str(Path(__file__).resolve()), "--eyes", str(LIB / "face.task")] + ([os.environ["PD_EYES_SOURCE"]] if os.environ.get("PD_EYES_SOURCE") else []),
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=flags)
                 threading.Thread(target=_eyes_read, args=(S.cam, S), daemon=True).start()
     e = S.eyes if now - S.eyes.get("t", 0) < 0.5 else {}
-    return {"on": S.cam is not None and S.cam.poll() is None, "n": S.n, "f": e.get("f"), "h": e.get("h"), "hn": e.get("hn"), "msg": S.cam_msg, "info": S.info}
+    return {"on": S.cam is not None and S.cam.poll() is None, "n": S.n, "f": e.get("f"), "h": e.get("h"), "hn": e.get("hn"), "msg": S.cam_msg, "info": S.info, "big": S.big}
 
 def _eyes_read(p, S):
     threading.Thread(target=_eyes_stop, args=(p, S), daemon=True).start()
@@ -545,7 +560,7 @@ def _webcam_install():
     if S.pip.startswith("Installing"): return
     S.pip = "Installing the webcam part, this takes a few minutes"
     def run():
-        try: r = subprocess.run([_python(), "-m", "pip", "install", "--disable-pip-version-check", "mediapipe", "pygrabber"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+        try: r = subprocess.run([_python(), "-m", "pip", "install", "--disable-pip-version-check", "mediapipe", "pygrabber", "onnxruntime"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)); err = "" if r.returncode == 0 else (r.stderr.strip().splitlines() or ["unknown"])[-1][:160]
         except Exception as e: err = str(e)[:160]
         S.pip = "The install failed: " + err if err else ""; S.cam_no = 0.0
@@ -587,8 +602,9 @@ def _watch_eyes(model, source=None):
          num_faces=1, output_face_blendshapes=True, output_facial_transformation_matrixes=True))
     hl = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(base_options=mpp.BaseOptions(model_asset_buffer=(Path(model).parent / "hand.task").read_bytes()), running_mode=vision.RunningMode.VIDEO,
          num_hands=2, min_hand_detection_confidence=0.6, min_hand_presence_confidence=0.6, min_tracking_confidence=0.5))
-    try: net = cv2.dnn.readNetFromONNX(str(ROOT / "pages" / "handcontrol-gaze.onnx"))
+    try: net, net2 = [cv2.dnn.readNetFromONNX(str(ROOT / "pages" / "handcontrol-gaze.onnx")) for _ in (0, 1)]
     except Exception: net = None
+    big = Big(Path(model).parent / "gaze.onnx")
     want = [True]
     def orders():
         for l in sys.stdin.buffer: want[0] = l.strip() != b"0"
@@ -596,7 +612,7 @@ def _watch_eyes(model, source=None):
     threading.Thread(target=orders, daemon=True).start()
     say(msg=""); t0, ms, blink, bad, nxt = time.time(), 0, 0.0, 0, 0.0; gm = 1.0; cnt = turn = 0; since = t0; hand_t = 0.0; job = None
     from concurrent.futures import ThreadPoolExecutor
-    pool = ThreadPoolExecutor(1)
+    pool, pool2 = ThreadPoolExecutor(1), ThreadPoolExecutor(1)
     while True:
         ok, f = cap.read()
         if not ok:
@@ -627,9 +643,10 @@ def _watch_eyes(model, source=None):
                 if b["eyeBlinkLeft"] > 0.5 or b["eyeBlinkRight"] > 0.5: blink = now
                 if now - blink >= 0.12:
                     l, m = r.face_landmarks[0], r.facial_transformation_matrixes[0]; v = _measure(l, b, m, W, H)
-                    if net is not None: v += _network(cv2, np, net, rgb, l, m, W, H)
+                    if net is not None:
+                        side = pool2.submit(_mirror, cv2, np, net2, rgb, l, m, W, H); v += _network(cv2, np, net, rgb, l, m, W, H) + side.result(); v += big.see(rgb, l, W, H)
                     out["f"] = [round(float(x), 5) for x in v]
-        if now - since > 2: say(info={"fps": round(cnt / (now - since), 1), "w": W, "h": H, "light": round(light), "ai": net is not None, "ms": round(1000 * (time.time() - now))}); cnt = 0; since = now
+        if now - since > 2: say(info={"fps": round(cnt / (now - since), 1), "w": W, "h": H, "light": round(light), "ai": net is not None, "big": big.ms, "ms": round(1000 * (time.time() - now))}); cnt = 0; since = now
         say(**out)
 
 def _network(cv2, np, net, rgb, l, m, W, H):
@@ -645,6 +662,52 @@ def _network(cv2, np, net, rgb, l, m, W, H):
     head = [math.cos(g) * x0 - math.sin(g) * y0, math.sin(g) * x0 + math.cos(g) * y0, z0, e[0], -e[1], -e[2] * W / (0.816 * H)]
     net.setInput(strip.astype(np.float32).transpose(2, 0, 1)[None] / 255, "image"); net.setInput(np.float32([head]), "head")
     return net.forward()[0].tolist()
+
+def _mirror(cv2, np, net, rgb, l, m, W, H):
+    """The same for the mirror image: what the network gets wrong to one side it then gets wrong to the other."""
+    swap = {103: 332, 332: 103, 150: 379, 379: 150}; fl = {i: types.SimpleNamespace(x=1 - l[swap.get(i, i)].x, y=l[swap.get(i, i)].y) for i in (4, 103, 150, 379, 332, 151, 195)}
+    J = np.diag([-1.0, 1, 1, 1]); return _network(cv2, np, net, np.ascontiguousarray(rgb[:, ::-1]), fl, J @ m @ J, W, H)
+
+class Big:
+    """MobileGaze: the direction of the gaze from the whole face. Slow, so it runs beside the rest and takes the picture and its mirror image in turn; the mean of the two cancels what it gets wrong to one side."""
+    def __init__(self, path):
+        self.path, self.run, self.busy, self.last, self.ms, self.turn, self.err = path, None, False, [None, None], None, 0, 0
+        threading.Thread(target=self._load, daemon=True).start()
+    def _load(self):
+        while not self.path.is_file(): time.sleep(3)
+        try:
+            import onnxruntime as ort          # twice as quick, when it is there
+            o = ort.SessionOptions(); o.intra_op_num_threads = max(1, min(4, (os.cpu_count() or 2) // 2)); s = ort.InferenceSession(str(self.path), o, providers=["CPUExecutionProvider"])
+            self.run = lambda x: s.run(["yaw", "pitch"], {"input": x})
+        except Exception:
+            try:
+                import cv2
+                cv2.setNumThreads(max(1, min(4, (os.cpu_count() or 2) // 2))); n = cv2.dnn.readNetFromONNX(str(self.path))
+                def go(x): n.setInput(x); return n.forward(["yaw", "pitch"])
+                self.run = go
+            except Exception: self.run = None
+    def _job(self, face, mirror, t):
+        try:
+            import cv2, numpy as np
+            t0 = time.time(); r = []
+            x = ((cv2.resize(face[:, ::-1] if mirror else face, (448, 448)).astype(np.float32) / 255 - (0.485, 0.456, 0.406)) / (0.229, 0.224, 0.225)).astype(np.float32).transpose(2, 0, 1)[None]
+            for o in self.run(x):
+                e = np.exp(o[0] - o[0].max()); r.append(math.radians(float((e / e.sum() * np.arange(90)).sum()) * 4 - 180))
+            if mirror: r[0] = -r[0]
+            self.last[mirror] = (t, r); self.ms = round(1000 * (time.time() - t0)); self.err = 0
+        except Exception:
+            self.err += 1
+            if self.err > 5: self.run = None
+        self.busy = False
+    def see(self, rgb, l, W, H):
+        """[sideways, up and down] or [] when there is nothing fresh"""
+        now = time.time()
+        if self.run and not self.busy:
+            X = [p.x * W for p in l]; Y = [p.y * H for p in l]; f = rgb[int(max(0, min(Y))):int(max(Y)), int(max(0, min(X))):int(max(X))]
+            if f.size: self.busy = True; self.turn ^= 1; threading.Thread(target=self._job, args=(f.copy(), self.turn, now), daemon=True).start()
+        a, b = self.last; keep = max(0.7, 3.5 * (self.ms or 0) / 1000)
+        if not a or not b or now - min(a[0], b[0]) > keep: return []
+        return [(p + q) / 2 for p, q in zip(a[1], b[1])]
 
 def _own(h):
     """Only PhoneDeck's own pages may press keys or fill the clipboard, not any website open on this PC."""

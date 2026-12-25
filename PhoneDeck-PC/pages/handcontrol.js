@@ -117,10 +117,15 @@ const Gaze={
   return[A[0],B[0],A[1],B[1],(A[2]+B[2])/2,(b.eyeLookOutLeft-b.eyeLookInLeft+b.eyeLookInRight-b.eyeLookOutRight)/2,(b.eyeLookUpLeft+b.eyeLookUpRight-b.eyeLookDownLeft-b.eyeLookDownRight)/2,
    Math.atan2(m[8],m[10]),Math.asin(clamp(-m[9],-1,1)),Math.atan2(m[1],m[5]),m[12]/z,m[13]/z,Math.log(z)]},
  FLOOR:[.03,.03,.015,.015,.03,.1,.1,.08,.08,.08,.04,.04,.1],
- // the webcam adds what WebEyeTrack's trained network sees: 4 numbers = where it thinks you look, 32 more = how it got there. Which of these help is decided per person, by calibration.
- floor:i=>i<13?Gaze.FLOOR[i]:i<17?.02:.15,
- SETS:[13,17,49],
- row(M,f0){const f=f0.slice(0,M.n),z=f.map((v,i)=>clamp((v-M.mu[i])/M.sd[i],-6,6)),h=(z[0]+z[1])/2,v=(z[2]+z[3])/2;return[1,...z,h*h/2,v*v/2,h*v/2]},
+ // The webcam adds what two trained networks see. pt: 4 numbers = where WebEyeTrack thinks you look, hid: 32 more = how it got there, mir: the same 36 for the mirror image, mob: the direction MobileGaze sees (from the whole face).
+ // all: one map from all of these to the movement of the gaze, learned from webcam recordings of 43 people looking at known dots (Eye of the Typer dataset, webgazer.cs.brown.edu/data). It only says how the gaze moves; calibration fits it to you.
+ // Each kind is good where the others are weak, so several mixes are worked out and averaged; the ones that predict left-out dots best count most.
+ KINDS:{lm:[0,13],pt:[13,17],hid:[17,49],mir:[49,85],mob:[85,87]},
+ floor:i=>i<13?Gaze.FLOOR[i]:i<17?.02:i<85?.15:.02,
+ ALL:{sd:[.0723,.0704,.0159,.0181,.0372,.328,.114,.08,.08,.08,.04,.04,.1,.302,.244,.303,.224,.49,.169,.15,.15,.15,.342,.15,.277,.15,.349,.15,.213,.15,.156,.254,.15,.15,.15,.319,.15,.15,.15,.15,.15,.238,.15,.15,.449,.15,.416,.15,.15,.302,.236,.3,.211,.503,.16,.15,.15,.15,.329,.15,.27,.15,.338,.15,.205,.15,.15,.242,.15,.15,.15,.301,.15,.15,.15,.15,.15,.252,.15,.15,.427,.15,.407,.15,.15,.201,.122],x:[-.0491,-.0365,-.0217,.0398,.00634,-.0324,-.00653,-.0353,.0175,.0403,-.0469,.0189,-.000553,.0114,.00986,.0268,.00292,.00212,.0176,.0,.0,-.00169,-.00213,.0,-.00204,.0,-.00602,.0,-.00837,.0328,-.00399,-.0217,.00458,.0,.0,-.0224,.0,.0,.0,.0325,.0,.0262,.00806,.0,-.00977,.0,.00541,-.0146,.0,-.0132,-.0105,-.0342,.00514,-.00866,-.00147,.0,.0,.00198,-.00173,.0,-.00882,.0,-.0103,.0,-.00686,-.029,-.00238,.0254,.00127,.0,.0,.0252,.0,.0,.0,-.0385,.0,-.0302,-.0048,.0,.0203,.0,-.006,.0301,.0,.0426,.000946],y:[.0114,-.0096,.0356,.0583,.00804,-.00578,.00307,-.00012,.0275,-.0197,-.0251,-.0947,.0465,.00937,.0181,.00817,.0142,.0141,-.0174,.0,.0,-.0302,.00125,.0,.0211,.0,.0228,.0,.0141,.0305,-.0161,.000118,-.00574,.0,.0,-.00294,.0,.0,.0,-.00792,.0,-.00621,-.00799,.0,.0159,.0,.0216,-.0377,.0,.0165,.0322,-.00783,.0215,.0104,-.0304,.0,.0,-.0445,-.00353,.0,.0346,.0,.0381,.0,.0258,.0175,-.0252,-.0274,-.00653,.0,.0,.0075,.0,.0,.0,.00609,.0,-.01,.014,.0,.0252,.0,.00535,.00357,.0,.00653,-.0594]},
+ all(M,f){const o=[0,0];M.mid.forEach((m,i)=>{const z=clamp((f[i]-m)/Gaze.ALL.sd[i],-6,6);o[0]+=z*Gaze.ALL.x[i];o[1]+=z*Gaze.ALL.y[i]});return[o[0]*9,o[1]*9]},
+ mixes(n){return n>=87?[["lm","pt","hid","mob","all"],["all"],["pt","mob"]]:n>=49?[["lm","pt","hid"],["pt"]]:[["lm"]]},
+ row(M,f){const z=M.ix.map((i,k)=>clamp((f[i]-M.mu[k])/M.sd[k],-6,6)),r=[1,...z.map((v,k)=>v*M.sc[k])];if(M.mid)r.push(...Gaze.all(M,f));if(M.ix[0]===0){const h=(z[0]+z[1])/2,v=(z[2]+z[3])/2;r.push(h*h/2,v*v/2,h*v/2)}return r},
  solve(X,Y,W,lam){const n=X[0].length,A=Array.from({length:n},()=>new Float64Array(n+2));let tw=0;
   X.forEach((x,k)=>{const w=W[k];tw+=w;for(let i=0;i<n;i++){const xi=x[i]*w;for(let j=0;j<n;j++)A[i][j]+=xi*x[j];A[i][n]+=xi*Y[k][0];A[i][n+1]+=xi*Y[k][1]}});
   for(let i=1;i<n;i++)A[i][i]+=lam*tw;
@@ -129,15 +134,16 @@ const Gaze={
  // how badly each dot fits the others: {dot: distance, in screen heights}
  miss(S){const o={};for(const g of new Set(S.map(s=>s.g))){const M=Gaze.fit(S.filter(s=>s.g!==g),true),L=S.filter(s=>s.g===g),P=L.map(s=>Gaze.at(M,s.f)),a=[0,1].map(i=>P.reduce((q,p)=>q+p[i],0)/P.length);o[g]=Math.hypot((a[0]-L[0].x)*1.78,a[1]-L[0].y)}return o},
  // samples: [{f,x,y,g}] with g = which dot. The strength of the smoothing is the one that predicts left-out dots best.
- fit(S,quick){const full=S[0].f.length,cnt={};S.forEach(s=>cnt[s.g]=(cnt[s.g]||0)+1);const Y=S.map(s=>[s.x,s.y]),W=S.map(s=>(s.g==="head"?4:1)/cnt[s.g]),gs=Object.keys(cnt).filter(g=>g!=="head");let best=null;
-  for(const n of Gaze.SETS.filter(n=>n<=full&&!(quick&&n>17))){const M={n,mu:[],sd:[]};
-   for(let i=0;i<n;i++){const v=S.map(s=>s.f[i]),m=v.reduce((a,c)=>a+c,0)/v.length;M.mu.push(m);M.sd.push(Math.max(Gaze.floor(i),Math.sqrt(v.reduce((a,c)=>a+(c-m)**2,0)/v.length)))}
-   const X=S.map(s=>Gaze.row(M,s.f));
-   if(quick){best={M,X,lam:.003};continue}
-   for(const lam of n>17?[.01,.03,.1,.3]:[.0003,.001,.003,.01,.03]){let e=0;for(const g of gs){const k=[];S.forEach((s,i)=>{if(s.g!==g)k.push(i)});const B=Gaze.solve(k.map(i=>X[i]),k.map(i=>Y[i]),k.map(i=>W[i]),lam);let a=0,b=0,c=0;S.forEach((s,i)=>{if(s.g===g){a+=X[i].reduce((q,v,j)=>q+v*B[0][j],0)-s.x;b+=X[i].reduce((q,v,j)=>q+v*B[1][j],0)-s.y;c++}});e+=Math.hypot(a/c*1.78,b/c)}
-    e/=gs.length;if(!best||e<best.e*(n>best.M.n?.95:1))best={M,X,lam,e}}}
-  const M=best.M;M.loo=best.e;M.B=Gaze.solve(best.X,Y,W,best.lam);M.off=[0,0];return M},
- at(M,f){const r=Gaze.row(M,f);return[0,1].map(k=>r.reduce((a,v,j)=>a+v*M.B[k][j],0)+M.off[k])}};
+ part(S,names,quick){const cnt={};S.forEach(s=>cnt[s.g]=(cnt[s.g]||0)+1);const Y=S.map(s=>[s.x,s.y]),W=S.map(s=>(s.g==="head"?4:1)/cnt[s.g]),gs=Object.keys(cnt).filter(g=>g!=="head"),M={ix:[],sc:[],mu:[],sd:[]};
+  for(const k of names){if(k==="all"){const G=S.filter(s=>s.g!=="head"),t=G.reduce((q,s)=>q+1/cnt[s.g],0);M.mid=Gaze.ALL.sd.map((_,i)=>G.reduce((q,s)=>q+s.f[i]/cnt[s.g],0)/t);continue}const [a,b]=Gaze.KINDS[k];for(let i=a;i<b;i++){M.ix.push(i);M.sc.push(names.length>1?3/Math.sqrt(b-a):1)}}      // every kind has the same say, however many numbers it has
+  for(const i of M.ix){const v=S.map(s=>s.f[i]),m=v.reduce((a,c)=>a+c,0)/v.length;M.mu.push(m);M.sd.push(Math.max(Gaze.floor(i),Math.sqrt(v.reduce((a,c)=>a+(c-m)**2,0)/v.length)))}
+  const X=S.map(s=>Gaze.row(M,s.f));let best={lam:.01,e:.1};
+  if(!quick){best=null;for(const lam of[.0003,.001,.003,.01,.03,.1,.3]){let e=0;for(const g of gs){const k=[];S.forEach((s,i)=>{if(s.g!==g)k.push(i)});const B=Gaze.solve(k.map(i=>X[i]),k.map(i=>Y[i]),k.map(i=>W[i]),lam);let a=0,b=0,c=0;S.forEach((s,i)=>{if(s.g===g){a+=X[i].reduce((q,v,j)=>q+v*B[0][j],0)-s.x;b+=X[i].reduce((q,v,j)=>q+v*B[1][j],0)-s.y;c++}});e+=Math.hypot(a/c*1.78,b/c)}
+   e/=gs.length;if(!best||e<best.e)best={lam,e}}}
+  M.loo=best.e;M.B=Gaze.solve(X,Y,W,best.lam);return M},
+ fit(S,quick){const n=Math.min(...S.map(s=>s.f.length)),P=Gaze.mixes(n).slice(0,quick?1:9).map(m=>Gaze.part(S,m,quick)),t=P.reduce((q,p)=>q+1/(p.loo*p.loo+1e-4),0);
+  P.forEach(p=>p.w=1/(p.loo*p.loo+1e-4)/t);return{n,P,off:[0,0],loo:P.reduce((q,p)=>q+p.w*p.loo,0)}},
+ at(M,f){const o=M.off.slice();for(const p of M.P){const r=Gaze.row(p,f);for(const k of[0,1])o[k]+=p.w*r.reduce((a,v,j)=>a+v*p.B[k][j],0)}return o}};
 // Steady pointer: it rests while you look at one spot and jumps when you look somewhere else
 class Fix{
  constructor(){this.gap=.1;this.reset()}
@@ -178,8 +184,8 @@ setInterval(()=>{if(up)pcSend()},1000);
 // ---- eyes: the phone camera and the PC webcam each make their own guess; the guesses are mixed, the more exact camera counting more
 const NEW=()=>({t:-1e9,at:null,blink:-1e9});
 const eye={M:{},phone:NEW(),web:NEW(),fix:new Fix(),at:null,ok:"",seen:-1e9,take:null,busy:false,stop:false,web_msg:""};
-try{const m=JSON.parse(localStorage.pdEyes3||"{}");if(m.phone||m.web)eye.M=m}catch(e){}
-const saveEyes=()=>{try{localStorage.pdEyes3=JSON.stringify(eye.M)}catch(e){}};
+try{const m=JSON.parse(localStorage.pdEyes4||"{}");if(m.phone||m.web)eye.M=m}catch(e){}
+const saveEyes=()=>{try{localStorage.pdEyes4=JSON.stringify(eye.M)}catch(e){}};
 const upright=()=>!vid||!vid.videoWidth||vid.videoHeight>=vid.videoWidth;
 const model=k=>{const m=eye.M[k];return m&&(k==="web"?C.web:m.up===upright())?m:null};       // the phone must be turned the way it was at calibration
 const ready=()=>!!(model("phone")||model("web"));
@@ -196,7 +202,7 @@ function eyeSeen(){const n=performance.now(),k=["phone","web"].filter(q=>n-eye[q
 function look(k,f,t){
  const E=eye[k];E.t=eye.seen=t;eyeSeen();
  if(eye.take)return eye.take(k,f);
- const M=model(k);if(!M||!C.active||eye.busy)return;
+ const M=model(k);if(!M||!C.active||eye.busy||f.length<M.n)return;                              // (the big network needs a moment after a start)
  E.at=Gaze.at(M,f);if(!sane(E.at)){E.at=null;return}
  if(eng.dip||eng.pin&&!eng.pin.held)return;                                                  // do not move while clicking
  const L={};for(const q of["phone","web"])if(model(q)&&eye[q].at&&t-eye[q].t<250)L[q]=eye[q].at;
@@ -210,13 +216,13 @@ const nap=ms=>new Promise(r=>setTimeout(r,ms));
 async function webLoop(live){let n=-1,hn=-1;while(live()){
  if(!toPc()||!C.web||document.hidden){if(eye.web_msg){eye.web_msg="";tell()}await nap(400);continue}
  try{const j=await(await fetch(API+"?act=eyes"+(byEye()&&(C.active||eye.busy)?"":"&face=0"),{cache:"no-store"})).json();if(j.msg!==eye.web_msg){eye.web_msg=j.msg||"";eye.web_need=!!j.need;tell()}
-  eye.info=j.info;if(j.n!==n){n=j.n;const t=performance.now();if(j.f&&byEye())look("web",j.f,t);
+  eye.info=j.info;eye.big=j.big||"";if(j.f)eye.len=j.f.length;if(j.n!==n){n=j.n;const t=performance.now();if(j.f&&byEye())look("web",j.f,t);
    if(j.hn!==hn){hn=j.hn;hands("web",(j.h||[]).map(q=>({p:Array.from({length:21},(_,i)=>({x:1-q[i*2],y:q[i*2+1]})),w:Array.from({length:21},(_,i)=>({x:q[42+i*3],y:q[43+i*3],z:q[44+i*3]}))})),16/9,t)}}await nap(j.on?45:1500)}catch(e){await nap(1500)}eyeSeen()}}
 const showDot=async c=>{net.cal=c;for(let i=0;i<60;i++){pcSend();await nap(50);if(!("cal"in net)&&!net.busy)break}};
 const both=S=>["phone","web"].filter(k=>S[k].length);
-async function collect(ms,min){const S={phone:[],web:[]},most=()=>Math.max(S.phone.length,S.web.length),slow=()=>["phone","web"].some(k=>performance.now()-eye[k].t<900&&S[k].length<Math.min(min,7));eye.take=(k,f)=>S[k].push(f);const t0=performance.now();
+async function collect(ms,min){const S={phone:[],web:[]},most=()=>Math.max(S.phone.length,S.web.length),slow=()=>["phone","web"].some(k=>performance.now()-eye[k].t<900&&S[k].length<Math.min(min,7));eye.take=(k,f)=>{if(!eye.min||k!=="web"||f.length>=eye.min)S[k].push(f)};const t0=performance.now();
  while(performance.now()-t0<ms||(most()<min&&performance.now()-t0<ms+3000)||(slow()&&performance.now()-t0<ms+1500)){if(state!=="run"||eye.stop)break;await nap(50);if(!("cal"in net)&&performance.now()-net.sent>900){net.last="";pcSend()}}eye.take=null;return S}
-const calm=S=>{const md=i=>S.map(f=>f[i]).sort((a,b)=>a-b)[S.length>>1],m=S[0].map((_,i)=>md(i));return S.map(f=>[f.reduce((a,v,i)=>a+(i<17?Math.abs(v-m[i])/Gaze.floor(i):0),0),f]).sort((a,b)=>a[0]-b[0]).slice(0,Math.ceil(S.length*.75)).map(q=>q[1])};
+const calm=S=>{const md=i=>S.map(f=>f[i]).sort((a,b)=>a-b)[S.length>>1],m=S[0].map((_,i)=>md(i));return S.map(f=>[f.reduce((a,v,i)=>a+(i<17||i>84?Math.abs(v-m[i])/Gaze.floor(i):0),0),f]).sort((a,b)=>a[0]-b[0]).slice(0,Math.ceil(S.length*.75)).map(q=>q[1])};
 const mean=G=>[0,1].map(i=>G.reduce((q,g)=>q+g[i],0)/G.length);
 const LOST="I lost sight of your eyes too often. Put more light on your face and try again.";
 // About a minute: 13 dots (the unclear ones again), then the middle dot while the head turns, then 5 dots to measure how well it works
@@ -230,10 +236,13 @@ async function calibrate(){
  try{
   // first: which cameras see your eyes? Said on the PC screen, so you can fix it while you sit there
   let both0=0,t0=performance.now(),said="",tries=0;
-  for(;;){live();const p=sees("phone"),w=sees("web"),t=performance.now()-t0,m=(C.web?"Webcam: "+(w?"sees your eyes":"looking for your eyes…")+"\n":"")+"Phone: "+(p?"sees your eyes":"can't see your eyes. Tilt it until your face is in its picture.");
+  for(;;){live();const p=sees("phone"),w=sees("web"),t=performance.now()-t0,wait=w&&eye.len===85&&(eye.big||t<20000)&&t<150000,          // the big network is still coming
+    m=(C.web?"Webcam: "+(wait?eye.big?"sees your eyes. Downloading the second eye tracker, a minute or two, once…":"sees your eyes. Starting the second eye tracker…":w?"sees your eyes":"looking for your eyes…")+"\n":"")+"Phone: "+(p?"sees your eyes":"can't see your eyes. Tilt it until your face is in its picture.");
    if(m!==said||!net.shown){net.shown=false;await showDot({x:.5,y:.5,dark:1,msg:m});if(net.shown)said=m;else if(++tries>4)throw new Error("The dots don't show on the PC screen. Close full-screen games or videos and try again.")}
+   if(wait){both0=0;await nap(150);continue}
    if(p&&(w||!C.web)){if(!both0)both0=t;if(t-both0>1200)break}else both0=0;
    if(t>15000&&(p||w))break;if(t>30000)throw new Error("Neither camera can see your eyes. Put light on your face, not behind you.");await nap(150)}
+  eye.min=eye.len===87?87:0;
   await dot({x:.5,y:.5,msg:"Look at the middle of each blue dot until it moves.\nSit the way you normally do and keep your head still."});await nap(3200);
   const P=[[.5,.5],[.05,.07],[.5,.07],[.95,.07],[.95,.5],[.95,.93],[.5,.93],[.05,.93],[.05,.5],[.28,.29],[.72,.29],[.72,.71],[.28,.71]];
   const take=async i=>{const [x,y]=P[i];await dot({x,y});await nap(800);const S=need(await collect(1100,10),6);for(const k of both(S))if(S[k].length>=5){all[k]=all[k].filter(s=>s.g!=="d"+i);calm(S[k]).forEach(f=>all[k].push({f,x,y,g:"d"+i}))}};
@@ -260,12 +269,12 @@ async function calibrate(){
   if(M.phone)M.phone.up=upright();M.t=Date.now();
   for(const q of["phone","web"])eye[q].at=null;eye.fix.reset();saveEyes();return M
  }catch(e){eye.said=e.message;throw e}
- finally{eye.busy=false;eye.take=null;await showDot(null);if(eye.said){net.msg=eye.said;eye.said="";pcSend()}tell()}}
+ finally{eye.busy=false;eye.take=null;eye.min=0;await showDot(null);if(eye.said){net.msg=eye.said;eye.said="";pcSend()}tell()}}
 // Each time control is switched on: one look at a dot corrects the drift since the last time (you sit a little differently)
 async function recenter(){
  if(eye.busy||!byEye()||!ready())return;eye.busy=true;eye.stop=false;
  try{await showDot({x:.5,y:.5,msg:"Look at the dot"});await nap(700);const S=net.shown?await collect(900,8):{phone:[],web:[]};let good=0;
-  for(const k of both(S)){const M=model(k);if(!M||S[k].length<5)continue;const G=calm(S[k]).map(f=>Gaze.at(M,f)),a=mean(G),sd=Math.sqrt(G.reduce((q,g)=>q+(g[0]-a[0])**2+(g[1]-a[1])**2,0)/G.length);
+  for(const k of both(S)){const M=model(k);if(M)S[k]=S[k].filter(f=>f.length>=M.n);if(!M||S[k].length<5)continue;const G=calm(S[k]).map(f=>Gaze.at(M,f)),a=mean(G),sd=Math.sqrt(G.reduce((q,g)=>q+(g[0]-a[0])**2+(g[1]-a[1])**2,0)/G.length);
    if(sd<.12&&Math.hypot(a[0]-.5,a[1]-.5)<.45){M.off=[M.off[0]+.5-a[0],M.off[1]+.5-a[1]];good++}}
   if(good)saveEyes();else if(!eye.stop)net.msg="I can't find your eyes. Calibrate again on the phone if the pointer is off.";
   eye.fix.reset()}finally{eye.busy=false;await showDot(null)}}
