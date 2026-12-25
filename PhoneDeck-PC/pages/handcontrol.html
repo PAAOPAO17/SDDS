@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hand control</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Eye + hand control</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/theme.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -16,30 +16,39 @@ h2{margin:18px 4px 8px;font:700 14px system-ui;color:var(--muted)}
 #pv span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:#c3c8d4;font:14px/1.5 system-ui}
 #st{display:flex;align-items:center;gap:10px;padding:11px 0;font:600 15px system-ui}#st i{width:14px;height:14px;border-radius:50%;border:2px solid #8a8f9c;flex:none}
 #st[data-s=on] i{background:#ffd21f;border-color:#ffd21f}#st[data-s=hand] i{background:#2f8bff;border-color:#2f8bff}#st[data-s=offhand] i{border-color:#2f8bff}#st[data-s=err] i{background:#e5484d;border-color:#e5484d}
+details{margin:10px 4px 0;color:var(--muted);font:14px/1.5 system-ui}summary{color:var(--text);font-weight:600;padding:12px 0}details ol{margin:0;padding-left:20px}
+[hidden]{display:none!important}
 .g>.r>span{font-size:26px;width:36px;text-align:center;flex:none}
 </style></head><body><div class="w">
-<div class="top"><h1>✋ Hand control</h1><button class="pill" id="back">Back</button></div>
-<div class="card"><div class="r"><b id="onl">Use the camera for hand control<small>The picture stays on this phone. The phone uses more battery while this is on.</small></b><button class="sw" id="on" role="switch" aria-labelledby="onl"></button></div>
+<div class="top"><h1>👁️ Eye + hand control</h1><button class="pill" id="back">Back</button></div>
+<div class="card"><div class="r"><b id="onl">Control the PC with your eyes and hand<small>Camera pictures are only used on this phone and your PC. The phone uses more battery while this is on.</small></b><button class="sw" id="on" role="switch" aria-labelledby="onl"></button></div>
 <div id="st" role="status"><i></i><span></span></div></div>
-<h2>What the camera sees</h2><div id="pv"><canvas></canvas><span></span></div>
+<div id="eyes"><h2>Eyes</h2><div class="card">
+<div class="r"><b><span id="et">…</span><small id="es"></small></b><button class="pill" id="cal">Calibrate</button></div>
+<div class="r"><b id="wl">PC webcam helps too<small id="ws"></small></b><button class="pill" id="wi" hidden>Install</button><button class="sw" id="web" role="switch" aria-labelledby="wl"></button></div></div>
+<details><summary>For the best result</summary><ol><li>Stand the phone upright right under the PC screen, front camera facing you, and don't move it afterwards.</li><li>Sit about an arm's length away with light on your face, not behind you.</li><li>Calibrate again when you move the phone, the webcam or your chair.</li><li>Your eyes give a rough position. Small buttons may need the mouse: touch it and the eyes let go for a moment.</li></ol></details></div>
+<h2>What the phone camera sees</h2><div id="pv"><canvas></canvas><span></span></div>
 <h2>Signs</h2><div class="card">
-<div class="r"><b><span id="s1"></span><small>Turns hand control on</small></b></div>
-<div class="r"><b><span id="s2"></span><small>Turns hand control off. The camera keeps watching for the on sign.</small></b><button class="pill" id="swap">Swap</button></div></div>
+<div class="r"><b><span id="s1"></span><small>Turns control on. Then look at the dot on the PC for a second.</small></b></div>
+<div class="r"><b><span id="s2"></span><small>Turns control off. The camera keeps watching for the on sign.</small></b><button class="pill" id="swap">Swap</button></div></div>
 <h2>Gestures</h2><div class="card g">
-<div class="r"><span>☝️</span><b>Point<small>Moves the mouse pointer. A blue ring shows where you are.</small></b></div>
-<div class="r"><span>👆</span><b>Click<small>Dip your pointing finger and bring it back, like touching a screen. A quick pinch works too. Twice is a double click.</small></b></div>
+<div class="r" id="gl"><span>👁️</span><b>Look<small>The mouse pointer goes where you look on the PC screen.</small></b></div>
+<div class="r" id="gp"><span>☝️</span><b>Point<small>Your finger moves the pointer.</small></b></div>
+<div class="r"><span>👆</span><b>Click<small>Hold up one finger, dip it and bring it back. A quick pinch works too. Twice is a double click.</small></b></div>
+<div class="r"><span>✌️</span><b>Right click<small>Hold up two fingers, dip both and bring them back.</small></b></div>
 <div class="r"><span>👋</span><b>Swipe<small>Wave your open hand left or right for the next or previous picture or slide.</small></b></div>
 <div class="r"><span>✌️</span><b>Scroll<small>Hold up two fingers and move up or down.</small></b></div>
 <div class="r"><span>🤙</span><b>Volume<small>Stick out only your thumb and little finger, then lean your hand right for louder or left for quieter. Hold it upright to stop.</small></b></div>
-<div class="r"><span>🤏</span><b>Copy a picture<small>Point at it, then pinch and hold.</small></b></div>
-<div class="r"><span>🖐️</span><b>Paste it<small>Close your hand, move to where you want it, then open your hand.</small></b></div></div>
+<div class="r"><span>🤏</span><b>Copy a picture<small>Look at it, then pinch your thumb and finger and hold.</small></b></div>
+<div class="r"><span>🖐️</span><b>Paste it<small>Look at the place where you want it, then open your closed hand, like dropping it.</small></b></div></div>
 <h2>Settings</h2><div class="card">
-<div class="r"><b>Your hand controls</b><div class="seg" data-k="target"><button data-v="pc">PC</button><button data-v="phone">Phone</button></div></div>
+<div class="r"><b>You control</b><div class="seg" data-k="target"><button data-v="pc">PC</button><button data-v="phone">Phone</button></div></div>
+<div class="r" id="pr"><b>Pointer follows</b><div class="seg" data-k="ptr"><button data-v="eyes">Eyes</button><button data-v="hand">Finger</button></div></div>
 <div class="r"><b>Camera</b><div class="seg" data-k="cam"><button data-v="user">Front</button><button data-v="environment">Back</button></div></div>
-<div class="r"><b>Pointer speed</b><div class="seg" data-k="speed"><button data-v="0.8">Slow</button><button data-v="1">Normal</button><button data-v="1.35">Fast</button></div></div></div>
+<div class="r" id="sp"><b>Pointer speed<small>For the finger</small></b><div class="seg" data-k="speed"><button data-v="0.8">Slow</button><button data-v="1">Normal</button><button data-v="1.35">Fast</button></div></div></div>
 </div><script src="/x/handcontrol.js"></script><script>
 const $=s=>document.querySelector(s),H=window.PDHand,C=H.cfg,N={vulcan:"🖖 Fingers split in two pairs",horns:"🤟 Thumb, index and little finger out"};
-const cv=$("#pv canvas"),cx=cv.getContext("2d"),note=$("#pv span");
+let calMsg="";const cv=$("#pv canvas"),cx=cv.getContext("2d"),note=$("#pv span");
 const LINK=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];
 function draw(s){
  $("#on").classList.toggle("on",C.on);$("#on").setAttribute("aria-checked",C.on);
@@ -47,15 +56,23 @@ function draw(s){
  document.querySelectorAll(".seg button").forEach(b=>{const v=b.dataset.v===String(C[b.parentNode.dataset.k]);b.classList.toggle("on",v);b.setAttribute("aria-pressed",v)});
  const st=$("#st"),run=s.state==="run";st.dataset.s=s.state==="err"?"err":!run?"":s.active?(s.hand?"hand":"on"):(s.hand?"offhand":"");
  st.lastChild.textContent=!s.on?"Off":s.state==="err"?s.err:!run?(s.err||"Starting the camera…"):s.active?(s.hand?"On, I can see your hand":"On, looking for a hand"):(s.hand?"Off, I can see your hand. Show the on sign.":"Off, waiting for the on sign");
- if(!run){cx.clearRect(0,0,cv.width,cv.height);note.textContent=!s.on?"Turn hand control on to see the camera here.":s.state==="err"?"No picture":"Starting…"}else note.textContent=""}
-H.onframe=(v,h)=>{const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(r.width*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
+ const pc=C.target==="pc",ey=pc&&C.ptr==="eyes";$("#eyes").hidden=!ey;$("#gl").hidden=!ey;$("#gp").hidden=ey;$("#pr").hidden=!pc;$("#sp").hidden=ey;
+ $("#cal").textContent=s.busy?"Stop":s.cal?"Again":"Calibrate";$("#cal").disabled=!run;
+ $("#et").textContent=s.busy?"Look at the dots on the PC screen":!s.cal?"Not calibrated yet":!s.cal.fits?"Calibrate again: the phone or webcam setup changed":"Usually within "+Math.round(s.cal.err[0]*100)+"% of the screen width and "+Math.round(s.cal.err[1]*100)+"% of its height";
+ $("#es").textContent=calMsg||(!run?"Turn control on first.":s.eyes?"I see your eyes with "+({phone:"the phone",web:"the webcam","phone+web":"the phone and the webcam"})[s.eyes]+".":"I can't see your eyes right now.");
+ $("#web").classList.toggle("on",C.web);$("#web").setAttribute("aria-checked",C.web);$("#wi").hidden=!(C.web&&s.webNeed);$("#ws").textContent=!C.web?"Off":s.webMsg||(/web/.test(s.eyes)?"Working":run?"Waiting for your face":"Used together with the phone camera");
+ if(!run){cx.clearRect(0,0,cv.width,cv.height);note.textContent=!s.on?"Turn control on to see the camera here.":s.state==="err"?"No picture":"Starting…"}else note.textContent=""}
+H.onframe=(v,h,f)=>{const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(r.width*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
  const k=Math.min(cv.width/v.videoWidth,cv.height/v.videoHeight),w=v.videoWidth*k,hh=v.videoHeight*k,x=(cv.width-w)/2,y=(cv.height-hh)/2;
  cx.clearRect(0,0,cv.width,cv.height);cx.save();if(C.cam==="user"){cx.translate(cv.width,0);cx.scale(-1,1)}cx.drawImage(v,x,y,w,hh);cx.restore();
+ if(f&&f.l){cx.fillStyle="#ffd21f";f.l.slice(8).forEach(q=>{const u=q.x/f.W;cx.beginPath();cx.arc(x+(C.cam==="user"?1-u:u)*w,y+q.y/f.H*hh,4*d,0,7);cx.fill()})}
  if(!h)return;cx.strokeStyle="#2f8bff";cx.lineWidth=3*d;cx.lineCap=cx.lineJoin="round";
  LINK.forEach(l=>{cx.beginPath();l.forEach((i,n)=>cx[n?"lineTo":"moveTo"](x+h.p[i].x*w,y+h.p[i].y*hh));cx.stroke()});
  cx.fillStyle="#fff";h.p.forEach(p=>{cx.beginPath();cx.arc(x+p.x*w,y+p.y*hh,3*d,0,7);cx.fill()})};
 H.watch(draw);const upd=()=>draw(H.status());
 $("#on").onclick=()=>{H.set({on:!C.on});upd()};
+$("#cal").onclick=async()=>{if(H.status().busy)return H.stopCal();calMsg="";const p=H.calibrate();upd();try{await p;calMsg="Done. Look around on the PC screen to try it."}catch(e){calMsg=e.message}upd();setTimeout(()=>{calMsg="";upd()},9000)};
+$("#web").onclick=()=>{H.set({web:!C.web});upd()};$("#wi").onclick=()=>fetch("/api/x/handcontrol?act=webcam",{method:"POST"}).then(()=>{$("#ws").textContent="Installing…"});
 $("#swap").onclick=()=>{H.set({onSign:C.onSign==="vulcan"?"horns":"vulcan"});upd()};
 document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{const k=b.parentNode.dataset.k;H.set({[k]:k==="speed"?+b.dataset.v:b.dataset.v});upd()});
 $("#back").onclick=()=>go("/");

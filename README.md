@@ -131,5 +131,5 @@ Drop one of these into Studio > Features:
 | 📷 | Phone webcam | package | On |
 | 🔊 | Volume control | package | On |
 | 🎛️ | Gesture volume | package | On |
-| ✋ | Hand control | package | On |
+| 👁️ | Eye + hand control | package | On |
 <!-- FEATURES:END -->

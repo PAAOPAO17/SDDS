@@ -205,8 +205,8 @@
  {
   "id": "pkg:handcontrol",
   "kind": "package",
-  "label": "Hand control",
-  "icon": "✋",
+  "label": "Eye + hand control",
+  "icon": "👁️",
   "path": "/x/handcontrol",
   "files": [
    "pages/handcontrol.html",

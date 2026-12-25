@@ -227,6 +227,6 @@ function show(on){if(!on){if(el){el.remove();el=null}return}
 function tick(){if(off||document.hidden||!window.PD)return;fetch("/api/x/lockpc?act=state",{cache:"no-store"}).then(function(r){if(r.status==404){off=1;return}return r.json()}).then(function(j){if(j)show(!!j.locked)}).catch(function(){})}
 setInterval(tick,2500)})();
  
-// Hand control (pages/gesture.js): loaded on every page while it is switched on in Hand control. Its own page loads it by itself.
-(function(){try{if(location.pathname!=="/x/gesture"&&JSON.parse(localStorage.pdHand||"{}").on){var s=document.createElement("script");s.src="/x/gesture.js";document.head.append(s)}}catch(e){}})();
+// Hand control (pages/handcontrol.js): loaded on every page while it is switched on in Hand control. Its own page loads it by itself.
+(function(){try{if(location.pathname!=="/x/handcontrol"&&JSON.parse(localStorage.pdHand||"{}").on){var s=document.createElement("script");s.src="/x/handcontrol.js";document.head.append(s)}}catch(e){}})();
  
