@@ -194,12 +194,13 @@
  {
   "id": "pkg:gesture",
   "kind": "package",
-  "label": "Gesture volume",
-  "icon": "🎛️",
+  "label": "Hand control",
+  "icon": "✋",
   "path": "/x/gesture",
   "files": [
    "pages/gesture.html",
-   "ext/gesture.py"
+   "ext/gesture.py",
+   "pages/gesture.js"
   ]
  }
 ]

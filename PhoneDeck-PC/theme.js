@@ -24,7 +24,7 @@ function save(patch){Object.assign(S,patch);for(const k in patch)if(patch[k]===n
   fetch("/api/settings",{method:"POST",body:JSON.stringify(patch)}).catch(()=>{})}
 window.setAccent=(h,temp)=>{paint(h);if(!temp){save({accent:h});native()}};
 window.PD={settings:()=>S,save};
-
+ 
 const SDCSS="html.sd body{background:#000!important}html.sd #pd-wall,html.sd #glow,html.sd #shade{display:none!important}html.sd *{text-shadow:none!important}html.sd .key,html.sd .wd{opacity:.78}html.sd body[data-m=stage] #stage,html.sd body[data-m=amb] #stage{opacity:.78}";
 function applySd(){root.classList.toggle("sd",SD);let e=document.getElementById("pd-sd");if(SD&&!e){e=document.createElement("style");e.id="pd-sd";e.textContent=SDCSS;document.head.append(e)}if(!SD&&e)e.remove()}
 window.superDark=()=>SD;
@@ -48,7 +48,7 @@ ${M} .ok{box-shadow:none}`;
 let UI=["minimal","classic"].includes(ls("uiMode"))?ls("uiMode"):"glass";   // glass (default), classic = the original colourful tiles, minimal
 function applyUi(){if(UI==="minimal"){root.dataset.ui="minimal";if(!document.getElementById("pd-min")){const s=document.createElement("style");s.id="pd-min";s.textContent=MINCSS;document.head.append(s)}}
   else{root.dataset.ui=UI;const s=document.getElementById("pd-min");s&&s.remove()}skin()}
-
+ 
 // ---- themed skins: some palettes also change the SHAPE of the interface (original angular / tech styling, no logos or characters)
 const CH=n=>`polygon(${n}px 0,100% 0,100% calc(100% - ${n}px),calc(100% - ${n}px) 100%,0 100%,0 ${n}px)`,OC=n=>`polygon(${n}px 0,calc(100% - ${n}px) 0,100% ${n}px,100% calc(100% - ${n}px),calc(100% - ${n}px) 100%,${n}px 100%,0 calc(100% - ${n}px),0 ${n}px)`;
 const HEX="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0l28 16v32L28 64 0 48V16zM28 64v33M0 48v32M56 48v32' fill='none' stroke='%236dff3a' stroke-opacity='.08'/%3E%3C/svg%3E\")";
@@ -215,7 +215,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.addEventListener("click",e=>{if(open&&!fm.contains(e.target)&&e.target!==fab)fab.click()});
 });
 })();
-
+ 
 // PC lock screen (Lock PC button): while the PC is locked the phone shows an Unlock button that asks for fingerprint / face.
 (function(){var off=0,el=null,busy=0;
 function show(on){if(!on){if(el){el.remove();el=null}return}
@@ -226,3 +226,7 @@ function show(on){if(!on){if(el){el.remove();el=null}return}
  document.body.appendChild(el)}
 function tick(){if(off||document.hidden||!window.PD)return;fetch("/api/x/lockpc?act=state",{cache:"no-store"}).then(function(r){if(r.status==404){off=1;return}return r.json()}).then(function(j){if(j)show(!!j.locked)}).catch(function(){})}
 setInterval(tick,2500)})();
+ 
+// Hand control (pages/gesture.js): loaded on every page while it is switched on in Hand control. Its own page loads it by itself.
+(function(){try{if(location.pathname!=="/x/gesture"&&JSON.parse(localStorage.pdHand||"{}").on){var s=document.createElement("script");s.src="/x/gesture.js";document.head.append(s)}}catch(e){}})();
+ 

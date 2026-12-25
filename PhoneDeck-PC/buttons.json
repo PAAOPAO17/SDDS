@@ -320,15 +320,15 @@
     {
       "id": "pkg-gesture",
       "page": "Controls",
-      "label": "Gesture volume",
-      "icon": "🎛️",
-      "color": "#8b5cf6",
+      "label": "Hand control",
+      "icon": "✋",
+      "color": "#2f8bff",
       "feature": "pkg:gesture",
       "action": {
         "type": "open",
         "target": "/x/gesture"
       },
-      "img": "/icons/pkggesture_1798112388.png"
+      "img": "/icons/pkggesture_1798182874.png"
     }
   ]
 }
