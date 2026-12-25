@@ -114,22 +114,24 @@ const Gaze={
   for(let i=1;i<n;i++)A[i][i]+=lam*tw;
   for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];const d=A[i][i]||1e-12;for(let r=0;r<n;r++)if(r!==i){const q=A[r][i]/d;if(q)for(let c=i;c<n+2;c++)A[r][c]-=q*A[i][c]}}
   return[0,1].map(k=>A.map((r,i)=>r[n+k]/(r[i]||1e-12)))},
+ // how badly each dot fits the others: {dot: distance, in screen heights}
+ miss(S){const o={};for(const g of new Set(S.map(s=>s.g))){const M=Gaze.fit(S.filter(s=>s.g!==g),[.003]),L=S.filter(s=>s.g===g),P=L.map(s=>Gaze.at(M,s.f)),a=[0,1].map(i=>P.reduce((q,p)=>q+p[i],0)/P.length);o[g]=Math.hypot((a[0]-L[0].x)*1.78,a[1]-L[0].y)}return o},
  // samples: [{f,x,y,g}] with g = which dot. The strength of the smoothing is the one that predicts left-out dots best.
- fit(S){const n=S[0].f.length,M={mu:[],sd:[]};
+ fit(S,lams=[.0003,.001,.003,.01,.03]){const n=S[0].f.length,M={mu:[],sd:[]};
   for(let i=0;i<n;i++){const v=S.map(s=>s.f[i]),m=v.reduce((a,c)=>a+c,0)/v.length;M.mu.push(m);M.sd.push(Math.max(Gaze.FLOOR[i],Math.sqrt(v.reduce((a,c)=>a+(c-m)**2,0)/v.length)))}
   const cnt={};S.forEach(s=>cnt[s.g]=(cnt[s.g]||0)+1);const X=S.map(s=>Gaze.row(M,s.f)),Y=S.map(s=>[s.x,s.y]),W=S.map(s=>(s.g==="head"?4:1)/cnt[s.g]),gs=Object.keys(cnt).filter(g=>g!=="head");let best=[1e9,.01];
-  for(const lam of[.0003,.001,.003,.01,.03]){let e=0;for(const g of gs){const k=S.map((s,i)=>i).filter(i=>S[i].g!==g),B=Gaze.solve(k.map(i=>X[i]),k.map(i=>Y[i]),k.map(i=>W[i]),lam);let a=0,b=0,c=0;S.forEach((s,i)=>{if(s.g===g){a+=X[i].reduce((q,v,j)=>q+v*B[0][j],0)-s.x;b+=X[i].reduce((q,v,j)=>q+v*B[1][j],0)-s.y;c++}});e+=Math.hypot(a/c*1.78,b/c)}
+  if(lams.length===1)best[1]=lams[0];else for(const lam of lams){let e=0;for(const g of gs){const k=S.map((s,i)=>i).filter(i=>S[i].g!==g),B=Gaze.solve(k.map(i=>X[i]),k.map(i=>Y[i]),k.map(i=>W[i]),lam);let a=0,b=0,c=0;S.forEach((s,i)=>{if(s.g===g){a+=X[i].reduce((q,v,j)=>q+v*B[0][j],0)-s.x;b+=X[i].reduce((q,v,j)=>q+v*B[1][j],0)-s.y;c++}});e+=Math.hypot(a/c*1.78,b/c)}
    if(e<best[0])best=[e,lam]}
   M.B=Gaze.solve(X,Y,W,best[1]);M.off=[0,0];return M},
  at(M,f){const r=Gaze.row(M,f);return[0,1].map(k=>r.reduce((a,v,j)=>a+v*M.B[k][j],0)+M.off[k])}};
 // Steady pointer: it rests while you look at one spot and jumps when you look somewhere else
 class Fix{
- constructor(){this.reset()}
+ constructor(){this.gap=.1;this.reset()}
  reset(){this.buf=[];this.fix=null;this.n=0;this.out=[];this.pos=null}
- push(g){this.buf.push(g);if(this.buf.length>4)this.buf.shift();
+ push(g){this.buf.push(g);if(this.buf.length>5)this.buf.shift();
   const md=i=>this.buf.map(b=>b[i]).sort((a,b)=>a-b)[this.buf.length>>1],q=[md(0),md(1)];
   if(!this.fix){this.fix=q;this.n=1}
-  else if(Math.hypot((q[0]-this.fix[0])*1.78,q[1]-this.fix[1])>.1){this.out.push(q);if(this.out.length>=2){this.fix=[0,1].map(i=>this.out.reduce((a,o)=>a+o[i],0)/this.out.length);this.n=3;this.out=[]}}
+  else if(Math.hypot((q[0]-this.fix[0])*1.78,q[1]-this.fix[1])>this.gap){const o=this.out[this.out.length-1];if(o&&Math.hypot((q[0]-o[0])*1.78,q[1]-o[1])>this.gap)this.out=[];this.out.push(q);if(this.out.length>=3){this.fix=[0,1].map(i=>this.out.reduce((a,o)=>a+o[i],0)/this.out.length);this.n=3;this.out=[]}}
   else{this.out=[];this.n=Math.min(25,this.n+1);this.fix=this.fix.map((v,i)=>v+(q[i]-v)/this.n)}
   this.pos=this.pos?this.pos.map((v,i)=>v+(this.fix[i]-v)*.55):this.fix.slice();return this.pos.map(v=>clamp(v,0,1))}
 }
@@ -140,10 +142,10 @@ const net={busy:false,ev:[],p:null,msg:"",vol:null,sent:0};
 const lampName=()=>state==="err"?"err":state!=="run"?"watch":C.active?(hand?"hand":"on"):(hand?"offhand":"watch");
 async function pcSend(){
  if(net.busy||!toPc())return;
- const o={s:lampName(),k:!C.active?"":byEye()?(pose==="pinch"?"pinch":eye.ok&&ready()?"eye":""):pose};if("cal"in net){o.cal=net.cal;delete net.cal}if(net.p){o.p=net.p;net.p=null}if(net.ev.length)o.ev=net.ev.splice(0);if(net.msg){o.msg=net.msg;net.msg=""}if(net.vol!=null){o.vol=net.vol;net.vol=null}
+ const o={v:2,s:lampName(),k:!C.active?"":byEye()?(pose==="pinch"?"pinch":eye.ok&&ready()?"eye":""):pose};if("cal"in net){o.cal=net.cal;delete net.cal}if(net.p){o.p=net.p;net.p=null}if(net.ev.length)o.ev=net.ev.splice(0);if(net.msg){o.msg=net.msg;net.msg=""}if(net.vol!=null){o.vol=net.vol;net.vol=null}
  const now=performance.now();if(!o.p&&!o.ev&&!o.msg&&!("cal"in o)&&o.vol==null&&o.s+o.k===net.last&&now-net.sent<1000)return;
  net.busy=true;net.sent=now;net.last=o.s+o.k;
- try{const j=await post("?act=pc",JSON.stringify(o));if(o.cal)net.shown=!!j.shown;
+ try{const j=await post("?act=pc",JSON.stringify(o));if(o.cal)net.shown=!!j.shown;if(j.click)learn(j.click);
   if("copied"in j){if(j.copied)setClip({t:Date.now(),pc:1,p:o.ev.find(e=>e.t==="copy").p||undefined});net.msg=j.copied?"Copied. Move, then open your hand to paste it.":"Nothing to copy here"}
   if(j.pasted){net.msg="Pasted"}
  }catch(e){if(o.ev){msg.textContent="The PC did not do that: "+e.message;msg.style.display="block";clearTimeout(say.t);say.t=setTimeout(()=>msg.style.display="none",4000)}}
@@ -162,24 +164,29 @@ setInterval(()=>{if(up)pcSend()},1000);
 // ---- eyes: the phone camera and the PC webcam each make their own guess; the guesses are mixed, the more exact camera counting more
 const NEW=()=>({t:-1e9,at:null,blink:-1e9});
 const eye={M:{},phone:NEW(),web:NEW(),fix:new Fix(),at:null,ok:"",seen:-1e9,take:null,busy:false,stop:false,web_msg:""};
-try{const m=JSON.parse(localStorage.pdEyes||"{}");if(m.phone||m.web)eye.M=m}catch(e){}
-const saveEyes=()=>{try{localStorage.pdEyes=JSON.stringify(eye.M)}catch(e){}};
+try{const m=JSON.parse(localStorage.pdEyes2||"{}");if(m.phone||m.web)eye.M=m}catch(e){}
+const saveEyes=()=>{try{localStorage.pdEyes2=JSON.stringify(eye.M)}catch(e){}};
 const upright=()=>!vid||!vid.videoWidth||vid.videoHeight>=vid.videoWidth;
 const model=k=>{const m=eye.M[k];return m&&(k==="web"?C.web:m.up===upright())?m:null};       // the phone must be turned the way it was at calibration
 const ready=()=>!!(model("phone")||model("web"));
 const mix=(L,now)=>{                                                                        // L: {phone:[x,y], web:[x,y]}
- const g=Object.keys(L).map(k=>({p:L[k],e:Math.hypot(eye.M[k].err[0]*1.78,eye.M[k].err[1])})).sort((a,b)=>a.e-b.e);
- if(g.length===2&&Math.hypot((g[0].p[0]-g[1].p[0])*1.78,g[0].p[1]-g[1].p[1])>.45)g.pop();     // they disagree badly: trust the better one
- const w=g.map(q=>1/(q.e*q.e+.0006)),t=w.reduce((a,b)=>a+b,0);return[0,1].map(i=>g.reduce((a,q,n)=>a+q.p[i]*w[n],0)/t)};
+ const g=Object.keys(L).map(k=>({p:L[k],e:eye.M[k].err,q:Math.hypot(eye.M[k].err[0]*1.78,eye.M[k].err[1])})).sort((a,b)=>a.q-b.q);
+ if(g.length===2&&Math.hypot((g[0].p[0]-g[1].p[0])*1.78,g[0].p[1]-g[1].p[1])>.4)g.pop();      // they disagree badly: trust the better one
+ return[0,1].map(i=>{const w=g.map(q=>1/(q.e[i]*q.e[i]+.0004)),t=w.reduce((a,b)=>a+b,0);return g.reduce((a,q,n)=>a+q.p[i]*w[n],0)/t})};   // one camera can be better sideways, the other up and down
+const sane=p=>p[0]>-.35&&p[0]<1.35&&p[1]>-.45&&p[1]<1.45;                                     // far off the screen: you look elsewhere, or the camera reads you wrong
+// A click with the real mouse shows where you looked at that moment: use it to correct both cameras a little
+function learn(c){const t=performance.now();let n=0;if(eye.busy)return;
+ for(const k of["phone","web"]){const M=model(k),E=eye[k];if(!M||!E.at||t-E.t>400)continue;const d=[c[0]-E.at[0],c[1]-E.at[1]];if(Math.hypot(d[0]*1.78,d[1])>.45)continue;M.off=[0,1].map(i=>clamp(M.off[i]+.3*d[i],-.4,.4));n++}
+ if(n){eye.fix.reset();saveEyes()}}
 function eyeSeen(){const n=performance.now(),k=["phone","web"].filter(q=>n-eye[q].t<700).join("+");if(k!==eye.ok){eye.ok=k;tell()}}
 function look(k,f,t){
  const E=eye[k];E.t=eye.seen=t;eyeSeen();
  if(eye.take)return eye.take(k,f);
  const M=model(k);if(!M||!C.active||eye.busy)return;
- E.at=Gaze.at(M,f);
+ E.at=Gaze.at(M,f);if(!sane(E.at)){E.at=null;return}
  if(eng.dip||eng.pin&&!eng.pin.held)return;                                                  // do not move while clicking
  const L={};for(const q of["phone","web"])if(model(q)&&eye[q].at&&t-eye[q].t<250)L[q]=eye[q].at;
- eye.at=eye.fix.push(mix(L));net.p=eye.at;pcSend()}
+ if(!Object.keys(L).length)return;eye.fix.gap=clamp(eye.M.err?1.3*Math.hypot(eye.M.err[0]*1.78,eye.M.err[1]):.1,.1,.2);eye.at=eye.fix.push(mix(L));net.p=eye.at;pcSend()}
 function onFace(r,t){
  if(!r||!r.l)return eyeSeen();
  if(r.b.eyeBlinkLeft>.5||r.b.eyeBlinkRight>.5){eye.phone.blink=t;return}if(t-eye.phone.blink<120)return;     // a blink pulls the eyes away
@@ -189,42 +196,59 @@ const nap=ms=>new Promise(r=>setTimeout(r,ms));
 async function webLoop(live){let n=-1;while(live()){
  if(!byEye()||!C.web||!(C.active||eye.busy)||document.hidden){if(eye.web_msg){eye.web_msg="";tell()}await nap(400);continue}
  try{const j=await(await fetch(API+"?act=eyes",{cache:"no-store"})).json();if(j.msg!==eye.web_msg){eye.web_msg=j.msg||"";eye.web_need=!!j.need;tell()}
-  if(j.n!==n){n=j.n;if(j.f)look("web",j.f,performance.now())}await nap(j.on?45:1500)}catch(e){await nap(1500)}eyeSeen()}}
+  eye.info=j.info;if(j.n!==n){n=j.n;if(j.f)look("web",j.f,performance.now())}await nap(j.on?45:1500)}catch(e){await nap(1500)}eyeSeen()}}
 const showDot=async c=>{net.cal=c;for(let i=0;i<60;i++){pcSend();await nap(50);if(!("cal"in net)&&!net.busy)break}};
 const both=S=>["phone","web"].filter(k=>S[k].length);
-async function collect(ms,min){const S={phone:[],web:[]},most=()=>Math.max(S.phone.length,S.web.length);eye.take=(k,f)=>S[k].push(f);const t0=performance.now();
- while(performance.now()-t0<ms||(most()<min&&performance.now()-t0<ms+3000)){if(state!=="run"||eye.stop)break;await nap(50);if(!("cal"in net)&&performance.now()-net.sent>900){net.last="";pcSend()}}eye.take=null;return S}
+async function collect(ms,min){const S={phone:[],web:[]},most=()=>Math.max(S.phone.length,S.web.length),slow=()=>["phone","web"].some(k=>performance.now()-eye[k].t<900&&S[k].length<Math.min(min,7));eye.take=(k,f)=>S[k].push(f);const t0=performance.now();
+ while(performance.now()-t0<ms||(most()<min&&performance.now()-t0<ms+3000)||(slow()&&performance.now()-t0<ms+1500)){if(state!=="run"||eye.stop)break;await nap(50);if(!("cal"in net)&&performance.now()-net.sent>900){net.last="";pcSend()}}eye.take=null;return S}
 const calm=S=>{const md=i=>S.map(f=>f[i]).sort((a,b)=>a-b)[S.length>>1],m=S[0].map((_,i)=>md(i));return S.map(f=>[f.reduce((a,v,i)=>a+Math.abs(v-m[i])/Gaze.FLOOR[i],0),f]).sort((a,b)=>a[0]-b[0]).slice(0,Math.ceil(S.length*.75)).map(q=>q[1])};
 const mean=G=>[0,1].map(i=>G.reduce((q,g)=>q+g[i],0)/G.length);
-// About 45 seconds: 13 dots, then the middle dot while the head turns, then 4 dots to measure how well it works
+const LOST="I lost sight of your eyes too often. Put more light on your face and try again.";
+// About a minute: 13 dots (the unclear ones again), then the middle dot while the head turns, then 5 dots to measure how well it works
 async function calibrate(){
  if(eye.busy)return;if(state!=="run"||!byEye())throw new Error("Turn control on first.");
- eye.busy=true;eye.stop=false;const all={phone:[],web:[]},dots={phone:0,web:0};
- const need=(S,n)=>{if(eye.stop)throw new Error("Calibration stopped.");if(state!=="run")throw new Error("The camera stopped.");if(Math.max(S.phone.length,S.web.length)<n)throw new Error("I can't see your eyes well enough. Put more light on your face or move the camera closer.");return S};
+ eye.busy=true;eye.stop=false;const all={phone:[],web:[]};
+ const live=()=>{if(eye.stop)throw new Error("Calibration stopped.");if(state!=="run")throw new Error("The camera stopped.")};
+ const need=(S,n)=>{live();if(Math.max(S.phone.length,S.web.length)<n)throw new Error("I can't see your eyes well enough. Put more light on your face or move the camera closer.");return S};
+ const dot=async d=>{for(let i=0;i<3;i++){net.shown=false;await showDot({...d,dark:1});live();if(net.shown)return}throw new Error("The dots don't show on the PC screen. Close full-screen games or videos and try again.")};
+ const sees=k=>performance.now()-eye[k].t<600;
  try{
-  const hello={x:.5,y:.5,dark:1,msg:"Look at each blue dot until it moves. Sit comfortably and keep your head still."};
-  await showDot(hello);for(let i=0;i<4&&!net.shown;i++){await nap(1500);await showDot(hello)}
-  if(!net.shown)throw new Error("The PC could not show the dots.");
-  await nap(3000);
-  const P=[[.5,.5],[.06,.08],[.5,.08],[.94,.08],[.94,.5],[.94,.92],[.5,.92],[.06,.92],[.06,.5],[.28,.29],[.72,.29],[.72,.71],[.28,.71]];
-  for(let i=0;i<P.length;i++){const [x,y]=P[i];await showDot({x,y,dark:1});await nap(750);const S=need(await collect(900,8),6);for(const k of both(S))if(S[k].length>=6){dots[k]++;calm(S[k]).forEach(f=>all[k].push({f,x,y,g:"d"+i}))}}
-  await showDot({x:.5,y:.5,dark:1,msg:"Keep looking at this dot and slowly turn your head: left, right, up, down."});await nap(1200);
-  const H=need(await collect(8000,40),30);for(const k of both(H))H[k].forEach(f=>all[k].push({f,x:.5,y:.5,g:"head"}));
-  const M={},use=["phone","web"].filter(k=>dots[k]>=11&&H[k].length>=20);if(!use.length)throw new Error("I lost sight of your eyes too often. Put more light on your face and try again.");
+  // first: which cameras see your eyes? Said on the PC screen, so you can fix it while you sit there
+  let both0=0,t0=performance.now(),said="",tries=0;
+  for(;;){live();const p=sees("phone"),w=sees("web"),t=performance.now()-t0,m=(C.web?"Webcam: "+(w?"sees your eyes":"looking for your eyes…")+"\n":"")+"Phone: "+(p?"sees your eyes":"can't see your eyes. Tilt it until your face is in its picture.");
+   if(m!==said||!net.shown){net.shown=false;await showDot({x:.5,y:.5,dark:1,msg:m});if(net.shown)said=m;else if(++tries>4)throw new Error("The dots don't show on the PC screen. Close full-screen games or videos and try again.")}
+   if(p&&(w||!C.web)){if(!both0)both0=t;if(t-both0>1200)break}else both0=0;
+   if(t>15000&&(p||w))break;if(t>30000)throw new Error("Neither camera can see your eyes. Put light on your face, not behind you.");await nap(150)}
+  await dot({x:.5,y:.5,msg:"Look at the middle of each blue dot until it moves.\nSit the way you normally do and keep your head still."});await nap(3200);
+  const P=[[.5,.5],[.05,.07],[.5,.07],[.95,.07],[.95,.5],[.95,.93],[.5,.93],[.05,.93],[.05,.5],[.28,.29],[.72,.29],[.72,.71],[.28,.71]];
+  const take=async i=>{const [x,y]=P[i];await dot({x,y});await nap(800);const S=need(await collect(1100,10),6);for(const k of both(S))if(S[k].length>=5){all[k]=all[k].filter(s=>s.g!=="d"+i);calm(S[k]).forEach(f=>all[k].push({f,x,y,g:"d"+i}))}};
+  for(let i=0;i<P.length;i++)await take(i);
+  const dots=k=>new Set(all[k].filter(s=>s.g!=="head").map(s=>s.g)).size;
+  // dots that do not fit the rest (you blinked or looked away) come back once
+  const odd={};for(const k of["phone","web"])if(dots(k)>=10)for(const [g,e] of Object.entries(Gaze.miss(all[k])))odd[g]=Math.min(odd[g]??9,e);
+  for(const [g] of Object.entries(odd).filter(q=>q[1]>.14).sort((a,b)=>b[1]-a[1]).slice(0,4))await take(+g.slice(1));
+  await dot({x:.5,y:.5,msg:"Keep looking at this dot and slowly turn your head:\nleft, right, up, down."});await nap(1200);
+  const H=need(await collect(8000,40),20);for(const k of both(H))H[k].forEach(f=>all[k].push({f,x:.5,y:.5,g:"head"}));
+  const M={},use=["phone","web"].filter(k=>dots(k)>=10&&H[k].length>=12);if(!use.length)throw new Error(LOST);
   for(const k of use)M[k]=Gaze.fit(all[k]);
-  await showDot({x:.5,y:.5,dark:1,msg:"Almost done. Look at the dots again."});await nap(1500);
+  await dot({x:.5,y:.5,msg:"Almost done. Look at the last dots."});await nap(1500);
   const E={phone:[],web:[]},seen=[];
-  for(const [x,y] of [[.2,.2],[.8,.35],[.35,.8],[.65,.6]]){await showDot({x,y,dark:1});await nap(750);const S=need(await collect(800,8),5),g={};for(const k of use)if(S[k].length>=4){g[k]=mean(calm(S[k]).map(f=>Gaze.at(M[k],f)));E[k].push([g[k][0]-x,g[k][1]-y])}seen.push([g,x,y])}
-  const avg=L=>[0,1].map(i=>L.reduce((a,e)=>a+Math.abs(e[i]),0)/L.length);
-  for(const k of use){if(E[k].length<3){delete M[k];continue}M[k].err=avg(E[k])}if(!M.phone&&!M.web)throw new Error("I lost sight of your eyes too often. Put more light on your face and try again.");
-  if(M.phone)M.phone.up=upright();eye.M=M;
-  M.err=avg(seen.map(([g,x,y])=>{const L={};for(const k in g)if(M[k])L[k]=g[k];if(!Object.keys(L).length)return null;const p=mix(L);return[p[0]-x,p[1]-y]}).filter(Boolean));M.t=Date.now();
+  for(const [n,[x,y]] of [[.2,.2],[.8,.35],[.35,.8],[.65,.6],[.85,.85]].entries()){await dot({x,y});await nap(800);const S=need(await collect(900,8),5),g={};for(const k of use)if(S[k].length>=4){const Q=calm(S[k]);g[k]=mean(Q.map(f=>Gaze.at(M[k],f)));E[k].push([g[k][0]-x,g[k][1]-y]);Q.forEach(f=>all[k].push({f,x,y,g:"v"+n}))}seen.push([g,x,y])}
+  const avg=L=>[0,1].map(i=>L.reduce((a,e)=>a+Math.abs(e[i]),0)/L.length),size=e=>Math.hypot(e[0]*1.78,e[1]);
+  for(const k of use){if(E[k].length<4){delete M[k];continue}M[k].err=avg(E[k])}
+  let ks=use.filter(k=>M[k]).sort((a,b)=>size(M[a].err)-size(M[b].err));if(!ks.length)throw new Error(LOST);
+  if(ks[1]&&size(M[ks[1]].err)>Math.max(.12,2.5*size(M[ks[0]].err)))delete M[ks.pop()];              // this camera would only make it worse
+  const old=eye.M;eye.M=M;M.err=avg(seen.map(([g,x,y])=>{const L={};for(const k of ks)if(g[k])L[k]=g[k];if(!Object.keys(L).length)return null;const p=mix(L);return[p[0]-x,p[1]-y]}).filter(Boolean));
+  if(!(size(M.err)<.3)){eye.M=old;throw new Error("That was not exact enough to steer the mouse (about "+Math.round(size(M.err)*100)+"% of the screen height off). Put more light on your face, sit closer and try again.")}
+  for(const k of ks){const e=M[k].err;M[k]=Gaze.fit(all[k]);M[k].err=e}                               // the check dots make the final result better too
+  if(M.phone)M.phone.up=upright();M.t=Date.now();
   for(const q of["phone","web"])eye[q].at=null;eye.fix.reset();saveEyes();return M
- }finally{eye.busy=false;eye.take=null;await showDot(null);tell()}}
+ }catch(e){eye.said=e.message;throw e}
+ finally{eye.busy=false;eye.take=null;await showDot(null);if(eye.said){net.msg=eye.said;eye.said="";pcSend()}tell()}}
 // Each time control is switched on: one look at a dot corrects the drift since the last time (you sit a little differently)
 async function recenter(){
  if(eye.busy||!byEye()||!ready())return;eye.busy=true;eye.stop=false;
- try{await showDot({x:.5,y:.5,msg:"Look at the dot"});await nap(700);const S=await collect(900,8);let good=0;
+ try{await showDot({x:.5,y:.5,msg:"Look at the dot"});await nap(700);const S=net.shown?await collect(900,8):{phone:[],web:[]};let good=0;
   for(const k of both(S)){const M=model(k);if(!M||S[k].length<5)continue;const G=calm(S[k]).map(f=>Gaze.at(M,f)),a=mean(G),sd=Math.sqrt(G.reduce((q,g)=>q+(g[0]-a[0])**2+(g[1]-a[1])**2,0)/G.length);
    if(sd<.12&&Math.hypot(a[0]-.5,a[1]-.5)<.45){M.off=[M.off[0]+.5-a[0],M.off[1]+.5-a[1]];good++}}
   if(good)saveEyes();else if(!eye.stop)net.msg="I can't find your eyes. Calibrate again on the phone if the pointer is off.";
@@ -412,7 +436,7 @@ function fail(e){
  if(again){const r=run;setTimeout(()=>{if(r===run)start()},again)}}
 document.addEventListener("visibilitychange",()=>{if(C.on)document.hidden?stop():start()});
 addEventListener("pagehide",stop);addEventListener("pageshow",e=>{if(e.persisted&&C.on)start()});
-const api=window.PDHand={Engine,cfg:C,onframe:null,watch:f=>{cbs.push(f);f(api.status())},calibrate,stopCal:()=>{eye.stop=true},Gaze,Fix,status:()=>({state,err,hand,pose,eyes:eye.ok,cal:eye.M.err?{err:eye.M.err,phone:!!eye.M.phone,web:!!eye.M.web,fits:ready()}:null,webMsg:eye.web_msg,webNeed:!!eye.web_need,byEye:byEye(),busy:eye.busy,active:C.active,on:C.on}),
+const api=window.PDHand={Engine,cfg:C,onframe:null,watch:f=>{cbs.push(f);f(api.status())},calibrate,stopCal:()=>{eye.stop=true},Gaze,Fix,status:()=>({state,err,hand,pose,eyes:eye.ok,cal:eye.M.err?{err:eye.M.err,phone:!!eye.M.phone,web:!!eye.M.web,fits:ready()}:null,webMsg:eye.web_msg,webNeed:!!eye.web_need,webInfo:eye.info||null,face:performance.now()-eye.phone.t<1500,byEye:byEye(),busy:eye.busy,active:C.active,on:C.on}),
  set(o){const pc=toPc(),cam=o.cam&&o.cam!==C.cam,on="on"in o&&o.on!==C.on;Object.assign(C,o);save();const how=o.ptr||o.target;if(on||cam||how){if(on&&C.on)C.active=true;save();C.on?start():stop()}eng.cut=C.target==="pc"?.7:1.1;if(pc&&!toPc())navigator.sendBeacon(API+"?act=pc",JSON.stringify({s:"",k:""}));paint();tell()}};eng.cut=C.target==="pc"?.7:1.1;
 if(C.on){if(document.body)start();else document.addEventListener("DOMContentLoaded",start)}
 })();

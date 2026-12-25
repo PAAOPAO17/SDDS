@@ -29,7 +29,7 @@ FILES = {"vision.js": ("package/vision_bundle.cjs", "text/javascript"),
 MAX = 60 * 1024 * 1024
 # this file is re-read on every call, so the download state lives outside it
 S = sys.modules.setdefault("_pd_handcontrol_state", types.SimpleNamespace(lock=threading.Lock(), pc=threading.Lock()))
-for _k, _v in dict(busy=False, done=0, error="", ov=None, ov_t=0.0, tap=(0.0, 0, 0), put=None, rest=0.0, cam=None, cam_t=0.0, cam_no=0.0, eyes={}, n=0, cam_msg="", pip="", src=None).items():
+for _k, _v in dict(busy=False, done=0, error="", ov=None, ov_t=0.0, tap=(0.0, 0, 0), put=None, rest=0.0, cam=None, cam_t=0.0, cam_no=0.0, eyes={}, n=0, cam_msg="", pip="", src=None, dot=None, info=None).items():
     if not hasattr(S, _k): setattr(S, _k, _v)
 
 def _fresh():
@@ -191,6 +191,10 @@ class Win:
     def move(self, x, y): self.u.SetCursorPos(x, y); S.put = self.pos()
     def pos(self):
         p = self.w.POINT(); self.u.GetCursorPos(self.c.byref(p)); return p.x, p.y
+    def at(self):
+        x, y = self.pos(); W, H = self.u.GetSystemMetrics(0), self.u.GetSystemMetrics(1)
+        return [x / W, y / H] if 0 <= x < W and 0 <= y < H else None
+    def pressed(self): return bool(self.u.GetAsyncKeyState(1) & 1)      # left button pressed since the last call
     def click(self, right=False):
         for f in ((8, 16) if right else (2, 4)): self.u.mouse_event(f, 0, 0, 0, 0)
     def wheel(self, d): self.u.mouse_event(0x800, 0, 0, int(d) & 0xFFFFFFFF, 0)
@@ -250,14 +254,18 @@ def _pc_event(w, e):
     if t == "paste": w.move(x, y); w.click(); time.sleep(0.2); w.key(0x11, 0x56); return {"pasted": True}
 
 def _pc(b):
+    if b.get("v") != 2: b = {"s": b.get("s", ""), "msg": "Hand control was updated. Close and reopen its page on the phone, then calibrate."}      # a page from before the update must not steer the mouse
     out = {"ok": True}
     with S.pc:
+        if b.get("cal"): S.dot = None
         _overlay({k: b[k] for k in ("s", "k", "msg", "vol", "cal") if k in b} | ({"tap": 1} if any(e.get("t") in ("tap", "rtap") for e in b.get("ev", [])) else {}))
         if b.get("p") or b.get("ev"):
-            w = Win()
+            w = Win(); mine = w.pressed()
             for e in b.get("ev", [])[:20]: out.update(_pc_event(w, e) or {})
             if b.get("p") and not b.get("ev") and not _mouse_in_use(w): w.move(*w.px(b["p"]))
-        if b.get("cal"): out["shown"] = S.ov is not None and S.ov.poll() is None
+            if mine and time.time() < S.rest and not b.get("ev"): out["click"] = w.at()      # a click with the real mouse: the eyes were almost surely on that spot
+            if b.get("ev"): w.pressed()
+        if b.get("cal"): out["shown"] = _dot_shown(b["cal"])
     return out
 
 def _mouse_in_use(w):
@@ -265,6 +273,20 @@ def _mouse_in_use(w):
     x, y = w.pos(); now = time.time()
     if S.put and abs(x - S.put[0]) + abs(y - S.put[1]) > 8: S.rest = now + 1.5; S.put = (x, y)
     return now < S.rest
+
+def _overlay_read(p, S):
+    for line in p.stdout:
+        try: S.dot = json.loads(line)
+        except ValueError: pass
+
+def _dot_shown(c):
+    """True once the drawing program has seen its own dot on the screen: a calibration without visible dots would teach nonsense."""
+    end = time.time() + 1.2
+    while time.time() < end:
+        d = S.dot
+        if d and d.get("x") == c.get("x") and d.get("y") == c.get("y"): return bool(d.get("ok"))
+        time.sleep(0.02)
+    return False
 
 def _overlay(m):
     """Send one change to the drawing process; start it when it is not there. Without it everything else still works."""
@@ -274,9 +296,10 @@ def _overlay(m):
         if not m.get("s") or time.time() - S.ov_t < 5: return
         S.ov_t = time.time()
         exe = sys.executable
-        try: p = S.ov = subprocess.Popen([exe, str(Path(__file__).resolve()), "--overlay"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=open(ROOT / "cache" / "handcontrol-overlay.log", "ab"),
+        try: p = S.ov = subprocess.Popen([exe, str(Path(__file__).resolve()), "--overlay"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except OSError: S.ov = None; return
+        threading.Thread(target=_overlay_read, args=(p, S), daemon=True).start()
     try: p.stdin.write((json.dumps(m) + "\n").encode()); p.stdin.flush()
     except OSError: S.ov = None
 
@@ -284,14 +307,12 @@ def _draw():
     """The light in the top right corner, a ring around the mouse pointer while the hand points, and short messages. Clicks go straight through all of it."""
     import queue, tkinter as tk
     win = os.name == "nt"
-    log = lambda *a: print(time.strftime("%H:%M:%S"), *a, file=sys.stderr, flush=True)
-    log("start", sys.executable, sys.stdin)
     if win:
         import ctypes
         try: ctypes.windll.user32.SetProcessDPIAware()
         except Exception: pass
     KEY = "#010203"
-    root = tk.Tk(); root.withdraw(); log("tk", root.tk.call("info", "patchlevel"), root.winfo_screenwidth(), root.winfo_screenheight())
+    root = tk.Tk(); root.withdraw()
     W, H = root.winfo_screenwidth(), root.winfo_screenheight(); z = max(1.0, H / 1080)
     def pane(w, h):
         t = tk.Toplevel(root); t.withdraw(); t.overrideredirect(True); t.attributes("-topmost", True)
@@ -317,13 +338,28 @@ def _draw():
     ct = tk.Toplevel(root); ct.withdraw(); ct.overrideredirect(True); ct.attributes("-topmost", True); ct.geometry(f"{W}x{H}+0+0")
     if win: ct.attributes("-transparentcolor", KEY)
     cc = tk.Canvas(ct, width=W, height=H, bg=KEY, highlightthickness=0, bd=0); cc.pack()
+    def seen(c, x, y, i):
+        """Look at the real screen: is the dot there?"""
+        if st["cal"] is not c: return
+        try:
+            from PIL import ImageGrab
+            q = ImageGrab.grab(bbox=(x, y, x + 1, y + 1)).convert("RGB").getpixel((0, 0)); ok = sum(abs(a - b) for a, b in zip(q, (47, 139, 255))) < 120
+        except Exception: ok = True      # the screen can't be read here
+        if not ok and i < 5: ct.lift(); return root.after(120, seen, c, x, y, i + 1)
+        try: print(json.dumps({"x": c["x"], "y": c["y"], "ok": ok}), flush=True)
+        except OSError: pass
     def target(c):
         """Eye calibration: a dot to look at, on a dark screen or straight over the desktop."""
         st["cal"] = c; cc.delete("all")
         if not c: return show(ct, False)
         cc.config(bg="#0b0d14" if c.get("dark") else KEY)
-        x, y, n = c["x"] * W, c["y"] * H, 26 * z
-        cc.create_oval(x - n, y - n, x + n, y + n, fill="#2f8bff", outline="#ffffff", width=3); cc.create_oval(x - 5, y - 5, x + 5, y + 5, fill="#ffffff", outline="")
+        x, y = c["x"] * W, c["y"] * H
+        big = cc.create_oval(0, 0, 1, 1, fill="#2f8bff", outline="#ffffff", width=3); cc.create_oval(x - 4, y - 4, x + 4, y + 4, fill="#ffffff", outline="")
+        def shrink(i=0):                 # it lands big and closes in on its middle: that pulls the eyes to the exact spot
+            if st["cal"] is not c: return
+            n = (42 - 26 * i / 14) * z; cc.coords(big, x - n, y - n, x + n, y + n)
+            if i < 14: root.after(40, shrink, i + 1)
+        shrink(); root.after(150, seen, c, int(x) + 9, int(y), 0)
         if c.get("msg"):
             ty = H * .62 if c["y"] < .6 else H * .36
             if not c.get("dark"): cc.create_rectangle(W / 2 - 330 * z, ty - 34 * z, W / 2 + 330 * z, ty + 34 * z, fill="#10131c", outline="#2f8bff", width=2)
@@ -366,20 +402,7 @@ def _draw():
         show(rt, on)
         if now > st["msg"]: show(bt, False)
         root.after(16 if on else 60, step)
-    def probe():
-        out = []
-        for n, t in (("light", lt), ("ring", rt), ("cal", ct)):
-            hw = int(t.wm_frame(), 16); i = t.winfo_id(); u = ctypes.windll.user32
-            g = lambda h: hex(u.GetWindowLongW(ctypes.c_void_p(h), -20) & 0xffffffff) + "/" + hex(u.GetWindowLongW(ctypes.c_void_p(h), -16) & 0xffffffff)
-            out.append((n, t.state(), t.winfo_geometry(), hex(hw), g(hw), hex(i), g(i), "vis", u.IsWindowVisible(ctypes.c_void_p(hw))))
-        log("probe", st, out)
-        try:
-            from PIL import ImageGrab
-            im = ImageGrab.grab(); log("size", im.size, "light px", im.getpixel((lt.winfo_x() + (d + 8) // 2, lt.winfo_y() + (d + 8) // 2)), "cal px", im.getpixel((int(st["cal"]["x"] * W) + 12, int(st["cal"]["y"] * H))) if st["cal"] else None)
-        except Exception as e: log("grab", repr(e))
-        root.after(1500, probe)
-    if win: root.after(1500, probe)
-    step(); log("loop"); root.mainloop(); log("end")
+    step(); root.mainloop()
 
 # ---------------------------------------------------------------- eyes through the PC webcam (its own process, so the server stays quick)
 VIRTUAL = re.compile(r"obs|virtual|droidcam|iriun|camo|epoccam|ivcam", re.I)      # these carry the phone's or OBS's picture, not a webcam's
@@ -406,7 +429,7 @@ def _eyes():
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=flags)
                 threading.Thread(target=_eyes_read, args=(S.cam, S), daemon=True).start()
     e = S.eyes if now - S.eyes.get("t", 0) < 0.5 else {}
-    return {"on": S.cam is not None and S.cam.poll() is None, "n": S.n, "f": e.get("f"), "msg": S.cam_msg}
+    return {"on": S.cam is not None and S.cam.poll() is None, "n": S.n, "f": e.get("f"), "msg": S.cam_msg, "info": S.info}
 
 def _eyes_read(p, S):
     threading.Thread(target=_eyes_stop, args=(p, S), daemon=True).start()
@@ -414,6 +437,7 @@ def _eyes_read(p, S):
         try: m = json.loads(line)
         except ValueError: continue
         if "msg" in m: S.cam_msg = m["msg"]
+        elif "info" in m: S.info = m["info"]
         else: S.n += 1; S.eyes = {"f": m.get("f"), "t": time.time()}
 
 def _eyes_stop(p, S):
@@ -449,7 +473,7 @@ def _measure(l, b, m, W, H):
 
 def _watch_eyes(model, source=None):
     say = lambda **o: print(json.dumps(o), flush=True)
-    import cv2, mediapipe as mp
+    import cv2, numpy as np, mediapipe as mp
     from mediapipe.tasks import python as mpp
     from mediapipe.tasks.python import vision
     cv2.setNumThreads(1)
@@ -468,7 +492,7 @@ def _watch_eyes(model, source=None):
     lm = vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(base_options=mpp.BaseOptions(model_asset_buffer=Path(model).read_bytes()), running_mode=vision.RunningMode.VIDEO,
          num_faces=1, output_face_blendshapes=True, output_facial_transformation_matrixes=True))
     threading.Thread(target=lambda: (sys.stdin.read(), os._exit(0)), daemon=True).start()      # nobody asks any more: free the camera
-    say(msg=""); t0, ms, blink, bad, nxt = time.time(), 0, 0.0, 0, 0.0
+    say(msg=""); t0, ms, blink, bad, nxt = time.time(), 0, 0.0, 0, 0.0; gm = 1.0; cnt = 0; since = t0
     while True:
         ok, f = cap.read()
         if not ok:
@@ -478,7 +502,13 @@ def _watch_eyes(model, source=None):
             time.sleep(0.03); continue
         bad, now = 0, time.time()
         if now < nxt: continue
-        nxt = now + 0.045; H, W = f.shape[:2]; ms = max(ms + 1, int((now - t0) * 1000))
+        nxt = now + 0.03; H, W = f.shape[:2]; ms = max(ms + 1, int((now - t0) * 1000))
+        light = float(f[::16, ::16].mean()); cnt += 1
+        if now - since > 2: say(info={"fps": round(cnt / (now - since), 1), "w": W, "h": H, "light": round(light)}); cnt = 0; since = now
+        if light < 95:                   # dim room: brighten the shadows so the eyes stand out
+            gm = 0.8 * gm + 0.2 * max(0.4, min(1.0, math.log(0.42) / math.log(max(light, 8.0) / 255)))
+            f = cv2.LUT(f, (((np.arange(256) / 255.0) ** round(gm, 2)) * 255).astype("uint8"))
+        else: gm = 1.0
         r = lm.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB)), ms)
         if not r.face_landmarks: say(f=None); continue
         b = {c.category_name: c.score for c in r.face_blendshapes[0]}
