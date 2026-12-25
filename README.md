@@ -47,20 +47,32 @@ Add each in Studio > Features > Add file...
 | `Volume-feature.zip` | Volume slider and knob tile on Controls |
 | `Voicemod-feature.zip` | Voicemod voices and soundboard (needs your Voicemod client key) |
 | `Second-monitor-feature.zip` | Show the PC screen / a second monitor on the phone |
-| `Hand-control-feature.zip` | Control the PC with hand gestures in front of the phone camera (see below) |
+| `Hand-control-feature.zip` | Move the PC mouse with your eyes and click with hand signs (see below) |
 
 Only add files you trust. They run on your PC with your rights.
 
-### Hand control
+### Eye + hand control
 
-Open **Hand control** on the Controls page and switch it on. The first time, the PC downloads the hand tracking files (about 27 MB); after that it works offline. Switching it on also adds one line to your own `theme.js` (the old file is kept in `backup`). The camera picture stays on the phone. Your hand controls the **PC**; Settings on that page can switch it to the phone screen instead.
+Your **eyes** move the mouse pointer on the PC. Your **hand** only acts: click, right click, copy, paste and so on.
 
-- **Light in the top right corner of the PC screen and the phone:** yellow = on, blue = it sees your hand, grey ring = switched off with the off sign but still watching for the on sign, red = there is a problem (open Hand control to read it).
+**Set up**
+
+1. Stand the phone upright right under the PC screen, front camera facing you, at the distance where you normally sit. Do not move it after calibrating. Light should fall on your face, not come from behind you.
+2. Open **Eye + hand control** on the Controls page and switch it on. The first time, the PC downloads the tracking files (about 31 MB); after that it works offline. Switching it on also adds one line to your own `theme.js` (the old file is kept in `backup`).
+3. **PC webcam helps too** uses the webcam together with the phone camera. If it shows **Install**, press it once. Another program that uses the webcam, such as Gesture volume, cannot run at the same time.
+4. Press **Calibrate** and look at each blue dot on the PC screen until it moves (about 45 seconds). When it asks, keep looking at the dot and turn your head slowly.
+
+After that, a dot appears for a second each time you switch control on. Look at it: that corrects for how you sit today. Calibrate again when you move the phone or the webcam.
+
+**What to expect:** normal cameras cannot aim as exactly as a mouse. Expect the pointer to land a few centimetres from where you look, so big buttons, pictures and windows work and small buttons often do not. The real mouse always wins: nudge it to the right spot and the hand click lands there.
+
+- **Light in the top right corner of the PC screen and the phone:** yellow = on, blue = it sees your hand, grey ring = switched off with the off sign but still watching for the on sign, red = there is a problem (open the page to read it).
 - **On / off:** hold the 🖖 sign for on, the 🤟 sign for off, about half a second. **Swap** exchanges them.
-- **Gestures:** point = pointer, dip your finger or pinch quickly = click (twice = double click), wave an open hand = next / previous (arrow keys), two fingers up = scroll, 🤙 (thumb and little finger out) and lean right or left = volume up or down, pinch and hold on a picture = copy, close your hand and open it = paste.
-- **Copy** works on pictures in a browser, files in a folder, and any program that copies with Ctrl+C. **Paste** clicks the spot you point at and presses Ctrl+V.
-- The phone app needs camera access: use an app built from the current `PhoneDeck-Phone/` source.
-- The phone camera can do one job at a time: hand control pauses while Phone webcam is running.
+- **Gestures:** one finger up and dip it, or a quick pinch = click (twice = double click), two fingers up and dip both = right click, pinch and hold = copy, close your hand and open it = paste, wave an open hand = next / previous (arrow keys), two fingers up and move = scroll, 🤙 (thumb and little finger out) and lean right or left = volume up or down.
+- **Copy** works on pictures in a browser, files in a folder, and any program that copies with Ctrl+C. **Paste** clicks the spot you look at and presses Ctrl+V.
+- Settings on the page can let your finger move the pointer instead of your eyes, or control the phone screen instead of the PC.
+- Camera pictures stay on your phone and PC. The phone app needs camera access: use an app built from the current `PhoneDeck-Phone/` source.
+- The phone camera can do one job at a time: this pauses while Phone webcam is running.
 
 ## 5. Run as administrator (optional)
 
@@ -142,5 +154,5 @@ Drop one of these into Studio > Features:
 | ⌨️ | Keyboard lights | package | On |
 | 🩺 | Lyric doctor | package | On |
 | 📷 | Phone webcam | package | On |
-| ✋ | Hand control | package | On |
+| 👁️ | Eye + hand control | package | On |
 <!-- FEATURES:END -->

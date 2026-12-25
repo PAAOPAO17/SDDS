@@ -320,8 +320,8 @@
     {
       "id": "pkg-handcontrol",
       "page": "Controls",
-      "label": "Hand control",
-      "icon": "✋",
+      "label": "Eye + hand control",
+      "icon": "👁️",
       "color": "#2f8bff",
       "feature": "pkg:handcontrol",
       "action": {

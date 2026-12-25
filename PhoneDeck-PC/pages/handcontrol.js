@@ -1,9 +1,10 @@
-// Hand control: the phone camera watches your hand and turns it into a pointer, taps, swipes, scrolling, volume, copy and paste, on the PC (default) or on the phone.
+// Eye + hand control: the phone camera follows your eyes to move the PC mouse pointer, and your hand to click, right-click, swipe, scroll, change the volume, copy and paste.
+// Settings can hand the pointer to a finger instead, or control the phone screen (finger only).
 // Tracking runs on the phone; the camera picture is never sent anywhere, only the finished gestures go to the PC. Loaded by theme.js on every page while it is switched on.
 (function(){
 if(window.PDHand)return;
 const API="/api/x/handcontrol",PATH=location.pathname,root=document.documentElement;
-const C=Object.assign({on:false,active:true,target:"pc",cam:"user",onSign:"vulcan",speed:1},(()=>{try{return JSON.parse(localStorage.pdHand||"{}")}catch(e){return{}}})());
+const C=Object.assign({on:false,active:true,target:"pc",ptr:"eyes",web:true,cam:"user",onSign:"vulcan",speed:1},(()=>{try{return JSON.parse(localStorage.pdHand||"{}")}catch(e){return{}}})());
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 // ------------------------------------------------------------------ 1. from 21 hand points to gestures (no page access in here)
@@ -49,15 +50,15 @@ class Engine{
    const c=this.cut+5*Math.hypot(f.v[0],f.v[1]);f.x=[f.x[0]+a(c)*(q[0]-f.x[0]),f.x[1]+a(c)*(q[1]-f.x[1])]}
   const back=ms=>{let r=this.hist[0];for(const h of this.hist)if(h[0]<=t-ms)r=h;return r?[r[1],r[2]]:this.pos||q};
 
-  // touch: the pointing finger dips and comes back. The pointer stays where it was before the dip.
-  const len=d2(5,8)/P2;
+  // click: the pointing finger dips and comes back; two fingers dipping together = right click. The pointer stays where it was before the dip.
+  const two=(this.dip?this.dip.k:raw)==="two",len=(two?(d2(5,8)+d2(9,12))/2:d2(5,8))/P2;if(!this.dip&&this.baseK!==raw&&(raw==="point"||raw==="two")){this.baseK=raw;this.base=0}
   if(!this.dip){
-   if(this.pose==="point"&&raw==="point"&&t-this.poseT>150&&this.base&&len<TUNE.dip*this.base)this.dip={t,at:back(120),x:palm[0],y:palm[1]};
-   else if(raw==="point")this.base+=(len-this.base)*(this.base?(len>this.base?.5:.06):1);
+   if((this.pose==="point"||this.pose==="two")&&(raw===this.pose||raw==="point"&&this.pose==="two"||raw==="fist"||raw==="")&&t-this.poseT>150&&this.base&&len<TUNE.dip*this.base)this.dip={t,k:this.pose,at:back(120),x:palm[0],y:palm[1]};
+   else if(raw==="point"||raw==="two")this.base+=(len-this.base)*(this.base?(len>this.base?.5:.06):1);
    else if(raw!=="fist")this.base=0}
   else{const D=this.dip;
-   if(raw==="pinch"||raw==="open"||raw==="two"||t-D.t>TUNE.tapMax||Math.hypot(palm[0]-D.x,palm[1]-D.y)>.6){this.dip=null;this.base=0;if(raw!=="pinch")this.f=null}
-   else if(raw==="point"&&len>.9*this.base){this.dip=null;this.f={x:D.at.slice(),v:[0,0]};this.pos=D.at;if(t-D.t>=50)this.emit("tap",D.at)}}
+   if(raw==="pinch"||raw==="open"||D.k==="point"&&raw==="two"||t-D.t>TUNE.tapMax||Math.hypot(palm[0]-D.x,palm[1]-D.y)>.6){this.dip=null;this.base=0;if(raw!=="pinch")this.f=null}
+   else if(raw===D.k&&len>.9*this.base){this.dip=null;this.f={x:D.at.slice(),v:[0,0]};this.pos=D.at;if(t-D.t>=50)this.emit(D.k==="two"?"rtap":"tap",D.at)}}
   if(this.dip)this.pos=this.dip.at;else if(this.f)this.pos=[clamp(this.f.x[0],0,1),clamp(this.f.x[1],0,1)];
   if(!this.dip){this.hist.push([t,...this.pos]);while(t-this.hist[0][0]>400)this.hist.shift()}
 
@@ -83,8 +84,8 @@ class Engine{
    this.arm=false;this.slow=0;this.sy=null}
 
   // scroll: two fingers up, the page follows them
-  if(this.pose==="two"&&raw==="two"){const y=p[9].y/(2*rng);if(this.sy!=null&&t-this.poseT>90){const m=y-this.sy;if(Math.abs(m)>.0015)this.emit("scroll",m)}this.sy=y}
-  else{if(this.sy!=null)this.emit("scrollend");this.sy=null}
+  if(this.pose==="two"&&raw==="two"&&!this.dip){const y=p[9].y/(2*rng);if(this.sy==null||t-this.poseT<=90){this.sy=this.sy0=y;this.sOn=false}else if(this.sOn||Math.abs(y-this.sy0)>.04){this.sOn=true;const m=y-this.sy;if(Math.abs(m)>.0015)this.emit("scroll",m);this.sy=y}else this.sy=y}
+  else{if(this.sy!=null&&this.sOn)this.emit("scrollend");this.sy=null}
 
   // volume: thumb and little finger out, then lean the hand like turning a knob. Upright again = stop.
   if(raw==="call"){const an=Math.atan2(p[9].y-p[0].y,(p[9].x-p[0].x)*asp);
@@ -98,29 +99,136 @@ class Engine{
   this.emit("move",this.pos,this.pose)}
 }
 
+// ------------------------------------------------------------------ from a face to a point on the screen (no page access in here)
+const Gaze={
+ // what the pointer is worked out from: where each iris sits between the corners of its eye, how the eyes look, and how the head is turned and placed
+ features(l,b,m){
+  const eye=(a,c,i,u,d)=>{const dx=l[c].x-l[a].x,dy=l[c].y-l[a].y,w2=dx*dx+dy*dy||1e-9,px=l[i].x-(l[a].x+l[c].x)/2,py=l[i].y-(l[a].y+l[c].y)/2;return[(px*dx+py*dy)/w2,(py*dx-px*dy)/w2,Math.hypot(l[u].x-l[d].x,l[u].y-l[d].y)/Math.sqrt(w2)]};
+  const A=eye(0,1,8,2,3),B=eye(4,5,9,6,7),z=Math.abs(m[14])||1;
+  return[A[0],B[0],A[1],B[1],(A[2]+B[2])/2,(b.eyeLookOutLeft-b.eyeLookInLeft+b.eyeLookInRight-b.eyeLookOutRight)/2,(b.eyeLookUpLeft+b.eyeLookUpRight-b.eyeLookDownLeft-b.eyeLookDownRight)/2,
+   Math.atan2(m[8],m[10]),Math.asin(clamp(-m[9],-1,1)),Math.atan2(m[1],m[5]),m[12]/z,m[13]/z,Math.log(z)]},
+ FLOOR:[.03,.03,.015,.015,.03,.1,.1,.08,.08,.08,.04,.04,.1],
+ row(M,f){const z=f.map((v,i)=>clamp((v-M.mu[i])/M.sd[i],-6,6)),h=(z[0]+z[1])/2,v=(z[2]+z[3])/2;return[1,...z,h*h/2,v*v/2,h*v/2]},
+ solve(X,Y,W,lam){const n=X[0].length,A=Array.from({length:n},()=>new Float64Array(n+2));let tw=0;
+  X.forEach((x,k)=>{const w=W[k];tw+=w;for(let i=0;i<n;i++){const xi=x[i]*w;for(let j=0;j<n;j++)A[i][j]+=xi*x[j];A[i][n]+=xi*Y[k][0];A[i][n+1]+=xi*Y[k][1]}});
+  for(let i=1;i<n;i++)A[i][i]+=lam*tw;
+  for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];const d=A[i][i]||1e-12;for(let r=0;r<n;r++)if(r!==i){const q=A[r][i]/d;if(q)for(let c=i;c<n+2;c++)A[r][c]-=q*A[i][c]}}
+  return[0,1].map(k=>A.map((r,i)=>r[n+k]/(r[i]||1e-12)))},
+ // samples: [{f,x,y,g}] with g = which dot. The strength of the smoothing is the one that predicts left-out dots best.
+ fit(S){const n=S[0].f.length,M={mu:[],sd:[]};
+  for(let i=0;i<n;i++){const v=S.map(s=>s.f[i]),m=v.reduce((a,c)=>a+c,0)/v.length;M.mu.push(m);M.sd.push(Math.max(Gaze.FLOOR[i],Math.sqrt(v.reduce((a,c)=>a+(c-m)**2,0)/v.length)))}
+  const cnt={};S.forEach(s=>cnt[s.g]=(cnt[s.g]||0)+1);const X=S.map(s=>Gaze.row(M,s.f)),Y=S.map(s=>[s.x,s.y]),W=S.map(s=>(s.g==="head"?4:1)/cnt[s.g]),gs=Object.keys(cnt).filter(g=>g!=="head");let best=[1e9,.01];
+  for(const lam of[.0003,.001,.003,.01,.03]){let e=0;for(const g of gs){const k=S.map((s,i)=>i).filter(i=>S[i].g!==g),B=Gaze.solve(k.map(i=>X[i]),k.map(i=>Y[i]),k.map(i=>W[i]),lam);let a=0,b=0,c=0;S.forEach((s,i)=>{if(s.g===g){a+=X[i].reduce((q,v,j)=>q+v*B[0][j],0)-s.x;b+=X[i].reduce((q,v,j)=>q+v*B[1][j],0)-s.y;c++}});e+=Math.hypot(a/c*1.78,b/c)}
+   if(e<best[0])best=[e,lam]}
+  M.B=Gaze.solve(X,Y,W,best[1]);M.off=[0,0];return M},
+ at(M,f){const r=Gaze.row(M,f);return[0,1].map(k=>r.reduce((a,v,j)=>a+v*M.B[k][j],0)+M.off[k])}};
+// Steady pointer: it rests while you look at one spot and jumps when you look somewhere else
+class Fix{
+ constructor(){this.reset()}
+ reset(){this.buf=[];this.fix=null;this.n=0;this.out=[];this.pos=null}
+ push(g){this.buf.push(g);if(this.buf.length>4)this.buf.shift();
+  const md=i=>this.buf.map(b=>b[i]).sort((a,b)=>a-b)[this.buf.length>>1],q=[md(0),md(1)];
+  if(!this.fix){this.fix=q;this.n=1}
+  else if(Math.hypot((q[0]-this.fix[0])*1.78,q[1]-this.fix[1])>.1){this.out.push(q);if(this.out.length>=2){this.fix=[0,1].map(i=>this.out.reduce((a,o)=>a+o[i],0)/this.out.length);this.n=3;this.out=[]}}
+  else{this.out=[];this.n=Math.min(25,this.n+1);this.fix=this.fix.map((v,i)=>v+(q[i]-v)/this.n)}
+  this.pos=this.pos?this.pos.map((v,i)=>v+(this.fix[i]-v)*.55):this.fix.slice();return this.pos.map(v=>clamp(v,0,1))}
+}
+
 // ------------------------------------------------------------------ gestures for the PC: one request at a time, always with the newest hand position
-const toPc=()=>C.on&&C.target==="pc";
+const toPc=()=>C.on&&C.target==="pc",byEye=()=>toPc()&&C.ptr==="eyes";
 const net={busy:false,ev:[],p:null,msg:"",vol:null,sent:0};
 const lampName=()=>state==="err"?"err":state!=="run"?"watch":C.active?(hand?"hand":"on"):(hand?"offhand":"watch");
 async function pcSend(){
  if(net.busy||!toPc())return;
- const o={s:lampName(),k:C.active?pose:""};if(net.p){o.p=net.p;net.p=null}if(net.ev.length)o.ev=net.ev.splice(0);if(net.msg){o.msg=net.msg;net.msg=""}if(net.vol!=null){o.vol=net.vol;net.vol=null}
- const now=performance.now();if(!o.p&&!o.ev&&!o.msg&&o.vol==null&&o.s+o.k===net.last&&now-net.sent<1000)return;
+ const o={s:lampName(),k:!C.active?"":byEye()?(pose==="pinch"?"pinch":eye.ok&&ready()?"eye":""):pose};if("cal"in net){o.cal=net.cal;delete net.cal}if(net.p){o.p=net.p;net.p=null}if(net.ev.length)o.ev=net.ev.splice(0);if(net.msg){o.msg=net.msg;net.msg=""}if(net.vol!=null){o.vol=net.vol;net.vol=null}
+ const now=performance.now();if(!o.p&&!o.ev&&!o.msg&&!("cal"in o)&&o.vol==null&&o.s+o.k===net.last&&now-net.sent<1000)return;
  net.busy=true;net.sent=now;net.last=o.s+o.k;
- try{const j=await post("?act=pc",JSON.stringify(o));
-  if("copied"in j){if(j.copied)setClip({t:Date.now(),pc:1,p:o.ev.find(e=>e.t==="copy").p});net.msg=j.copied?"Copied. Move, then open your hand to paste it.":"Nothing to copy here"}
+ try{const j=await post("?act=pc",JSON.stringify(o));if(o.cal)net.shown=!!j.shown;
+  if("copied"in j){if(j.copied)setClip({t:Date.now(),pc:1,p:o.ev.find(e=>e.t==="copy").p||undefined});net.msg=j.copied?"Copied. Move, then open your hand to paste it.":"Nothing to copy here"}
   if(j.pasted){net.msg="Pasted"}
  }catch(e){if(o.ev){msg.textContent="The PC did not do that: "+e.message;msg.style.display="block";clearTimeout(say.t);say.t=setTimeout(()=>msg.style.display="none",4000)}}
- net.busy=false;if(net.p||net.ev.length||net.msg||net.vol!=null)pcSend()}
+ net.busy=false;if("cal"in net||net.p||net.ev.length||net.msg||net.vol!=null)pcSend()}
 function pcDo(k,a){
- if(k==="tap")net.ev.push({t:"tap",p:a});
+ if(byEye()&&k!=="swipe"&&k!=="scroll")a=ready()&&performance.now()-eye.seen<1500&&eye.at||null;   // the eyes say where, the hand says what
+ if(k==="tap"||k==="rtap")net.ev.push({t:k,p:a});
  else if(k==="hold")net.ev.push({t:"copy",p:a});
- else if(k==="drop"){const c=clip();if(!c||Date.now()-c.t<1500&&c.p&&Math.hypot(a[0]-c.p[0],a[1]-c.p[1])<.12)return;setClip(null);net.ev.push({t:"paste",p:a})}
+ else if(k==="drop"){const c=clip();if(!c||Date.now()-c.t<1500&&c.p&&a&&Math.hypot(a[0]-c.p[0],a[1]-c.p[1])<.12)return;setClip(null);net.ev.push({t:"paste",p:a})}
  else if(k==="swipe")net.ev.push({t:"key",k:a<0?"right":"left"});
  else if(k==="scroll"){const d=Math.round(a*1500),l=net.ev[net.ev.length-1];if(!d)return;l&&l.t==="wheel"?l.d+=d:net.ev.push({t:"wheel",d})}
  else return;
  pcSend()}
 setInterval(()=>{if(up)pcSend()},1000);
+
+// ---- eyes: the phone camera and the PC webcam each make their own guess; the guesses are mixed, the more exact camera counting more
+const NEW=()=>({t:-1e9,at:null,blink:-1e9});
+const eye={M:{},phone:NEW(),web:NEW(),fix:new Fix(),at:null,ok:"",seen:-1e9,take:null,busy:false,stop:false,web_msg:""};
+try{const m=JSON.parse(localStorage.pdEyes||"{}");if(m.phone||m.web)eye.M=m}catch(e){}
+const saveEyes=()=>{try{localStorage.pdEyes=JSON.stringify(eye.M)}catch(e){}};
+const upright=()=>!vid||!vid.videoWidth||vid.videoHeight>=vid.videoWidth;
+const model=k=>{const m=eye.M[k];return m&&(k==="web"?C.web:m.up===upright())?m:null};       // the phone must be turned the way it was at calibration
+const ready=()=>!!(model("phone")||model("web"));
+const mix=(L,now)=>{                                                                        // L: {phone:[x,y], web:[x,y]}
+ const g=Object.keys(L).map(k=>({p:L[k],e:Math.hypot(eye.M[k].err[0]*1.78,eye.M[k].err[1])})).sort((a,b)=>a.e-b.e);
+ if(g.length===2&&Math.hypot((g[0].p[0]-g[1].p[0])*1.78,g[0].p[1]-g[1].p[1])>.45)g.pop();     // they disagree badly: trust the better one
+ const w=g.map(q=>1/(q.e*q.e+.0006)),t=w.reduce((a,b)=>a+b,0);return[0,1].map(i=>g.reduce((a,q,n)=>a+q.p[i]*w[n],0)/t)};
+function eyeSeen(){const n=performance.now(),k=["phone","web"].filter(q=>n-eye[q].t<700).join("+");if(k!==eye.ok){eye.ok=k;tell()}}
+function look(k,f,t){
+ const E=eye[k];E.t=eye.seen=t;eyeSeen();
+ if(eye.take)return eye.take(k,f);
+ const M=model(k);if(!M||!C.active||eye.busy)return;
+ E.at=Gaze.at(M,f);
+ if(eng.dip||eng.pin&&!eng.pin.held)return;                                                  // do not move while clicking
+ const L={};for(const q of["phone","web"])if(model(q)&&eye[q].at&&t-eye[q].t<250)L[q]=eye[q].at;
+ eye.at=eye.fix.push(mix(L));net.p=eye.at;pcSend()}
+function onFace(r,t){
+ if(!r||!r.l)return eyeSeen();
+ if(r.b.eyeBlinkLeft>.5||r.b.eyeBlinkRight>.5){eye.phone.blink=t;return}if(t-eye.phone.blink<120)return;     // a blink pulls the eyes away
+ look("phone",Gaze.features(r.l,r.b,r.m),t)}
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+// the webcam is read on the PC (same measurements); the phone asks for the newest ones
+async function webLoop(live){let n=-1;while(live()){
+ if(!byEye()||!C.web||!(C.active||eye.busy)||document.hidden){if(eye.web_msg){eye.web_msg="";tell()}await nap(400);continue}
+ try{const j=await(await fetch(API+"?act=eyes",{cache:"no-store"})).json();if(j.msg!==eye.web_msg){eye.web_msg=j.msg||"";eye.web_need=!!j.need;tell()}
+  if(j.n!==n){n=j.n;if(j.f)look("web",j.f,performance.now())}await nap(j.on?45:1500)}catch(e){await nap(1500)}eyeSeen()}}
+const showDot=async c=>{net.cal=c;for(let i=0;i<60;i++){pcSend();await nap(50);if(!("cal"in net)&&!net.busy)break}};
+const both=S=>["phone","web"].filter(k=>S[k].length);
+async function collect(ms,min){const S={phone:[],web:[]},most=()=>Math.max(S.phone.length,S.web.length);eye.take=(k,f)=>S[k].push(f);const t0=performance.now();
+ while(performance.now()-t0<ms||(most()<min&&performance.now()-t0<ms+3000)){if(state!=="run"||eye.stop)break;await nap(50);if(!("cal"in net)&&performance.now()-net.sent>900){net.last="";pcSend()}}eye.take=null;return S}
+const calm=S=>{const md=i=>S.map(f=>f[i]).sort((a,b)=>a-b)[S.length>>1],m=S[0].map((_,i)=>md(i));return S.map(f=>[f.reduce((a,v,i)=>a+Math.abs(v-m[i])/Gaze.FLOOR[i],0),f]).sort((a,b)=>a[0]-b[0]).slice(0,Math.ceil(S.length*.75)).map(q=>q[1])};
+const mean=G=>[0,1].map(i=>G.reduce((q,g)=>q+g[i],0)/G.length);
+// About 45 seconds: 13 dots, then the middle dot while the head turns, then 4 dots to measure how well it works
+async function calibrate(){
+ if(eye.busy)return;if(state!=="run"||!byEye())throw new Error("Turn control on first.");
+ eye.busy=true;eye.stop=false;const all={phone:[],web:[]},dots={phone:0,web:0};
+ const need=(S,n)=>{if(eye.stop)throw new Error("Calibration stopped.");if(state!=="run")throw new Error("The camera stopped.");if(Math.max(S.phone.length,S.web.length)<n)throw new Error("I can't see your eyes well enough. Put more light on your face or move the camera closer.");return S};
+ try{
+  const hello={x:.5,y:.5,dark:1,msg:"Look at each blue dot until it moves. Sit comfortably and keep your head still."};
+  await showDot(hello);for(let i=0;i<4&&!net.shown;i++){await nap(1500);await showDot(hello)}
+  if(!net.shown)throw new Error("The PC could not show the dots.");
+  await nap(3000);
+  const P=[[.5,.5],[.06,.08],[.5,.08],[.94,.08],[.94,.5],[.94,.92],[.5,.92],[.06,.92],[.06,.5],[.28,.29],[.72,.29],[.72,.71],[.28,.71]];
+  for(let i=0;i<P.length;i++){const [x,y]=P[i];await showDot({x,y,dark:1});await nap(750);const S=need(await collect(900,8),6);for(const k of both(S))if(S[k].length>=6){dots[k]++;calm(S[k]).forEach(f=>all[k].push({f,x,y,g:"d"+i}))}}
+  await showDot({x:.5,y:.5,dark:1,msg:"Keep looking at this dot and slowly turn your head: left, right, up, down."});await nap(1200);
+  const H=need(await collect(8000,40),30);for(const k of both(H))H[k].forEach(f=>all[k].push({f,x:.5,y:.5,g:"head"}));
+  const M={},use=["phone","web"].filter(k=>dots[k]>=11&&H[k].length>=20);if(!use.length)throw new Error("I lost sight of your eyes too often. Put more light on your face and try again.");
+  for(const k of use)M[k]=Gaze.fit(all[k]);
+  await showDot({x:.5,y:.5,dark:1,msg:"Almost done. Look at the dots again."});await nap(1500);
+  const E={phone:[],web:[]},seen=[];
+  for(const [x,y] of [[.2,.2],[.8,.35],[.35,.8],[.65,.6]]){await showDot({x,y,dark:1});await nap(750);const S=need(await collect(800,8),5),g={};for(const k of use)if(S[k].length>=4){g[k]=mean(calm(S[k]).map(f=>Gaze.at(M[k],f)));E[k].push([g[k][0]-x,g[k][1]-y])}seen.push([g,x,y])}
+  const avg=L=>[0,1].map(i=>L.reduce((a,e)=>a+Math.abs(e[i]),0)/L.length);
+  for(const k of use){if(E[k].length<3){delete M[k];continue}M[k].err=avg(E[k])}if(!M.phone&&!M.web)throw new Error("I lost sight of your eyes too often. Put more light on your face and try again.");
+  if(M.phone)M.phone.up=upright();eye.M=M;
+  M.err=avg(seen.map(([g,x,y])=>{const L={};for(const k in g)if(M[k])L[k]=g[k];if(!Object.keys(L).length)return null;const p=mix(L);return[p[0]-x,p[1]-y]}).filter(Boolean));M.t=Date.now();
+  for(const q of["phone","web"])eye[q].at=null;eye.fix.reset();saveEyes();return M
+ }finally{eye.busy=false;eye.take=null;await showDot(null);tell()}}
+// Each time control is switched on: one look at a dot corrects the drift since the last time (you sit a little differently)
+async function recenter(){
+ if(eye.busy||!byEye()||!ready())return;eye.busy=true;eye.stop=false;
+ try{await showDot({x:.5,y:.5,msg:"Look at the dot"});await nap(700);const S=await collect(900,8);let good=0;
+  for(const k of both(S)){const M=model(k);if(!M||S[k].length<5)continue;const G=calm(S[k]).map(f=>Gaze.at(M,f)),a=mean(G),sd=Math.sqrt(G.reduce((q,g)=>q+(g[0]-a[0])**2+(g[1]-a[1])**2,0)/G.length);
+   if(sd<.12&&Math.hypot(a[0]-.5,a[1]-.5)<.45){M.off=[M.off[0]+.5-a[0],M.off[1]+.5-a[1]];good++}}
+  if(good)saveEyes();else if(!eye.stop)net.msg="I can't find your eyes. Calibrate again on the phone if the pointer is off.";
+  eye.fix.reset()}finally{eye.busy=false;await showDot(null)}}
 
 // ------------------------------------------------------------------ 2. what you see: light, pointer, frame around the target, messages
 const css=document.createElement("style");
@@ -241,13 +349,13 @@ function volEnd(){V=null;clearTimeout(volEnd.t);volEnd.t=setTimeout(()=>dial.sty
 const offSign=()=>C.onSign==="vulcan"?"horns":"vulcan";
 const save=()=>{try{localStorage.pdHand=JSON.stringify(C)}catch(e){}};
 let err="",cbs=[];const tell=()=>{lamp();cbs.forEach(f=>f(api.status()))};
-function setActive(v){if(C.active===v)return;C.active=v;save();scrollEnd();if(!v)setClip(null);window.buzz&&buzz(v?40:20);say(v?"✋ Hand control on":"Hand control off. Show the on sign to use it again.");paint();tell()}
+function setActive(v){if(C.active===v){if(v)recenter();return}C.active=v;save();scrollEnd();if(!v)setClip(null);window.buzz&&buzz(v?40:20);if(v&&byEye()&&ready())recenter();else say(!v?"Control off. Show the on sign to use it again.":byEye()?"Control on. Calibrate your eyes on the phone first.":"✋ Hand control on");paint();tell()}
 const eng=new Engine((k,a,b)=>{
  if(k==="found"||k==="lost"){hand=k==="found";if(!hand){pos=null;scrollEnd()}paint();return tell()}
  if(k==="sign")return a===C.onSign?setActive(true):a===offSign()&&setActive(false);
  if(k==="volend")return volEnd();
- if(k==="move"){pos=a;pose=b;if(toPc()){if(C.active&&(b==="point"||b==="pinch"||b==="fist"&&clip()))net.p=a;pcSend()}return paint()}
- if(!C.active||document.body.classList.contains("leaving"))return;
+ if(k==="move"){pos=a;pose=b;if(toPc()){if(!byEye()&&C.active&&(b==="point"||b==="pinch"||b==="fist"&&clip()))net.p=a;pcSend()}return paint()}
+ if(eye.busy||!C.active||document.body.classList.contains("leaving"))return;
  if(k==="volstart")volStart();else if(k==="vol")volTurn(a);else if(toPc())pcDo(k,a);else if(k==="tap")tap(a);else if(k==="hold")grab(a);else if(k==="drop")drop(a);else if(k==="swipe")swipe(a);else if(k==="scroll")scroll(a);else if(k==="scrollend")scrollEnd()});
 // PhoneDeck goes to the idle screen when nobody touches it: a hand in front of the camera counts as a touch
 setInterval(()=>{if(PATH==="/"&&hand&&C.active&&!toPc())dispatchEvent(new Event("click"))},4000);
@@ -255,14 +363,20 @@ setInterval(()=>{if(PATH==="/"&&hand&&C.active&&!toPc())dispatchEvent(new Event(
 const WORK=`self.exports={};self.module={exports:self.exports};
 onmessage=async e=>{const m=e.data;try{
  if(m.init){importScripts(m.lib+"vision.js");const V=self.module.exports,mk=d=>V.HandLandmarker.createFromOptions({wasmLoaderPath:m.lib+"wasm.js",wasmBinaryPath:m.lib+"wasm.wasm"},{baseOptions:{modelAssetPath:m.lib+"hand.task",delegate:d},runningMode:"VIDEO",numHands:1,minHandDetectionConfidence:.6,minHandPresenceConfidence:.6,minTrackingConfidence:.5});
-  self.pdHand=await mk("CPU");return postMessage({ok:1})}
- const r=self.pdHand.detectForVideo(m.f,m.t);m.f.close();postMessage({p:r.landmarks[0],w:r.worldLandmarks[0]})
+  self.pdHand=await mk("CPU");
+  self.face=()=>V.FaceLandmarker.createFromOptions({wasmLoaderPath:m.lib+"wasm.js",wasmBinaryPath:m.lib+"wasm.wasm"},{baseOptions:{modelAssetPath:m.lib+"face.task",delegate:"CPU"},runningMode:"VIDEO",numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true});
+  return postMessage({ok:1})}
+ const out={};
+ if(m.hand){const r=self.pdHand.detectForVideo(m.f,m.t);out.p=r.landmarks[0];out.w=r.worldLandmarks[0]}
+ if(m.face){if(!self.pdFace)self.pdFace=await self.face();const W=m.f.width,H=m.f.height,r=self.pdFace.detectForVideo(m.f,m.t),l=r.faceLandmarks[0];out.face={};
+  if(l&&r.facialTransformationMatrixes[0])out.face={l:[33,133,159,145,362,263,386,374,468,473].map(i=>({x:l[i].x*W,y:l[i].y*H})),b:Object.fromEntries(r.faceBlendshapes[0].categories.map(q=>[q.categoryName,q.score])),m:Array.from(r.facialTransformationMatrixes[0].data),W,H}}
+ m.f.close();postMessage(out)
 }catch(x){postMessage({err:String(x&&x.message||x)})}}`;
 let run=0,worker=null,stream=null,vid=null;
 const ask=(w,m,t)=>new Promise((ok,no)=>{const to=setTimeout(()=>no(new Error("hand tracking stopped answering")),30000);w.onmessage=e=>{clearTimeout(to);e.data.err?no(new Error(e.data.err)):ok(e.data)};w.onerror=e=>{clearTimeout(to);no(new Error(e.message||"hand tracking failed"))};w.postMessage(m,t||[])});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function closeCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;if(vid)vid.srcObject=null}
-function stop(){run++;closeCam();if(worker)worker.terminate();worker=null;hand=false;pos=null;pose="";scrollEnd();eng.reset();state="off";if(up)paint();tell()}
+function stop(){run++;eye.ok="";eye.at=null;eye.fix.reset();closeCam();if(worker)worker.terminate();worker=null;hand=false;pos=null;pose="";scrollEnd();eng.reset();state="off";if(up)paint();tell()}
 async function start(){
  stop();if(!C.on||document.hidden||PATH==="/x/webcam")return;   // that page needs the camera for itself
  mount();const me=run,live=()=>me===run;state="load";err="";tell();
@@ -274,22 +388,22 @@ async function start(){
   try{const c=await(await fetch("/api/x/webcam")).json();if(c.running)throw Object.assign(new Error("The PC is using the phone camera (Phone webcam). Hand control comes back when that stops."),{again:15000})}catch(e){if(e.again)throw e}
   if(!live())return;
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))throw new Error("This phone app can't open the camera. Install the newest PhoneDeck app.");
-  const cam=navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:C.cam},width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}});
+  const cam=navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:C.cam},width:{ideal:byEye()?1280:640},height:{ideal:byEye()?720:480},frameRate:{ideal:30}}});
   const w=worker=new Worker(URL.createObjectURL(new Blob([WORK],{type:"text/javascript"})));
   const rdy=ask(w,{init:1,lib:location.origin+API+"/lib/"+s.ver+"/"});rdy.catch(()=>{});
   const st=await cam;if(!live())return st.getTracks().forEach(t=>t.stop());stream=st;
   st.getVideoTracks()[0].onended=()=>{if(live())fail(Object.assign(new Error("Another app took the camera."),{again:5000}))};
   if(!vid){vid=document.createElement("video");vid.muted=true;vid.playsInline=true;vid.style.cssText="position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;left:0;bottom:0";root.append(vid)}
   vid.srcObject=st;await vid.play();await rdy;if(!live())return;
-  state="run";tell();const mir=C.cam==="user";let last=0,seenT=0;
+  state="run";tell();webLoop(live);const mir=C.cam==="user";let last=0,seenT=0,turn=0;
   while(live()){
    const t0=performance.now();
-   if(vid.videoWidth&&t0>last){last=t0;const W=vid.videoWidth,H=vid.videoHeight,k=Math.min(1,384/Math.max(W,H));
+   if(vid.videoWidth&&t0>last){last=t0;const W=vid.videoWidth,H=vid.videoHeight,face=byEye()&&(C.active||eye.busy),look=!face||performance.now()-seenT<1500||turn++%3===0,k=Math.min(1,(face?1280:384)/Math.max(W,H));
     const f=await createImageBitmap(vid,{resizeWidth:Math.round(W*k),resizeHeight:Math.round(H*k)});if(!live())return f.close();
-    const r=await ask(w,{f,t:t0},[f]);if(!live())return;
+    const r=await ask(w,{f,t:t0,hand:look,face},[f]);if(!live())return;
     const h=r.p&&{p:r.p.map(q=>({x:mir?1-q.x:q.x,y:q.y})),w:r.w};if(h)seenT=t0;
-    eng.feed(h,W/H,t0,C.speed);if(api.onframe)api.onframe(vid,h)}
-   const idle=performance.now()-seenT>1500;                          // rest between looks when there is no hand: saves battery and heat
+    if(look)eng.feed(h,W/H,t0,C.speed);if(face)onFace(r.face,t0);if(api.onframe)api.onframe(vid,h,r.face)}
+   const idle=!(byEye()&&C.active)&&performance.now()-seenT>1500;                          // rest between looks when there is no hand: saves battery and heat
    await wait(Math.max(4,(idle?(C.active?110:220):C.active?30:70)-(performance.now()-t0)))}
  }catch(e){if(live())fail(e)}}
 function fail(e){
@@ -298,7 +412,7 @@ function fail(e){
  if(again){const r=run;setTimeout(()=>{if(r===run)start()},again)}}
 document.addEventListener("visibilitychange",()=>{if(C.on)document.hidden?stop():start()});
 addEventListener("pagehide",stop);addEventListener("pageshow",e=>{if(e.persisted&&C.on)start()});
-const api=window.PDHand={Engine,cfg:C,onframe:null,watch:f=>{cbs.push(f);f(api.status())},status:()=>({state,err,hand,pose,active:C.active,on:C.on}),
- set(o){const pc=toPc(),cam=o.cam&&o.cam!==C.cam,on="on"in o&&o.on!==C.on;Object.assign(C,o);save();if(on||cam){if(on&&C.on)C.active=true;save();C.on?start():stop()}eng.cut=C.target==="pc"?.7:1.1;if(pc&&!toPc())navigator.sendBeacon(API+"?act=pc",JSON.stringify({s:"",k:""}));paint();tell()}};eng.cut=C.target==="pc"?.7:1.1;
+const api=window.PDHand={Engine,cfg:C,onframe:null,watch:f=>{cbs.push(f);f(api.status())},calibrate,stopCal:()=>{eye.stop=true},Gaze,Fix,status:()=>({state,err,hand,pose,eyes:eye.ok,cal:eye.M.err?{err:eye.M.err,phone:!!eye.M.phone,web:!!eye.M.web,fits:ready()}:null,webMsg:eye.web_msg,webNeed:!!eye.web_need,byEye:byEye(),busy:eye.busy,active:C.active,on:C.on}),
+ set(o){const pc=toPc(),cam=o.cam&&o.cam!==C.cam,on="on"in o&&o.on!==C.on;Object.assign(C,o);save();const how=o.ptr||o.target;if(on||cam||how){if(on&&C.on)C.active=true;save();C.on?start():stop()}eng.cut=C.target==="pc"?.7:1.1;if(pc&&!toPc())navigator.sendBeacon(API+"?act=pc",JSON.stringify({s:"",k:""}));paint();tell()}};eng.cut=C.target==="pc"?.7:1.1;
 if(C.on){if(document.body)start();else document.addEventListener("DOMContentLoaded",start)}
 })();
