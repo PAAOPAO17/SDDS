@@ -47,18 +47,18 @@ Add each in Studio > Features > Add file...
 | `Volume-feature.zip` | Volume slider and knob tile on Controls |
 | `Voicemod-feature.zip` | Voicemod voices and soundboard (needs your Voicemod client key) |
 | `Second-monitor-feature.zip` | Show the PC screen / a second monitor on the phone |
-| `Hand-control-feature.zip` | Control the deck with hand gestures (see below) |
+| `Hand-control-feature.zip` | Control the PC with hand gestures in front of the phone camera (see below) |
 
 Only add files you trust. They run on your PC with your rights.
 
 ### Hand control
 
-Open **Hand control** on the Controls page and switch it on. The first time, the PC downloads the hand tracking files (about 27 MB); after that it works offline. Switching it on also adds one line to your own `theme.js` (the old file is kept in `backup`). The camera picture stays on the phone.
+Open **Hand control** on the Controls page and switch it on. The first time, the PC downloads the hand tracking files (about 27 MB); after that it works offline. Switching it on also adds one line to your own `theme.js` (the old file is kept in `backup`). The camera picture stays on the phone. Your hand controls the **PC**; Settings on that page can switch it to the phone screen instead.
 
-- **Light in the top right corner:** yellow = on, blue = it sees your hand, grey ring = switched off with the off sign but still watching for the on sign, red = there is a problem (open Hand control to read it).
+- **Light in the top right corner of the PC screen and the phone:** yellow = on, blue = it sees your hand, grey ring = switched off with the off sign but still watching for the on sign, red = there is a problem (open Hand control to read it).
 - **On / off:** hold the 🖖 sign for on, the 🤟 sign for off, about half a second. **Swap** exchanges them.
-- **Gestures:** point = pointer, dip your finger or pinch quickly = tap, wave an open hand = swipe, two fingers up = scroll, pinch and hold on a picture = copy, close your hand and open it = paste.
-- **Paste** goes to the window in front on the PC, to the spot you point at on the PC screen page, or into the open folder on the Files page.
+- **Gestures:** point = pointer, dip your finger or pinch quickly = click (twice = double click), wave an open hand = next / previous (arrow keys), two fingers up = scroll, 🤙 (thumb and little finger out) and lean right or left = volume up or down, pinch and hold on a picture = copy, close your hand and open it = paste.
+- **Copy** works on pictures in a browser, files in a folder, and any program that copies with Ctrl+C. **Paste** clicks the spot you point at and presses Ctrl+V.
 - The phone app needs camera access: use an app built from the current `PhoneDeck-Phone/` source.
 - The phone camera can do one job at a time: hand control pauses while Phone webcam is running.
 

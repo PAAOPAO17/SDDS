@@ -1,19 +1,21 @@
-// Hand control: the phone camera watches your hand and turns it into a pointer, taps, swipes, scrolling, copy and paste.
-// Everything is worked out on the phone; the camera picture is never sent anywhere. Loaded by theme.js on every page while it is switched on.
+// Hand control: the phone camera watches your hand and turns it into a pointer, taps, swipes, scrolling, volume, copy and paste, on the PC (default) or on the phone.
+// Tracking runs on the phone; the camera picture is never sent anywhere, only the finished gestures go to the PC. Loaded by theme.js on every page while it is switched on.
 (function(){
 if(window.PDHand)return;
-const API="/api/x/gesture",PATH=location.pathname,root=document.documentElement;
-const C=Object.assign({on:false,active:true,cam:"user",onSign:"vulcan",speed:1},(()=>{try{return JSON.parse(localStorage.pdHand||"{}")}catch(e){return{}}})());
+const API="/api/x/handcontrol",PATH=location.pathname,root=document.documentElement;
+const C=Object.assign({on:false,active:true,target:"pc",cam:"user",onSign:"vulcan",speed:1},(()=>{try{return JSON.parse(localStorage.pdHand||"{}")}catch(e){return{}}})());
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 // ------------------------------------------------------------------ 1. from 21 hand points to gestures (no page access in here)
-const TUNE={sign:600,hold:250,tapMax:500,swipe:1.3,swipeMs:320,dip:.8,pinOn:.28,pinOff:.42};
+const TUNE={sign:600,hold:250,tapMax:500,swipe:1.3,swipeMs:320,dip:.8,pinOn:.28,pinOff:.42,
+ // volume: lean the hand from where it was. Nothing below `dead`, `rate` percent a second at `ref`, never faster than `top` times that. A hand swinging faster than `swing` a second is ignored.
+ dead:.12,ref:.52,rate:12,top:1.8,swing:2.8};
 class Engine{
- constructor(emit){this.emit=emit;this.reset()}
- reset(){Object.assign(this,{pos:null,raw:"",rawT:0,pose:"",poseT:0,kind:"",off:[0,0],hist:[],trail:[],base:0,dip:null,pin:null,closed:-1e9,sign:null,arm:true,slow:0,lastSwipe:[0,-1e9],openT:-1e9,f:null,sy:null,seen:false,last:0})}
+ constructor(emit){this.emit=emit;this.cut=1.1;this.reset()}
+ reset(){Object.assign(this,{pos:null,raw:"",rawT:0,pose:"",poseT:0,kind:"",off:[0,0],hist:[],trail:[],base:0,dip:null,pin:null,closed:-1e9,sign:null,arm:true,slow:0,lastSwipe:[0,-1e9],openT:-1e9,f:null,sy:null,vol:null,seen:false,last:0})}
  // hand = {p:[{x,y}...21] in 0..1 of the picture, already mirrored, w:[{x,y,z}...21] in metres}; asp = picture width / height; t = ms
  feed(hand,asp,t,speed){
-  if(!hand){if(this.seen&&t-this.last>350){if(this.pin&&this.pin.held)this.emit("release",this.pos);this.reset();this.emit("lost")}return}
+  if(!hand){if(this.seen&&t-this.last>350){if(this.pin&&this.pin.held)this.emit("release",this.pos);if(this.vol&&this.vol.on)this.emit("volend");this.reset();this.emit("lost")}return}
   const dt=this.seen?Math.max(1,t-this.last):33;this.last=t;if(!this.seen){this.seen=true;this.emit("found")}
   const p=hand.p,w=hand.w,d2=(a,b)=>Math.hypot((p[a].x-p[b].x)*asp,p[a].y-p[b].y),d3=(a,b)=>Math.hypot(w[a].x-w[b].x,w[a].y-w[b].y,w[a].z-w[b].z);
   const P2=d2(0,9)||1e-6,P3=d3(0,9)||1e-6;
@@ -22,7 +24,7 @@ class Engine{
   const gap=[d2(8,12),d2(12,16),d2(16,20)].map(v=>v/P2);
   const vulcan=n===4&&gap[1]>.38&&gap[1]>1.55*Math.max(gap[0],gap[2]),horns=I&&L&&!M&&!R;
   const pinch=this.pin?pr<TUNE.pinOff:pr<TUNE.pinOn&&d3(8,0)/P3>1.05;
-  const raw=pinch?"pinch":vulcan?"vulcan":horns?"horns":n===4?"open":n===0?"fist":I&&M&&!R&&!L?"two":I&&!M&&!R&&!L?"point":"";
+  const raw=pinch?"pinch":vulcan?"vulcan":horns?"horns":L&&n===1&&d3(4,5)/P3>.45?"call":n===4?"open":n===0?"fist":I&&M&&!R&&!L?"two":I&&!M&&!R&&!L?"point":"";
   if(raw!==this.raw){this.raw=raw;this.rawT=t}
   if(raw&&raw!==this.pose&&t-this.rawT>=60){this.pose=raw;this.poseT=t}
   const palm=[p[9].x*asp/P2,p[9].y/P2];   // in hand sizes, so it works near and far
@@ -36,7 +38,7 @@ class Engine{
 
   // pointer: the index fingertip; while pinching or with an open/closed hand it keeps going from where it was, without a jump
   const rng=.32/speed,map=(x,y)=>[(x-.5)/(2*rng)+.5,(y-.45)/(2*rng)+.5];
-  const kind=raw==="pinch"?"p":raw==="open"||raw==="fist"||raw==="vulcan"||raw==="horns"?"c":raw?"i":this.kind||"i";
+  const kind=raw==="pinch"?"p":raw==="open"||raw==="fist"||raw==="vulcan"||raw==="horns"||raw==="call"?"c":raw?"i":this.kind||"i";
   let q=kind==="p"?map((p[4].x+p[8].x)/2,(p[4].y+p[8].y)/2):kind==="c"?map(p[9].x,p[9].y):map(p[8].x,p[8].y);
   if(kind!==this.kind){this.off=this.pos?[this.pos[0]-q[0],this.pos[1]-q[1]]:[0,0];this.kind=kind}
   if(kind==="i"){const k=Math.exp(-dt/180);this.off=[this.off[0]*k,this.off[1]*k]}
@@ -44,7 +46,7 @@ class Engine{
   if(!this.f)this.f={x:q,v:[0,0]};
   else{const f=this.f,a=c=>1/(1+1000/(2*Math.PI*c*dt));   // One Euro filter: steady when slow, quick when fast
    for(let i=0;i<2;i++){f.v[i]+=a(1)*((q[i]-f.x[i])/dt*1000-f.v[i])}
-   const c=1.1+5*Math.hypot(f.v[0],f.v[1]);f.x=[f.x[0]+a(c)*(q[0]-f.x[0]),f.x[1]+a(c)*(q[1]-f.x[1])]}
+   const c=this.cut+5*Math.hypot(f.v[0],f.v[1]);f.x=[f.x[0]+a(c)*(q[0]-f.x[0]),f.x[1]+a(c)*(q[1]-f.x[1])]}
   const back=ms=>{let r=this.hist[0];for(const h of this.hist)if(h[0]<=t-ms)r=h;return r?[r[1],r[2]]:this.pos||q};
 
   // touch: the pointing finger dips and comes back. The pointer stays where it was before the dip.
@@ -83,12 +85,46 @@ class Engine{
   // scroll: two fingers up, the page follows them
   if(this.pose==="two"&&raw==="two"){const y=p[9].y/(2*rng);if(this.sy!=null&&t-this.poseT>90){const m=y-this.sy;if(Math.abs(m)>.0015)this.emit("scroll",m)}this.sy=y}
   else{if(this.sy!=null)this.emit("scrollend");this.sy=null}
+
+  // volume: thumb and little finger out, then lean the hand like turning a knob. Upright again = stop.
+  if(raw==="call"){const an=Math.atan2(p[9].y-p[0].y,(p[9].x-p[0].x)*asp);
+   if(!this.vol)this.vol={t,at:t,a:an,lean:0,s:0,rate:0,on:false};
+   const v=this.vol,d=Math.atan2(Math.sin(an-v.a),Math.cos(an-v.a)),sec=Math.min(.25,(t-v.at)/1000);v.a=an;v.at=t;
+   if(!v.on){if(t-v.t>=200){v.on=true;v.lean=0;this.emit("volstart")}}
+   else if(sec>0&&Math.abs(d)/sec<TUNE.swing){v.lean+=d;v.s+=.4*(v.lean-v.s);const k=Math.abs(v.s);
+    const want=k<=TUNE.dead?0:Math.sign(v.s)*Math.min(TUNE.top,(k-TUNE.dead)/(TUNE.ref-TUNE.dead))*TUNE.rate,lim=(Math.abs(want)>Math.abs(v.rate)?50:150)*sec;
+    v.rate+=clamp(want-v.rate,-lim,lim);if(Math.abs(v.rate)>.05)this.emit("vol",v.rate*sec)}}
+  else if(this.vol&&(t-this.vol.at>200||!this.vol.on)){if(this.vol.on)this.emit("volend");this.vol=null}
   this.emit("move",this.pos,this.pose)}
 }
 
+// ------------------------------------------------------------------ gestures for the PC: one request at a time, always with the newest hand position
+const toPc=()=>C.on&&C.target==="pc";
+const net={busy:false,ev:[],p:null,msg:"",vol:null,sent:0};
+const lampName=()=>state==="err"?"err":state!=="run"?"watch":C.active?(hand?"hand":"on"):(hand?"offhand":"watch");
+async function pcSend(){
+ if(net.busy||!toPc())return;
+ const o={s:lampName(),k:C.active?pose:""};if(net.p){o.p=net.p;net.p=null}if(net.ev.length)o.ev=net.ev.splice(0);if(net.msg){o.msg=net.msg;net.msg=""}if(net.vol!=null){o.vol=net.vol;net.vol=null}
+ const now=performance.now();if(!o.p&&!o.ev&&!o.msg&&o.vol==null&&o.s+o.k===net.last&&now-net.sent<1000)return;
+ net.busy=true;net.sent=now;net.last=o.s+o.k;
+ try{const j=await post("?act=pc",JSON.stringify(o));
+  if("copied"in j){if(j.copied)setClip({t:Date.now(),pc:1,p:o.ev.find(e=>e.t==="copy").p});net.msg=j.copied?"Copied. Move, then open your hand to paste it.":"Nothing to copy here"}
+  if(j.pasted){net.msg="Pasted"}
+ }catch(e){if(o.ev){msg.textContent="The PC did not do that: "+e.message;msg.style.display="block";clearTimeout(say.t);say.t=setTimeout(()=>msg.style.display="none",4000)}}
+ net.busy=false;if(net.p||net.ev.length||net.msg||net.vol!=null)pcSend()}
+function pcDo(k,a){
+ if(k==="tap")net.ev.push({t:"tap",p:a});
+ else if(k==="hold")net.ev.push({t:"copy",p:a});
+ else if(k==="drop"){const c=clip();if(!c||Date.now()-c.t<1500&&c.p&&Math.hypot(a[0]-c.p[0],a[1]-c.p[1])<.12)return;setClip(null);net.ev.push({t:"paste",p:a})}
+ else if(k==="swipe")net.ev.push({t:"key",k:a<0?"right":"left"});
+ else if(k==="scroll"){const d=Math.round(a*1500),l=net.ev[net.ev.length-1];if(!d)return;l&&l.t==="wheel"?l.d+=d:net.ev.push({t:"wheel",d})}
+ else return;
+ pcSend()}
+setInterval(()=>{if(up)pcSend()},1000);
+
 // ------------------------------------------------------------------ 2. what you see: light, pointer, frame around the target, messages
 const css=document.createElement("style");
-css.textContent=`#pdh-l,#pdh-p,#pdh-f,#pdh-g,#pdh-t{position:fixed;pointer-events:none;z-index:2147483000;box-sizing:border-box}
+css.textContent=`#pdh-l,#pdh-p,#pdh-f,#pdh-g,#pdh-t,#pdh-v{position:fixed;pointer-events:none;z-index:2147483000;box-sizing:border-box}
 #pdh-l{top:calc(env(safe-area-inset-top,0px) + 6px);right:calc(env(safe-area-inset-right,0px) + 6px);width:12px;height:12px;border-radius:50%;border:2px solid #8a8f9c;background:none;transition:background .15s,border-color .15s}
 #pdh-l[data-s=on]{border-color:#ffd21f;background:#ffd21f;box-shadow:0 0 0 1px #0008,0 0 9px #ffd21f!important}
 #pdh-l[data-s=hand]{border-color:#2f8bff;background:#2f8bff;box-shadow:0 0 0 1px #fff8,0 0 11px #2f8bff!important}
@@ -97,11 +133,14 @@ css.textContent=`#pdh-l,#pdh-p,#pdh-f,#pdh-g,#pdh-t{position:fixed;pointer-event
 #pdh-p i{position:absolute;inset:11px;border-radius:50%;background:#fff}#pdh-p[data-k=pinch]{background:#2f8bffcc}#pdh-p[data-k=two]{border-style:dashed}#pdh-p[data-k=tap]{background:#fff}
 #pdh-f{border:3px solid #2f8bff;border-radius:16px;display:none;box-shadow:0 0 0 1px #0008!important}
 #pdh-g{left:0;top:0;width:76px;height:76px;margin:16px 0 0 16px;border-radius:14px;border:2px solid #fff;background:#1b1f2a center/cover;display:none;align-items:center;justify-content:center;font-size:32px}
-#pdh-t{left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);transform:translateX(-50%);max-width:86vw;padding:10px 18px;border-radius:999px;background:#10131cf2;color:#fff;font:600 14px/1.35 system-ui;text-align:center;display:none}`;
+#pdh-t{left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);transform:translateX(-50%);max-width:86vw;padding:10px 18px;border-radius:999px;background:#10131cf2;color:#fff;font:600 14px/1.35 system-ui;text-align:center;display:none}
+#pdh-v{left:50%;top:50%;transform:translate(-50%,-50%);width:210px;padding:18px 20px;border-radius:24px;background:#10131cf2;color:#fff;font:700 34px/1 system-ui;text-align:center;display:none}
+#pdh-v u{display:block;height:10px;margin:14px 0 12px;border-radius:9px;background:#ffffff2e;overflow:hidden;text-decoration:none}#pdh-v u i{display:block;height:100%;border-radius:9px;background:#2f8bff}
+#pdh-v small{font:600 13px/1.35 system-ui;color:#c3c8d4}`;
 const mk=(id,h)=>{const e=document.createElement("div");e.id=id;e.innerHTML=h||"";e.setAttribute("aria-hidden","true");return e};
-const light=mk("pdh-l"),ptr=mk("pdh-p","<i></i>"),frame=mk("pdh-f"),ghost=mk("pdh-g"),msg=mk("pdh-t");msg.removeAttribute("aria-hidden");msg.setAttribute("role","status");
-let up=false;const mount=()=>{if(!up){up=true;document.head.append(css);root.append(light,ptr,frame,ghost,msg)}};
-const say=(t,ms)=>{msg.textContent=t;msg.style.display="block";clearTimeout(say.t);say.t=setTimeout(()=>msg.style.display="none",ms||2200)};
+const light=mk("pdh-l"),ptr=mk("pdh-p","<i></i>"),frame=mk("pdh-f"),ghost=mk("pdh-g"),msg=mk("pdh-t"),dial=mk("pdh-v","<b></b><u><i></i></u><small></small>");msg.removeAttribute("aria-hidden");msg.setAttribute("role","status");
+let up=false;const mount=()=>{if(!up){up=true;document.head.append(css);root.append(light,ptr,frame,ghost,msg,dial)}};
+const say=(t,ms)=>{msg.textContent=t;msg.style.display="block";clearTimeout(say.t);say.t=setTimeout(()=>msg.style.display="none",ms||2200);if(toPc()){net.msg=t;pcSend()}};
 let state="off",hand=false,pos=null,pose="";
 const lamp=()=>{light.style.display=C.on?"":"none";light.dataset.s=state==="err"?"err":state!=="run"?"":C.active?(hand?"hand":"on"):(hand?"offhand":"")};
 const HOT="button,a,input,select,textarea,label,summary,[onclick],[role=button],.key,.it,.card,.wd,.gsw,#mini,#cover,p[data-i]";
@@ -109,7 +148,7 @@ const under=(x,y)=>{for(const [a,b] of [[0,0],[0,-22],[0,22],[-22,0],[22,0]]){co
  return{el:document.elementFromPoint(x,y)||document.body,hot:null,x,y}};
 const px=p=>[clamp(p[0]*innerWidth,0,innerWidth-1),clamp(p[1]*innerHeight,0,innerHeight-1)];
 function paint(){
- const vis=C.active&&hand&&pos&&pose!=="vulcan"&&pose!=="horns";ptr.style.display=vis?"block":"none";
+ const vis=C.target!=="pc"&&C.active&&hand&&pos&&pose!=="vulcan"&&pose!=="horns"&&pose!=="call";ptr.style.display=vis?"block":"none";
  const c=vis&&clip();ghost.style.display=c?"flex":"none";
  if(!vis){frame.style.display="none";return}
  const [x,y]=px(pos);ptr.style.transform=`translate(${x}px,${y}px)`;if(!ptr.t)ptr.dataset.k=pose;
@@ -185,6 +224,19 @@ async function drop(p){
   window.buzz&&buzz(30)
  }catch(e){setClip({...c,t:Date.now()});say("Could not paste: "+e.message,4000)}}
 
+// ---- volume: the same Windows volume as the knob and the slider
+let V=null;
+const volApi=async(q,b)=>{const r=await fetch("/api/x/volume"+q,b?{method:"POST",body:JSON.stringify(b)}:{cache:"no-store"}),j=await r.json();if(!r.ok||!j.ok)throw new Error(r.status===403||r.status===404?"the Volume control feature is off or missing":j.error||"PC error");return j};
+function volPaint(dir){if(!V||V.v==null)return;const n=Math.round(V.v);dial.style.display="block";dial.children[0].textContent=(V.mute?"🔇 ":"🔊 ")+n+"%";dial.children[1].firstChild.style.width=n+"%";if(toPc()){net.vol=n;pcSend()}
+ dial.children[2].textContent=dir>0?"Louder":dir<0?"Quieter":"Lean right for louder, left for quieter"}
+async function volStart(){clearTimeout(volEnd.t);const me=V={v:null,sent:null,busy:false,mute:false};window.buzz&&buzz(30);
+ try{const j=await volApi("?act=get");if(V!==me)return;me.v=me.sent=j.v;me.mute=j.mute;volPaint(0)}catch(e){if(V===me)V=null;say("Can't change the volume: "+e.message,4000)}}
+function volTurn(d){if(!V||V.v==null)return;V.v=clamp(V.v+d,0,100);volPaint(d);volSend(V,d>0)}
+async function volSend(me,up){if(me.busy)return;const n=Math.round(me.v),un=up&&me.mute;if(n===me.sent&&!un)return;me.busy=true;   // one request at a time, always the newest value
+ try{if(un){await volApi("?act=mute",{mute:false});me.mute=false}await volApi("?act=set",{v:n});me.sent=n}catch(e){me.v=null;say("Can't change the volume: "+e.message,4000);dial.style.display="none"}
+ me.busy=false;if(me.v!=null&&Math.round(me.v)!==me.sent)volSend(me,up)}
+function volEnd(){V=null;clearTimeout(volEnd.t);volEnd.t=setTimeout(()=>dial.style.display="none",900)}
+
 // ------------------------------------------------------------------ 4. camera, tracking and on / off
 const offSign=()=>C.onSign==="vulcan"?"horns":"vulcan";
 const save=()=>{try{localStorage.pdHand=JSON.stringify(C)}catch(e){}};
@@ -193,11 +245,12 @@ function setActive(v){if(C.active===v)return;C.active=v;save();scrollEnd();if(!v
 const eng=new Engine((k,a,b)=>{
  if(k==="found"||k==="lost"){hand=k==="found";if(!hand){pos=null;scrollEnd()}paint();return tell()}
  if(k==="sign")return a===C.onSign?setActive(true):a===offSign()&&setActive(false);
- if(k==="move"){pos=a;pose=b;return paint()}
+ if(k==="volend")return volEnd();
+ if(k==="move"){pos=a;pose=b;if(toPc()){if(C.active&&(b==="point"||b==="pinch"||b==="fist"&&clip()))net.p=a;pcSend()}return paint()}
  if(!C.active||document.body.classList.contains("leaving"))return;
- if(k==="tap")tap(a);else if(k==="hold")grab(a);else if(k==="drop")drop(a);else if(k==="swipe")swipe(a);else if(k==="scroll")scroll(a);else if(k==="scrollend")scrollEnd()});
+ if(k==="volstart")volStart();else if(k==="vol")volTurn(a);else if(toPc())pcDo(k,a);else if(k==="tap")tap(a);else if(k==="hold")grab(a);else if(k==="drop")drop(a);else if(k==="swipe")swipe(a);else if(k==="scroll")scroll(a);else if(k==="scrollend")scrollEnd()});
 // PhoneDeck goes to the idle screen when nobody touches it: a hand in front of the camera counts as a touch
-setInterval(()=>{if(PATH==="/"&&hand&&C.active)dispatchEvent(new Event("click"))},4000);
+setInterval(()=>{if(PATH==="/"&&hand&&C.active&&!toPc())dispatchEvent(new Event("click"))},4000);
 
 const WORK=`self.exports={};self.module={exports:self.exports};
 onmessage=async e=>{const m=e.data;try{
@@ -215,7 +268,7 @@ async function start(){
  mount();const me=run,live=()=>me===run;state="load";err="";tell();
  try{
   let s=await(await fetch(API)).json();
-  if(!s.ready||PATH==="/x/gesture")s=await post("?act=setup");
+  if(!s.ready||PATH==="/x/handcontrol")s=await post("?act=setup");
   while(!s.ready){if(!live())return;if(s.error)throw new Error(s.error);err="Getting the hand tracking files, once only: "+s.pct+"%";tell();await wait(1000);s=await(await fetch(API)).json()}
   err="";
   try{const c=await(await fetch("/api/x/webcam")).json();if(c.running)throw Object.assign(new Error("The PC is using the phone camera (Phone webcam). Hand control comes back when that stops."),{again:15000})}catch(e){if(e.again)throw e}
@@ -241,11 +294,11 @@ async function start(){
  }catch(e){if(live())fail(e)}}
 function fail(e){
  const n=e.name,m=n==="NotAllowedError"?"The camera is not allowed. Install the newest PhoneDeck app, then allow Camera when it asks.":n==="NotReadableError"?"Another app is using the camera.":n==="NotFoundError"?"No camera found.":e.message||String(e);
- const again=e.again||(n==="NotReadableError"?10000:0);stop();state="err";err=m;tell();if(PATH!=="/x/gesture"&&!fail.said){fail.said=1;say(m,5000)}
+ const again=e.again||(n==="NotReadableError"?10000:0);stop();state="err";err=m;tell();if(PATH!=="/x/handcontrol"&&!fail.said){fail.said=1;say(m,5000)}
  if(again){const r=run;setTimeout(()=>{if(r===run)start()},again)}}
 document.addEventListener("visibilitychange",()=>{if(C.on)document.hidden?stop():start()});
 addEventListener("pagehide",stop);addEventListener("pageshow",e=>{if(e.persisted&&C.on)start()});
 const api=window.PDHand={Engine,cfg:C,onframe:null,watch:f=>{cbs.push(f);f(api.status())},status:()=>({state,err,hand,pose,active:C.active,on:C.on}),
- set(o){const cam=o.cam&&o.cam!==C.cam,on="on"in o&&o.on!==C.on;Object.assign(C,o);save();if(on||cam){if(on&&C.on)C.active=true;save();C.on?start():stop()}paint();tell()}};
+ set(o){const pc=toPc(),cam=o.cam&&o.cam!==C.cam,on="on"in o&&o.on!==C.on;Object.assign(C,o);save();if(on||cam){if(on&&C.on)C.active=true;save();C.on?start():stop()}eng.cut=C.target==="pc"?.7:1.1;if(pc&&!toPc())navigator.sendBeacon(API+"?act=pc",JSON.stringify({s:"",k:""}));paint();tell()}};eng.cut=C.target==="pc"?.7:1.1;
 if(C.on){if(document.body)start();else document.addEventListener("DOMContentLoaded",start)}
 })();

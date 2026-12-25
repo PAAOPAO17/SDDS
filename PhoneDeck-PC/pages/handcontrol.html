@@ -26,16 +26,18 @@ h2{margin:18px 4px 8px;font:700 14px system-ui;color:var(--muted)}
 <div class="r"><b><span id="s1"></span><small>Turns hand control on</small></b></div>
 <div class="r"><b><span id="s2"></span><small>Turns hand control off. The camera keeps watching for the on sign.</small></b><button class="pill" id="swap">Swap</button></div></div>
 <h2>Gestures</h2><div class="card g">
-<div class="r"><span>☝️</span><b>Point<small>Moves the pointer. A blue frame shows what you are pointing at.</small></b></div>
-<div class="r"><span>👆</span><b>Tap<small>Dip your pointing finger and bring it back, like touching a screen. A quick pinch works too.</small></b></div>
-<div class="r"><span>👋</span><b>Swipe<small>Wave your open hand left or right.</small></b></div>
+<div class="r"><span>☝️</span><b>Point<small>Moves the mouse pointer. A blue ring shows where you are.</small></b></div>
+<div class="r"><span>👆</span><b>Click<small>Dip your pointing finger and bring it back, like touching a screen. A quick pinch works too. Twice is a double click.</small></b></div>
+<div class="r"><span>👋</span><b>Swipe<small>Wave your open hand left or right for the next or previous picture or slide.</small></b></div>
 <div class="r"><span>✌️</span><b>Scroll<small>Hold up two fingers and move up or down.</small></b></div>
+<div class="r"><span>🤙</span><b>Volume<small>Stick out only your thumb and little finger, then lean your hand right for louder or left for quieter. Hold it upright to stop.</small></b></div>
 <div class="r"><span>🤏</span><b>Copy a picture<small>Point at it, then pinch and hold.</small></b></div>
-<div class="r"><span>🖐️</span><b>Paste it<small>Close your hand, move, then open it. It goes to the PC window in front, the spot you point at on PC screen, or the open folder in Files.</small></b></div></div>
+<div class="r"><span>🖐️</span><b>Paste it<small>Close your hand, move to where you want it, then open your hand.</small></b></div></div>
 <h2>Settings</h2><div class="card">
+<div class="r"><b>Your hand controls</b><div class="seg" data-k="target"><button data-v="pc">PC</button><button data-v="phone">Phone</button></div></div>
 <div class="r"><b>Camera</b><div class="seg" data-k="cam"><button data-v="user">Front</button><button data-v="environment">Back</button></div></div>
 <div class="r"><b>Pointer speed</b><div class="seg" data-k="speed"><button data-v="0.8">Slow</button><button data-v="1">Normal</button><button data-v="1.35">Fast</button></div></div></div>
-</div><script src="/x/gesture.js"></script><script>
+</div><script src="/x/handcontrol.js"></script><script>
 const $=s=>document.querySelector(s),H=window.PDHand,C=H.cfg,N={vulcan:"🖖 Fingers split in two pairs",horns:"🤟 Thumb, index and little finger out"};
 const cv=$("#pv canvas"),cx=cv.getContext("2d"),note=$("#pv span");
 const LINK=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];
