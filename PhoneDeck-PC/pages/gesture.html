@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hand control</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/theme.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui;min-height:100vh}
+.w{max-width:680px;margin:auto;padding:calc(env(safe-area-inset-top,0px) + 12px) max(env(safe-area-inset-right),14px) 80px max(env(safe-area-inset-left),14px)}
+.top{display:flex;align-items:center;gap:8px;margin:0 14px 12px 0}.top h1{flex:1;margin:0;font:700 19px system-ui}
+button{font-family:inherit}.pill{border:0;border-radius:999px;padding:12px 18px;font:600 14px system-ui;background:var(--s2);color:var(--text)}
+h2{margin:18px 4px 8px;font:700 14px system-ui;color:var(--muted)}
+.card{background:var(--s1);border-radius:20px;padding:6px 16px}
+.r{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #ffffff0d;min-height:56px}.r:first-child{border-top:0}
+.r>b{font:600 15px system-ui;flex:1}.r small{display:block;color:var(--muted);font:13px/1.4 system-ui;margin-top:2px}
+.seg{display:flex;gap:4px;background:var(--s2);border-radius:999px;padding:3px}.seg button{border:0;background:none;color:var(--muted);border-radius:999px;padding:11px 14px;font:600 13px system-ui}.seg .on{background:var(--accent);color:var(--on)}
+.sw{flex:none;width:54px;height:44px;border:0;background:none;position:relative}.sw:before{content:"";position:absolute;left:0;right:0;top:6px;height:32px;border-radius:999px;background:var(--s2)}.sw:after{content:"";position:absolute;top:10px;left:4px;width:24px;height:24px;border-radius:50%;background:var(--text);transition:transform .2s}.sw.on:before{background:var(--accent)}.sw.on:after{transform:translateX(22px);background:var(--on)}
+#pv{position:relative;height:230px;background:#000;border-radius:20px;overflow:hidden}#pv canvas{width:100%;height:100%;display:block}
+#pv span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:#c3c8d4;font:14px/1.5 system-ui}
+#st{display:flex;align-items:center;gap:10px;padding:11px 0;font:600 15px system-ui}#st i{width:14px;height:14px;border-radius:50%;border:2px solid #8a8f9c;flex:none}
+#st[data-s=on] i{background:#ffd21f;border-color:#ffd21f}#st[data-s=hand] i{background:#2f8bff;border-color:#2f8bff}#st[data-s=offhand] i{border-color:#2f8bff}#st[data-s=err] i{background:#e5484d;border-color:#e5484d}
+.g>.r>span{font-size:26px;width:36px;text-align:center;flex:none}
+</style></head><body><div class="w">
+<div class="top"><h1>✋ Hand control</h1><button class="pill" id="back">Back</button></div>
+<div class="card"><div class="r"><b id="onl">Use the camera for hand control<small>The picture stays on this phone. The phone uses more battery while this is on.</small></b><button class="sw" id="on" role="switch" aria-labelledby="onl"></button></div>
+<div id="st" role="status"><i></i><span></span></div></div>
+<h2>What the camera sees</h2><div id="pv"><canvas></canvas><span></span></div>
+<h2>Signs</h2><div class="card">
+<div class="r"><b><span id="s1"></span><small>Turns hand control on</small></b></div>
+<div class="r"><b><span id="s2"></span><small>Turns hand control off. The camera keeps watching for the on sign.</small></b><button class="pill" id="swap">Swap</button></div></div>
+<h2>Gestures</h2><div class="card g">
+<div class="r"><span>☝️</span><b>Point<small>Moves the pointer. A blue frame shows what you are pointing at.</small></b></div>
+<div class="r"><span>👆</span><b>Tap<small>Dip your pointing finger and bring it back, like touching a screen. A quick pinch works too.</small></b></div>
+<div class="r"><span>👋</span><b>Swipe<small>Wave your open hand left or right.</small></b></div>
+<div class="r"><span>✌️</span><b>Scroll<small>Hold up two fingers and move up or down.</small></b></div>
+<div class="r"><span>🤏</span><b>Copy a picture<small>Point at it, then pinch and hold.</small></b></div>
+<div class="r"><span>🖐️</span><b>Paste it<small>Close your hand, move, then open it. It goes to the PC window in front, the spot you point at on PC screen, or the open folder in Files.</small></b></div></div>
+<h2>Settings</h2><div class="card">
+<div class="r"><b>Camera</b><div class="seg" data-k="cam"><button data-v="user">Front</button><button data-v="environment">Back</button></div></div>
+<div class="r"><b>Pointer speed</b><div class="seg" data-k="speed"><button data-v="0.8">Slow</button><button data-v="1">Normal</button><button data-v="1.35">Fast</button></div></div></div>
+</div><script src="/x/gesture.js"></script><script>
+const $=s=>document.querySelector(s),H=window.PDHand,C=H.cfg,N={vulcan:"🖖 Fingers split in two pairs",horns:"🤟 Thumb, index and little finger out"};
+const cv=$("#pv canvas"),cx=cv.getContext("2d"),note=$("#pv span");
+const LINK=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];
+function draw(s){
+ $("#on").classList.toggle("on",C.on);$("#on").setAttribute("aria-checked",C.on);
+ $("#s1").textContent=N[C.onSign];$("#s2").textContent=N[C.onSign==="vulcan"?"horns":"vulcan"];
+ document.querySelectorAll(".seg button").forEach(b=>{const v=b.dataset.v===String(C[b.parentNode.dataset.k]);b.classList.toggle("on",v);b.setAttribute("aria-pressed",v)});
+ const st=$("#st"),run=s.state==="run";st.dataset.s=s.state==="err"?"err":!run?"":s.active?(s.hand?"hand":"on"):(s.hand?"offhand":"");
+ st.lastChild.textContent=!s.on?"Off":s.state==="err"?s.err:!run?(s.err||"Starting the camera…"):s.active?(s.hand?"On, I can see your hand":"On, looking for a hand"):(s.hand?"Off, I can see your hand. Show the on sign.":"Off, waiting for the on sign");
+ if(!run){cx.clearRect(0,0,cv.width,cv.height);note.textContent=!s.on?"Turn hand control on to see the camera here.":s.state==="err"?"No picture":"Starting…"}else note.textContent=""}
+H.onframe=(v,h)=>{const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(r.width*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
+ const k=Math.min(cv.width/v.videoWidth,cv.height/v.videoHeight),w=v.videoWidth*k,hh=v.videoHeight*k,x=(cv.width-w)/2,y=(cv.height-hh)/2;
+ cx.clearRect(0,0,cv.width,cv.height);cx.save();if(C.cam==="user"){cx.translate(cv.width,0);cx.scale(-1,1)}cx.drawImage(v,x,y,w,hh);cx.restore();
+ if(!h)return;cx.strokeStyle="#2f8bff";cx.lineWidth=3*d;cx.lineCap=cx.lineJoin="round";
+ LINK.forEach(l=>{cx.beginPath();l.forEach((i,n)=>cx[n?"lineTo":"moveTo"](x+h.p[i].x*w,y+h.p[i].y*hh));cx.stroke()});
+ cx.fillStyle="#fff";h.p.forEach(p=>{cx.beginPath();cx.arc(x+p.x*w,y+p.y*hh,3*d,0,7);cx.fill()})};
+H.watch(draw);const upd=()=>draw(H.status());
+$("#on").onclick=()=>{H.set({on:!C.on});upd()};
+$("#swap").onclick=()=>{H.set({onSign:C.onSign==="vulcan"?"horns":"vulcan"});upd()};
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{const k=b.parentNode.dataset.k;H.set({[k]:k==="speed"?+b.dataset.v:b.dataset.v});upd()});
+$("#back").onclick=()=>go("/");
+</script></body></html>

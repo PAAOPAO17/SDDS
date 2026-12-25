@@ -190,5 +190,17 @@
    "pages/webcam.html",
    "ext/webcam.py"
   ]
+ },
+ {
+  "id": "pkg:gesture",
+  "kind": "package",
+  "label": "Hand control",
+  "icon": "✋",
+  "path": "/x/gesture",
+  "files": [
+   "pages/gesture.html",
+   "ext/gesture.py",
+   "pages/gesture.js"
+  ]
  }
 ]

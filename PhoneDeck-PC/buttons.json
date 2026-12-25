@@ -316,6 +316,18 @@
         "target": "/x/webcam"
       },
       "img": "/icons/pkgwebcam_1797950016.png"
+    },
+    {
+      "id": "pkg-gesture",
+      "page": "Controls",
+      "label": "Hand control",
+      "icon": "✋",
+      "color": "#2f8bff",
+      "feature": "pkg:gesture",
+      "action": {
+        "type": "open",
+        "target": "/x/gesture"
+      }
     }
   ]
 }
