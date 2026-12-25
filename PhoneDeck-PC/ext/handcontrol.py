@@ -258,7 +258,7 @@ def _overlay(m):
         if not m.get("s") or time.time() - S.ov_t < 5: return
         S.ov_t = time.time()
         exe = sys.executable
-        try: p = S.ov = subprocess.Popen([exe, str(Path(__file__).resolve()), "--overlay"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        try: p = S.ov = subprocess.Popen([exe, str(Path(__file__).resolve()), "--overlay"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=open(ROOT / "cache" / "handcontrol-overlay.log", "ab"),
                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except OSError: S.ov = None; return
     try: p.stdin.write((json.dumps(m) + "\n").encode()); p.stdin.flush()
@@ -268,12 +268,14 @@ def _draw():
     """The light in the top right corner, a ring around the mouse pointer while the hand points, and short messages. Clicks go straight through all of it."""
     import queue, tkinter as tk
     win = os.name == "nt"
+    log = lambda *a: print(time.strftime("%H:%M:%S"), *a, file=sys.stderr, flush=True)
+    log("start", sys.executable, sys.stdin)
     if win:
         import ctypes
         try: ctypes.windll.user32.SetProcessDPIAware()
         except Exception: pass
     KEY = "#010203"
-    root = tk.Tk(); root.withdraw()
+    root = tk.Tk(); root.withdraw(); log("tk", root.tk.call("info", "patchlevel"), root.winfo_screenwidth(), root.winfo_screenheight())
     W, H = root.winfo_screenwidth(), root.winfo_screenheight(); z = max(1.0, H / 1080)
     def pane(w, h):
         t = tk.Toplevel(root); t.withdraw(); t.overrideredirect(True); t.attributes("-topmost", True)
@@ -348,7 +350,20 @@ def _draw():
         show(rt, on)
         if now > st["msg"]: show(bt, False)
         root.after(16 if on else 60, step)
-    step(); root.mainloop()
+    def probe():
+        out = []
+        for n, t in (("light", lt), ("ring", rt), ("cal", ct)):
+            hw = int(t.wm_frame(), 16); i = t.winfo_id(); u = ctypes.windll.user32
+            g = lambda h: hex(u.GetWindowLongW(ctypes.c_void_p(h), -20) & 0xffffffff) + "/" + hex(u.GetWindowLongW(ctypes.c_void_p(h), -16) & 0xffffffff)
+            out.append((n, t.state(), t.winfo_geometry(), hex(hw), g(hw), hex(i), g(i), "vis", u.IsWindowVisible(ctypes.c_void_p(hw))))
+        log("probe", st, out)
+        try:
+            from PIL import ImageGrab
+            im = ImageGrab.grab(); log("size", im.size, "light px", im.getpixel((lt.winfo_x() + (d + 8) // 2, lt.winfo_y() + (d + 8) // 2)), "cal px", im.getpixel((int(st["cal"]["x"] * W) + 12, int(st["cal"]["y"] * H))) if st["cal"] else None)
+        except Exception as e: log("grab", repr(e))
+        root.after(1500, probe)
+    if win: root.after(1500, probe)
+    step(); log("loop"); root.mainloop(); log("end")
 
 # ---------------------------------------------------------------- eyes through the PC webcam (its own process, so the server stays quick)
 VIRTUAL = re.compile(r"obs|virtual|droidcam|iriun|camo|epoccam|ivcam", re.I)      # these carry the phone's or OBS's picture, not a webcam's
