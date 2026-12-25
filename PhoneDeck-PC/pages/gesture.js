@@ -215,7 +215,7 @@ async function start(){
  mount();const me=run,live=()=>me===run;state="load";err="";tell();
  try{
   let s=await(await fetch(API)).json();
-  if(!s.ready)s=await post("?act=setup");
+  if(!s.ready||PATH==="/x/gesture")s=await post("?act=setup");
   while(!s.ready){if(!live())return;if(s.error)throw new Error(s.error);err="Getting the hand tracking files, once only: "+s.pct+"%";tell();await wait(1000);s=await(await fetch(API)).json()}
   err="";
   try{const c=await(await fetch("/api/x/webcam")).json();if(c.running)throw Object.assign(new Error("The PC is using the phone camera (Phone webcam). Hand control comes back when that stops."),{again:15000})}catch(e){if(e.again)throw e}

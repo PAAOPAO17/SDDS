@@ -2,7 +2,7 @@
 The camera picture never leaves the phone: only a copied picture and the key presses below reach the PC.
 GET  /api/x/gesture                    -> {ready, busy, pct, error}
 GET  /api/x/gesture/lib/<ver>/<file>   -> engine files (cached by the phone)
-POST /api/x/gesture?act=setup          -> download the engine once (about 27 MB, checked against a fixed fingerprint)
+POST /api/x/gesture?act=setup          -> add the loader line to theme.js if missing, download the engine once (about 27 MB, checked against a fixed fingerprint)
 POST /api/x/gesture?act=copy           body = picture  -> Windows clipboard
 POST /api/x/gesture?act=keys           {k: copy|paste|left|right}"""
 import hashlib, io, json, os, sys, tarfile, threading, time, types, urllib.parse, urllib.request
@@ -53,7 +53,21 @@ def _download():
     finally:
         S.busy = False
 
+HOOK = """
+// Hand control (pages/gesture.js): loaded on every page while it is switched on in Hand control. Its own page loads it by itself.
+(function(){try{if(location.pathname!=="/x/gesture"&&JSON.parse(localStorage.pdHand||"{}").on){var s=document.createElement("script");s.src="/x/gesture.js";document.head.append(s)}}catch(e){}})();
+"""
+def _hook():
+    """Every page loads theme.js, so hand control starts from there. Adds that one line to the theme.js already on this PC (never replaces it), after a backup."""
+    f = ROOT / "theme.js"
+    old = f.read_bytes()
+    if b"/x/gesture.js" in old: return
+    bk = ROOT / "backup"; bk.mkdir(exist_ok=True)
+    (bk / f"theme.js.{int(time.time())}").write_bytes(old)
+    tmp = ROOT / "theme.js.part"; tmp.write_bytes(old.rstrip() + b"\n" + HOOK.encode("utf-8")); os.replace(tmp, f)
+
 def _setup():
+    with S.lock: _hook()
     with S.lock:
         if _ready() or S.busy: return
         S.busy, S.done, S.error = True, 0, ""
