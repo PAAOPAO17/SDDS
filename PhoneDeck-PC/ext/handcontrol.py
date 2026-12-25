@@ -29,7 +29,7 @@ FILES = {"vision.js": ("package/vision_bundle.cjs", "text/javascript"),
 MAX = 60 * 1024 * 1024
 # this file is re-read on every call, so the download state lives outside it
 S = sys.modules.setdefault("_pd_handcontrol_state", types.SimpleNamespace(lock=threading.Lock(), pc=threading.Lock()))
-for _k, _v in dict(busy=False, done=0, error="", ov=None, ov_t=0.0, tap=(0.0, 0, 0), put=None, rest=0.0, cam=None, cam_t=0.0, cam_no=0.0, eyes={}, n=0, cam_msg="", pip="", src=None, dot=None, info=None).items():
+for _k, _v in dict(busy=False, done=0, error="", ov=None, ov_t=0.0, tap=(0.0, 0, 0), put=None, rest=0.0, cam=None, cam_t=0.0, cam_no=0.0, eyes={}, n=0, cam_msg="", pip="", src=None, dot=None, info=None, tgt=None, face=True, finder="").items():
     if not hasattr(S, _k): setattr(S, _k, _v)
 
 def _fresh():
@@ -106,7 +106,7 @@ def _setup():
         threading.Thread(target=_download, daemon=True).start()
 
 def _status():
-    return {"ready": _ready(), "busy": S.busy, "pct": min(99, S.done * 100 // (ENGINE[1] + MODEL[1] + FACE[1])), "error": S.error, "ver": VER}
+    return {"ready": _ready(), "busy": S.busy, "pct": min(99, S.done * 100 // (ENGINE[1] + MODEL[1] + FACE[1])), "error": S.error, "ver": VER, "finder": S.finder, "target": S.tgt and S.tgt[0]}
 
 def _file(h, name):
     if name not in FILES or not (LIB / name).is_file(): return h.send('{"error":"not found"}', code=404)
@@ -241,6 +241,7 @@ def _pc_event(w, e):
     if t == "wheel": w.wheel(max(-2400, min(2400, int(e.get("d", 0))))); return None
     if t == "key" and e.get("k") in ("left", "right"): w.key(*KEYS[e["k"]]); return None
     x, y = w.px(e["p"]) if e.get("p") and not _mouse_in_use(w) else w.pos()      # no eyes in view, or the real mouse just moved: act where the mouse pointer is
+    if e.get("p") and e.get("eye") and not time.time() < S.rest: x, y = _snap(x, y)
     if t == "rtap": w.move(x, y); w.click(right=True); return None
     if t == "tap":
         t0, lx, ly = S.tap; now = time.time()
@@ -276,8 +277,20 @@ def _mouse_in_use(w):
 
 def _overlay_read(p, S):
     for line in p.stdout:
-        try: S.dot = json.loads(line)
-        except ValueError: pass
+        try: m = json.loads(line)
+        except ValueError: continue
+        if "finder" in m: S.finder = m["finder"]
+        elif "tgt" in m: S.tgt = (m["tgt"], time.time())
+        else: S.dot = m
+
+def _snap(x, y):
+    """The eyes are a few centimetres off: act on the button or link that has the frame around it, when it is the one for this spot."""
+    g = S.tgt
+    if not g or not g[0] or time.time() - g[1] > 3: return x, y
+    l, t, r, b, px, py = g[0]
+    if abs(px - x) + abs(py - y) > 60: return x, y
+    near = lambda v, a, c: (a + c) // 2 if c - a < 220 else int(max(a + 12, min(c - 12, v)))      # small things in the middle, big ones where you look
+    return near(x, l, r), near(y, t, b)
 
 def _dot_shown(c):
     """True once the drawing program has seen its own dot on the screen: a calibration without visible dots would teach nonsense."""
@@ -302,6 +315,55 @@ def _overlay(m):
         threading.Thread(target=_overlay_read, args=(p, S), daemon=True).start()
     try: p.stdin.write((json.dumps(m) + "\n").encode()); p.stdin.flush()
     except OSError: S.ov = None
+
+CLICKABLE = {50000, 50002, 50003, 50004, 50005, 50007, 50011, 50013, 50019, 50024, 50029, 50031, 50035}      # button, check box, combo box, text box, link, list / menu / tab / tree item, radio button, data item, split button, header item
+PICTURE = 50006
+
+def _nearest(ua, el, walker, req, x, y, z):
+    """The button, link, item or picture closest to a point, up to about 2.5 cm away: [left, top, right, bottom] or None. Asks Windows (UI Automation) at rings around the point."""
+    from ctypes.wintypes import POINT
+    best, seen, end = None, set(), time.time() + 0.35
+    for d in (0, 28, 56, 90):
+        for i in range(1 if not d else 8):
+            a = i * math.pi / 4 + (d == 56) * math.pi / 8
+            if time.time() > end: return best and best[1]
+            try: e = ua.ElementFromPointBuildCache(POINT(int(x + d * z * math.cos(a)), int(y + d * z * math.sin(a))), req)
+            except Exception: continue
+            for _ in range(4):
+                if not e: break
+                try: k, q, on = e.CachedControlType, e.CachedBoundingRectangle, e.CachedIsEnabled
+                except Exception: break
+                t = (q.left, q.top, q.right, q.bottom)
+                if (k, t) in seen: break
+                seen.add((k, t)); w, h = q.right - q.left, q.bottom - q.top
+                if on and w > 3 and h > 3 and (k in CLICKABLE and w * h < 500000 * z * z or k == PICTURE and w > 60 and h > 60):
+                    dx, dy = max(q.left - x, 0, x - q.right), max(q.top - y, 0, y - q.bottom); far = math.hypot(dx, dy)
+                    if far <= 95 * z:
+                        c = (far + (30 * z if k == PICTURE else 0), w * h)
+                        if best is None or c < best[0]: best = (c, t)
+                    if k in CLICKABLE: break
+                try: e = walker.GetParentElementBuildCache(e, req)
+                except Exception: break
+        if best and best[0][0] <= d * z: break
+    return best and best[1]
+
+def _finder(ask, found, z):
+    """Runs beside the drawing: ask() gives a point to look at or None, found(rect, x, y) takes the answer."""
+    try:
+        import comtypes, comtypes.client
+        comtypes.CoInitialize(); comtypes.client.GetModule("UIAutomationCore.dll")
+        from comtypes.gen import UIAutomationClient as U
+        ua = comtypes.client.CreateObject("{ff48dba4-60ef-4201-aa87-54103eef594e}", interface=U.IUIAutomation)
+        req = ua.CreateCacheRequest()
+        for p in (30001, 30003, 30010): req.AddProperty(p)              # place, kind, enabled
+        walker = ua.ControlViewWalker
+    except Exception as e: print(json.dumps({"finder": str(e)[:200]}), flush=True); return
+    while True:
+        q = ask()
+        if q:
+            try: found(_nearest(ua, U, walker, req, *q, z), *q)
+            except Exception as e: print(json.dumps({"finder": str(e)[:200]}), flush=True); time.sleep(1)
+        time.sleep(0.03)
 
 def _draw():
     """The light in the top right corner, a ring around the mouse pointer while the hand points, and short messages. Clicks go straight through all of it."""
@@ -334,6 +396,22 @@ def _draw():
         for line in sys.stdin.buffer: q.put(line)
         q.put(None)
     threading.Thread(target=read, daemon=True).start()
+    look_at = {"now": None, "since": 0.0, "done": None, "t": 0.0, "rect": None, "at": None}      # where the pointer rests, and what is there
+    def ask():
+        p = look_at["now"]
+        if p and time.time() - look_at["since"] > 0.12 and (look_at["done"] != p or time.time() - look_at["t"] > 1): look_at["done"], look_at["t"] = p, time.time(); return p
+    def found(q, x, y):
+        look_at["rect"], look_at["at"] = q, (x, y); print(json.dumps({"tgt": [*q, x, y] if q else None}), flush=True)
+    if win: threading.Thread(target=_finder, args=(ask, found, z), daemon=True).start()
+    edge = [pane(4, 4) for _ in range(4)]                  # a blue frame around what a click will hit
+    for _, c in edge: c.config(bg="#2f8bff")
+    def frame(q):
+        if not q or q[2] - q[0] < 4 or q[3] - q[1] < 4:
+            for t, _ in edge: show(t, False)
+            return
+        l, t0, r0, b0 = max(0, q[0] - 5), max(0, q[1] - 5), min(W, q[2] + 5), min(H, q[3] + 5)
+        for (t, c), (x, y, w, h) in zip(edge, ((l, t0, r0 - l, 4), (l, b0 - 4, r0 - l, 4), (l, t0, 4, b0 - t0), (r0 - 4, t0, 4, b0 - t0))):
+            c.config(width=max(1, w), height=max(1, h)); t.geometry(f"{max(1, w)}x{max(1, h)}+{x}+{y}"); show(t, True)
     st = {"s": "", "k": "", "seen": time.time(), "msg": 0.0, "tap": 0.0, "cal": None}
     ct = tk.Toplevel(root); ct.withdraw(); ct.overrideredirect(True); ct.attributes("-topmost", True); ct.geometry(f"{W}x{H}+0+0")
     if win: ct.attributes("-transparentcolor", KEY)
@@ -400,6 +478,12 @@ def _draw():
             rc.itemconfig(ring, fill="#ffffff" if now < st["tap"] else "#2f8bff" if st["k"] == "pinch" else KEY, dash=(6, 4) if st["k"] == "two" else ())
             x, y = root.winfo_pointerxy(); rt.geometry(f"+{x - r // 2}+{y - r // 2}")
         show(rt, on)
+        if on and st["k"] in ("eye", "pinch"):
+            p, o = (x, y), look_at["now"]
+            if not o or abs(o[0] - x) + abs(o[1] - y) > 14: look_at["now"], look_at["since"] = p, now
+            q, a = look_at["rect"], look_at["at"]
+            frame(q if q and a and abs(a[0] - x) + abs(a[1] - y) < 60 else None)
+        elif look_at["now"]: look_at.update(now=None, rect=None, done=None); frame(None); print('{"tgt": null}', flush=True)
         if now > st["msg"]: show(bt, False)
         root.after(16 if on else 60, step)
     step(); root.mainloop()
@@ -411,8 +495,12 @@ def _python():
     p = sys.executable
     return p[:-5] + ".exe" if p.lower().endswith("pythonw.exe") and os.path.exists(p[:-5] + ".exe") else p
 
-def _eyes():
+def _eyes(face=True):
     now = time.time(); S.cam_t = now
+    if face != S.face and S.cam is not None:
+        S.face = face
+        try: S.cam.stdin.write(b"1\n" if face else b"0\n"); S.cam.stdin.flush()
+        except (OSError, ValueError): pass
     if S.pip: return {"on": False, "n": S.n, "msg": S.pip, "need": not S.pip.startswith("Installing")}
     if getattr(sys, "frozen", False): return {"on": False, "n": S.n, "msg": "The webcam needs the Python version of PhoneDeck."}
     p = S.cam
@@ -423,13 +511,13 @@ def _eyes():
                 importlib.invalidate_caches()
                 if not all(importlib.util.find_spec(n) for n in ("mediapipe", "cv2")): return {"on": False, "n": S.n, "need": True, "msg": "The webcam part is not installed yet."}
                 if not (LIB / "face.task").is_file(): return {"on": False, "n": S.n, "msg": "Getting the eye tracking files."}
-                S.cam_msg = "Opening the webcam"
+                S.cam_msg = "Opening the webcam"; S.face = True
                 flags = (subprocess.CREATE_NO_WINDOW | 0x4000) if os.name == "nt" else 0       # no window, below normal priority
                 S.cam = subprocess.Popen([_python(), str(Path(__file__).resolve()), "--eyes", str(LIB / "face.task")] + ([os.environ["PD_EYES_SOURCE"]] if os.environ.get("PD_EYES_SOURCE") else []),
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=flags)
                 threading.Thread(target=_eyes_read, args=(S.cam, S), daemon=True).start()
     e = S.eyes if now - S.eyes.get("t", 0) < 0.5 else {}
-    return {"on": S.cam is not None and S.cam.poll() is None, "n": S.n, "f": e.get("f"), "msg": S.cam_msg, "info": S.info}
+    return {"on": S.cam is not None and S.cam.poll() is None, "n": S.n, "f": e.get("f"), "h": e.get("h"), "msg": S.cam_msg, "info": S.info}
 
 def _eyes_read(p, S):
     threading.Thread(target=_eyes_stop, args=(p, S), daemon=True).start()
@@ -438,7 +526,7 @@ def _eyes_read(p, S):
         except ValueError: continue
         if "msg" in m: S.cam_msg = m["msg"]
         elif "info" in m: S.info = m["info"]
-        else: S.n += 1; S.eyes = {"f": m.get("f"), "t": time.time()}
+        else: S.n += 1; S.eyes = {"f": m.get("f"), "h": m.get("h"), "t": time.time()}
 
 def _eyes_stop(p, S):
     while p.poll() is None:
@@ -493,8 +581,16 @@ def _watch_eyes(model, source=None):
     fmt = "".join(chr(int(cap.get(cv2.CAP_PROP_FOURCC)) >> 8 * i & 255) for i in range(4)); rd = 0.0
     lm = vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(base_options=mpp.BaseOptions(model_asset_buffer=Path(model).read_bytes()), running_mode=vision.RunningMode.VIDEO,
          num_faces=1, output_face_blendshapes=True, output_facial_transformation_matrixes=True))
-    threading.Thread(target=lambda: (sys.stdin.read(), os._exit(0)), daemon=True).start()      # nobody asks any more: free the camera
-    say(msg=""); t0, ms, blink, bad, nxt = time.time(), 0, 0.0, 0, 0.0; gm = 1.0; cnt = 0; since = t0
+    hl = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(base_options=mpp.BaseOptions(model_asset_buffer=(Path(model).parent / "hand.task").read_bytes()), running_mode=vision.RunningMode.VIDEO,
+         num_hands=2, min_hand_detection_confidence=0.6, min_hand_presence_confidence=0.6, min_tracking_confidence=0.5))
+    try: net = cv2.dnn.readNetFromONNX(str(ROOT / "pages" / "handcontrol-gaze.onnx"))
+    except Exception: net = None
+    want = [True]
+    def orders():
+        for l in sys.stdin.buffer: want[0] = l.strip() != b"0"
+        os._exit(0)                      # nobody asks any more: free the camera
+    threading.Thread(target=orders, daemon=True).start()
+    say(msg=""); t0, ms, blink, bad, nxt = time.time(), 0, 0.0, 0, 0.0; gm = 1.0; cnt = turn = 0; since = t0; hand_t = 0.0
     while True:
         ok, f = cap.read()
         if not ok:
@@ -504,21 +600,43 @@ def _watch_eyes(model, source=None):
             time.sleep(0.03); continue
         bad, now = 0, time.time()
         if now < nxt: continue
-        nxt = now + 0.03; H, W = f.shape[:2]; ms = max(ms + 1, int((now - t0) * 1000))
+        nxt = now + (0.03 if want[0] or now - hand_t < 2 else 0.12); H, W = f.shape[:2]; ms = max(ms + 1, int((now - t0) * 1000))
         light = float(f[::16, ::16].mean()); cnt += 1
-        if now - since > 2: say(info={"fps": round(cnt / (now - since), 1), "w": W, "h": H, "light": round(light), "fmt": fmt if fmt.isprintable() else "", "ms": round(1000 * rd / max(1, cnt))}); cnt = 0; since = now; rd = 0.0
         if light < 95:                   # dim room: brighten the shadows so the eyes stand out
             gm = 0.8 * gm + 0.2 * max(0.4, min(1.0, math.log(0.42) / math.log(max(light, 8.0) / 255)))
             f = cv2.LUT(f, (((np.arange(256) / 255.0) ** round(gm, 2)) * 255).astype("uint8"))
         else: gm = 1.0
-        t1 = time.time()
-        r = lm.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB)), ms)
-        rd += time.time() - t1
-        if not r.face_landmarks: say(f=None); continue
-        b = {c.category_name: c.score for c in r.face_blendshapes[0]}
-        if b["eyeBlinkLeft"] > 0.5 or b["eyeBlinkRight"] > 0.5: blink = now
-        if now - blink < 0.12: continue
-        say(f=[round(float(v), 5) for v in _measure(r.face_landmarks[0], b, r.facial_transformation_matrixes[0], W, H)])
+        rgb = cv2.cvtColor(f, cv2.COLOR_BGR2RGB); im = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb); out = {"f": None}; turn += 1
+        if now - hand_t < 1.5 or turn % 3 == 0 or not want[0]:
+            q = hl.detect_for_video(im, ms)
+            if q.hand_landmarks:
+                hand_t = now
+                out["h"] = [[round(v, 4) for p in a for v in (p.x, p.y)] + [round(v, 4) for p in b for v in (p.x, p.y, p.z)] for a, b in zip(q.hand_landmarks, q.hand_world_landmarks)]
+        if want[0]:
+            r = lm.detect_for_video(im, ms)
+            if r.face_landmarks:
+                b = {c.category_name: c.score for c in r.face_blendshapes[0]}
+                if b["eyeBlinkLeft"] > 0.5 or b["eyeBlinkRight"] > 0.5: blink = now
+                if now - blink >= 0.12:
+                    l, m = r.face_landmarks[0], r.facial_transformation_matrixes[0]; v = _measure(l, b, m, W, H)
+                    if net is not None: v += _network(cv2, np, net, rgb, l, m, W, H)
+                    out["f"] = [round(float(x), 5) for x in v]
+        if now - since > 2: say(info={"fps": round(cnt / (now - since), 1), "w": W, "h": H, "light": round(light), "ai": net is not None, "ms": round(1000 * (time.time() - now))}); cnt = 0; since = now
+        say(**out)
+
+def _network(cv2, np, net, rgb, l, m, W, H):
+    """WebEyeTrack's gaze network (see README, MIT licence): a straightened strip with both eyes, the head direction and the head position go in; two guesses of the point on the screen and what led to them come out."""
+    P = lambda i: np.array([l[i].x * W, l[i].y * H]); c = P(4)
+    src = np.float32([q + np.array([0.4, 0.2]) * (q - c) for q in (P(103), P(150), P(379), P(332))])
+    A = cv2.getPerspectiveTransform(src, np.float32([[0, 0], [0, 512], [512, 512], [512, 0]]))
+    y = [float((A[1] @ [*P(i), 1]) / (A[2] @ [*P(i), 1])) for i in (151, 195)]
+    k = 128 / max(8.0, y[1] - y[0]); strip = cv2.warpPerspective(rgb, np.array([[1, 0, 0], [0, k, -k * y[0]], [0, 0, 1.0]]) @ A, (512, 128), flags=cv2.INTER_LINEAR)
+    a, b, g = math.asin(max(-1.0, min(1.0, -m[2][0]))), math.atan2(m[2][1], m[2][2]), math.atan2(m[1][0], m[0][0])
+    hp, hy = -b, a; x0, y0, z0 = math.cos(hp) * math.sin(hy), math.sin(hp), -math.cos(hp) * math.cos(hy)
+    e = m[:3, :3] @ np.array([0.0, 2.7, 3.7]) + m[:3, 3]           # between the eyes, in cm
+    head = [math.cos(g) * x0 - math.sin(g) * y0, math.sin(g) * x0 + math.cos(g) * y0, z0, e[0], -e[1], -e[2] * W / (0.816 * H)]
+    net.setInput(strip.astype(np.float32).transpose(2, 0, 1)[None] / 255, "image"); net.setInput(np.float32([head]), "head")
+    return net.forward()[0].tolist()
 
 def _own(h):
     """Only PhoneDeck's own pages may press keys or fill the clipboard, not any website open on this PC."""
@@ -534,7 +652,7 @@ def handle(h, method):
             if len(parts) == 7 and parts[4] == "lib": return _file(h, parts[6])
             if urllib.parse.parse_qs(u.query).get("act") == ["eyes"]:
                 if not _own(h) or h.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"): return h.send('{"error":"not allowed"}', code=403)      # another website must not start the webcam
-                return h.send(json.dumps(_eyes()))
+                return h.send(json.dumps(_eyes("face=0" not in u.query)))
             return h.send(json.dumps(_status()))
         if not _own(h): return h.send('{"error":"not allowed"}', code=403)
         act = urllib.parse.parse_qs(u.query).get("act", [""])[0]
@@ -542,6 +660,8 @@ def handle(h, method):
         if n > MAX: return h.send('{"error":"That picture is too big"}', code=413)
         body = h.rfile.read(n) if n else b""
         if act == "setup": _setup(); return h.send(json.dumps(_status()))
+        if act == "cal":                 # the numbers of the last calibration (no pictures), to see how exact it is and to tune it
+            json.loads(body); (ROOT / "cache" / "handcontrol-calibration.json").write_bytes(body); return h.send('{"ok":true}')
         if act == "webcam": _webcam_install(); return h.send('{"ok":true}')
         if act == "copy": _clipboard(body); return h.send('{"ok":true}')
         if act == "keys":

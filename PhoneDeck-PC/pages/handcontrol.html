@@ -35,7 +35,7 @@ details{margin:10px 4px 0;color:var(--muted);font:14px/1.5 system-ui}summary{col
 <div class="r" id="gl"><span>👁️</span><b>Look<small>The mouse pointer goes where you look on the PC screen.</small></b></div>
 <div class="r" id="gp"><span>☝️</span><b>Point<small>Your finger moves the pointer.</small></b></div>
 <div class="r"><span>👆</span><b>Click<small>Hold up one finger, dip it and bring it back. A quick pinch works too. Twice is a double click.</small></b></div>
-<div class="r"><span>✌️</span><b>Right click<small>Hold up two fingers, dip both and bring them back.</small></b></div>
+<div class="r"><span style="font:700 24px system-ui">3</span><b>Right click<small>Hold up three fingers (index, middle and ring) for a moment.</small></b></div>
 <div class="r"><span>👋</span><b>Swipe<small>Wave your open hand left or right for the next or previous picture or slide.</small></b></div>
 <div class="r"><span>✌️</span><b>Scroll<small>Hold up two fingers and move up or down.</small></b></div>
 <div class="r"><span>🤙</span><b>Volume<small>Stick out only your thumb and little finger, then lean your hand right for louder or left for quieter. Hold it upright to stop.</small></b></div>
@@ -55,10 +55,10 @@ function draw(s){
  $("#s1").textContent=N[C.onSign];$("#s2").textContent=N[C.onSign==="vulcan"?"horns":"vulcan"];
  document.querySelectorAll(".seg button").forEach(b=>{const v=b.dataset.v===String(C[b.parentNode.dataset.k]);b.classList.toggle("on",v);b.setAttribute("aria-pressed",v)});
  const st=$("#st"),run=s.state==="run";st.dataset.s=s.state==="err"?"err":!run?"":s.active?(s.hand?"hand":"on"):(s.hand?"offhand":"");
- st.lastChild.textContent=!s.on?"Off":s.state==="err"?s.err:!run?(s.err||"Starting the camera…"):s.active?(s.hand?"On, I can see your hand":"On, looking for a hand"):(s.hand?"Off, I can see your hand. Show the on sign.":"Off, waiting for the on sign");
+ st.lastChild.textContent=!s.on?"Off":s.state==="err"?s.err:!run?(s.err||"Starting the camera…"):s.active?(s.hand?"On, I can see your hand with the "+(s.src==="web"?"webcam":"phone"):"On, looking for a hand"):(s.hand?"Off, I can see your hand. Show the on sign.":"Off, waiting for the on sign");
  const pc=C.target==="pc",ey=pc&&C.ptr==="eyes";$("#eyes").hidden=!ey;$("#gl").hidden=!ey;$("#gp").hidden=ey;$("#pr").hidden=!pc;$("#sp").hidden=ey;
  $("#cal").textContent=s.busy?"Stop":s.cal?"Again":"Calibrate";$("#cal").disabled=!run;
- $("#et").textContent=s.busy?"Look at the dots on the PC screen":!s.cal?"Not calibrated yet":!s.cal.fits?"Calibrate again: the phone or webcam setup changed":"Calibrated with "+(s.cal.phone&&s.cal.web?"both cameras":s.cal.phone?"the phone only":"the webcam only")+": about "+Math.round(s.cal.err[0]*100)+"% of the screen width and "+Math.round(s.cal.err[1]*100)+"% of its height off";
+ $("#et").textContent=s.busy?"Look at the dots on the PC screen":!s.cal?"Not calibrated yet":!s.cal.fits?"Calibrate again: the phone or webcam setup changed":"Calibrated with "+(s.cal.phone&&s.cal.web?"both cameras"+(s.cal.ai?" and AI":""):s.cal.phone?"the phone only":"the webcam only"+(s.cal.ai?" and AI":""))+": about "+Math.round(s.cal.err[0]*100)+"% of the screen width and "+Math.round(s.cal.err[1]*100)+"% of its height off";
  $("#es").textContent=calMsg||(!run?"Turn control on first.":!s.active&&!s.busy?"Show the on sign or press the button.":s.eyes==="phone+web"?"Both cameras see your eyes.":s.eyes==="web"?"The webcam sees your eyes, the phone doesn't. Tilt the phone until your face is in the picture below.":s.eyes==="phone"?"The phone sees your eyes."+(C.web?" The webcam doesn't yet.":""):"I can't see your eyes right now. Tilt the phone until your face is in the picture below.");
  $("#web").classList.toggle("on",C.web);$("#web").setAttribute("aria-checked",C.web);$("#wi").hidden=!(C.web&&s.webNeed);$("#ws").textContent=!C.web?"Off":s.webMsg||(/web/.test(s.eyes)?"Working"+(s.webInfo?", "+Math.round(s.webInfo.fps)+" pictures a second"+(s.webInfo.light<60?". The room is dark: more light on your face helps.":""):""):run?"Waiting for your face":"Used together with the phone camera");
  if(!run){cx.clearRect(0,0,cv.width,cv.height);note.textContent=!s.on?"Turn control on to see the camera here.":s.state==="err"?"No picture":"Starting…"}else note.textContent=""}

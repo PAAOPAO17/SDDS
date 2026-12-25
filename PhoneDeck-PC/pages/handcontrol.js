@@ -13,7 +13,7 @@ const TUNE={sign:600,hold:250,tapMax:500,swipe:1.3,swipeMs:320,dip:.8,pinOn:.28,
  dead:.12,ref:.52,rate:12,top:1.8,swing:2.8};
 class Engine{
  constructor(emit){this.emit=emit;this.cut=1.1;this.reset()}
- reset(){Object.assign(this,{pos:null,raw:"",rawT:0,pose:"",poseT:0,kind:"",off:[0,0],hist:[],trail:[],base:0,dip:null,pin:null,closed:-1e9,sign:null,arm:true,slow:0,lastSwipe:[0,-1e9],openT:-1e9,f:null,sy:null,vol:null,seen:false,last:0})}
+ reset(){Object.assign(this,{pos:null,raw:"",rawT:0,pose:"",poseT:0,kind:"",off:[0,0],hist:[],trail:[],base:0,dip:null,pin:null,closed:-1e9,sign:null,arm:true,slow:0,lastSwipe:[0,-1e9],openT:-1e9,f:null,sy:null,vol:null,tri:null,seen:false,last:0})}
  // hand = {p:[{x,y}...21] in 0..1 of the picture, already mirrored, w:[{x,y,z}...21] in metres}; asp = picture width / height; t = ms
  feed(hand,asp,t,speed){
   if(!hand){if(this.seen&&t-this.last>350){if(this.pin&&this.pin.held)this.emit("release",this.pos);if(this.vol&&this.vol.on)this.emit("volend");this.reset();this.emit("lost")}return}
@@ -25,7 +25,7 @@ class Engine{
   const gap=[d2(8,12),d2(12,16),d2(16,20)].map(v=>v/P2);
   const vulcan=n===4&&gap[1]>.38&&gap[1]>1.55*Math.max(gap[0],gap[2]),horns=I&&L&&!M&&!R;
   const pinch=this.pin?pr<TUNE.pinOff:pr<TUNE.pinOn&&d3(8,0)/P3>1.05;
-  const raw=pinch?"pinch":vulcan?"vulcan":horns?"horns":L&&n===1&&d3(4,5)/P3>.45?"call":n===4?"open":n===0?"fist":I&&M&&!R&&!L?"two":I&&!M&&!R&&!L?"point":"";
+  const raw=pinch?"pinch":vulcan?"vulcan":horns?"horns":L&&n===1&&d3(4,5)/P3>.45?"call":n===4?"open":n===0?"fist":I&&M&&R&&!L?"three":I&&M&&!R&&!L?"two":I&&!M&&!R&&!L?"point":"";
   if(raw!==this.raw){this.raw=raw;this.rawT=t}
   if(raw&&raw!==this.pose&&t-this.rawT>=60){this.pose=raw;this.poseT=t}
   const palm=[p[9].x*asp/P2,p[9].y/P2];   // in hand sizes, so it works near and far
@@ -50,15 +50,18 @@ class Engine{
    const c=this.cut+5*Math.hypot(f.v[0],f.v[1]);f.x=[f.x[0]+a(c)*(q[0]-f.x[0]),f.x[1]+a(c)*(q[1]-f.x[1])]}
   const back=ms=>{let r=this.hist[0];for(const h of this.hist)if(h[0]<=t-ms)r=h;return r?[r[1],r[2]]:this.pos||q};
 
-  // click: the pointing finger dips and comes back; two fingers dipping together = right click. The pointer stays where it was before the dip.
-  const two=(this.dip?this.dip.k:raw)==="two",len=(two?(d2(5,8)+d2(9,12))/2:d2(5,8))/P2;if(!this.dip&&this.baseK!==raw&&(raw==="point"||raw==="two")){this.baseK=raw;this.base=0}
+  // right click: three fingers up, held for a moment. Once per time you show them (an opening hand passes through this shape much faster).
+  if(raw==="three"){if(!this.tri)this.tri={t,at:back(80)};else if(!this.tri.done&&t-this.tri.t>=350){this.tri.done=true;this.emit("rtap",this.tri.at)}this.tri.last=t}
+  else if(this.tri&&t-this.tri.last>200)this.tri=null;
+  // click: the pointing finger dips and comes back. The pointer stays where it was before the dip.
+  const len=d2(5,8)/P2;
   if(!this.dip){
-   if((this.pose==="point"||this.pose==="two")&&(raw===this.pose||raw==="point"&&this.pose==="two"||raw==="fist"||raw==="")&&t-this.poseT>150&&this.base&&len<TUNE.dip*this.base)this.dip={t,k:this.pose,at:back(120),x:palm[0],y:palm[1]};
-   else if(raw==="point"||raw==="two")this.base+=(len-this.base)*(this.base?(len>this.base?.5:.06):1);
+   if(this.pose==="point"&&(raw==="point"||raw==="fist"||raw==="")&&t-this.poseT>150&&this.base&&len<TUNE.dip*this.base)this.dip={t,at:back(120),x:palm[0],y:palm[1]};
+   else if(raw==="point")this.base+=(len-this.base)*(this.base?(len>this.base?.5:.06):1);
    else if(raw!=="fist")this.base=0}
   else{const D=this.dip;
-   if(raw==="pinch"||raw==="open"||D.k==="point"&&raw==="two"||t-D.t>TUNE.tapMax||Math.hypot(palm[0]-D.x,palm[1]-D.y)>.6){this.dip=null;this.base=0;if(raw!=="pinch")this.f=null}
-   else if(raw===D.k&&len>.9*this.base){this.dip=null;this.f={x:D.at.slice(),v:[0,0]};this.pos=D.at;if(t-D.t>=50)this.emit(D.k==="two"?"rtap":"tap",D.at)}}
+   if(raw==="pinch"||raw==="open"||raw==="two"||raw==="three"||t-D.t>TUNE.tapMax||Math.hypot(palm[0]-D.x,palm[1]-D.y)>.6){this.dip=null;this.base=0;if(raw!=="pinch")this.f=null}
+   else if(raw==="point"&&len>.9*this.base){this.dip=null;this.f={x:D.at.slice(),v:[0,0]};this.pos=D.at;if(t-D.t>=50)this.emit("tap",D.at)}}
   if(this.dip)this.pos=this.dip.at;else if(this.f)this.pos=[clamp(this.f.x[0],0,1),clamp(this.f.x[1],0,1)];
   if(!this.dip){this.hist.push([t,...this.pos]);while(t-this.hist[0][0]>400)this.hist.shift()}
 
@@ -99,6 +102,12 @@ class Engine{
   this.emit("move",this.pos,this.pose)}
 }
 
+// Several hands in view (left, right, one resting on the mouse): follow the raised one and stay with it. up = how much a hand points upwards, -1..1
+const Pick=class{constructor(){this.at=null;this.t=-1e9}
+ up(h){const a=h.p[0],b=h.p[9];return(a.y-b.y)/(Math.hypot((a.x-b.x)*1.6,a.y-b.y)||1)}
+ best(L,t){if(t-this.t>400)this.at=null;let g=null,s=-1;
+  for(const h of L||[]){const u=this.up(h),near=this.at&&Math.hypot(h.p[0].x-this.at[0],h.p[0].y-this.at[1])<.2;if(u<(near?-.2:.35))continue;const v=u+Math.min(1,3*Math.hypot(h.p[0].x-h.p[9].x,h.p[0].y-h.p[9].y))+(near?2:0);if(v>s){s=v;g=h}}
+  if(g){this.at=[g.p[0].x,g.p[0].y];this.t=t}return g}};
 // ------------------------------------------------------------------ from a face to a point on the screen (no page access in here)
 const Gaze={
  // what the pointer is worked out from: where each iris sits between the corners of its eye, how the eyes look, and how the head is turned and placed
@@ -108,21 +117,26 @@ const Gaze={
   return[A[0],B[0],A[1],B[1],(A[2]+B[2])/2,(b.eyeLookOutLeft-b.eyeLookInLeft+b.eyeLookInRight-b.eyeLookOutRight)/2,(b.eyeLookUpLeft+b.eyeLookUpRight-b.eyeLookDownLeft-b.eyeLookDownRight)/2,
    Math.atan2(m[8],m[10]),Math.asin(clamp(-m[9],-1,1)),Math.atan2(m[1],m[5]),m[12]/z,m[13]/z,Math.log(z)]},
  FLOOR:[.03,.03,.015,.015,.03,.1,.1,.08,.08,.08,.04,.04,.1],
- row(M,f){const z=f.map((v,i)=>clamp((v-M.mu[i])/M.sd[i],-6,6)),h=(z[0]+z[1])/2,v=(z[2]+z[3])/2;return[1,...z,h*h/2,v*v/2,h*v/2]},
+ // the webcam adds what WebEyeTrack's trained network sees: 4 numbers = where it thinks you look, 32 more = how it got there. Which of these help is decided per person, by calibration.
+ floor:i=>i<13?Gaze.FLOOR[i]:i<17?.02:.15,
+ SETS:[13,17,49],
+ row(M,f0){const f=f0.slice(0,M.n),z=f.map((v,i)=>clamp((v-M.mu[i])/M.sd[i],-6,6)),h=(z[0]+z[1])/2,v=(z[2]+z[3])/2;return[1,...z,h*h/2,v*v/2,h*v/2]},
  solve(X,Y,W,lam){const n=X[0].length,A=Array.from({length:n},()=>new Float64Array(n+2));let tw=0;
   X.forEach((x,k)=>{const w=W[k];tw+=w;for(let i=0;i<n;i++){const xi=x[i]*w;for(let j=0;j<n;j++)A[i][j]+=xi*x[j];A[i][n]+=xi*Y[k][0];A[i][n+1]+=xi*Y[k][1]}});
   for(let i=1;i<n;i++)A[i][i]+=lam*tw;
   for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];const d=A[i][i]||1e-12;for(let r=0;r<n;r++)if(r!==i){const q=A[r][i]/d;if(q)for(let c=i;c<n+2;c++)A[r][c]-=q*A[i][c]}}
   return[0,1].map(k=>A.map((r,i)=>r[n+k]/(r[i]||1e-12)))},
  // how badly each dot fits the others: {dot: distance, in screen heights}
- miss(S){const o={};for(const g of new Set(S.map(s=>s.g))){const M=Gaze.fit(S.filter(s=>s.g!==g),[.003]),L=S.filter(s=>s.g===g),P=L.map(s=>Gaze.at(M,s.f)),a=[0,1].map(i=>P.reduce((q,p)=>q+p[i],0)/P.length);o[g]=Math.hypot((a[0]-L[0].x)*1.78,a[1]-L[0].y)}return o},
+ miss(S){const o={};for(const g of new Set(S.map(s=>s.g))){const M=Gaze.fit(S.filter(s=>s.g!==g),true),L=S.filter(s=>s.g===g),P=L.map(s=>Gaze.at(M,s.f)),a=[0,1].map(i=>P.reduce((q,p)=>q+p[i],0)/P.length);o[g]=Math.hypot((a[0]-L[0].x)*1.78,a[1]-L[0].y)}return o},
  // samples: [{f,x,y,g}] with g = which dot. The strength of the smoothing is the one that predicts left-out dots best.
- fit(S,lams=[.0003,.001,.003,.01,.03]){const n=S[0].f.length,M={mu:[],sd:[]};
-  for(let i=0;i<n;i++){const v=S.map(s=>s.f[i]),m=v.reduce((a,c)=>a+c,0)/v.length;M.mu.push(m);M.sd.push(Math.max(Gaze.FLOOR[i],Math.sqrt(v.reduce((a,c)=>a+(c-m)**2,0)/v.length)))}
-  const cnt={};S.forEach(s=>cnt[s.g]=(cnt[s.g]||0)+1);const X=S.map(s=>Gaze.row(M,s.f)),Y=S.map(s=>[s.x,s.y]),W=S.map(s=>(s.g==="head"?4:1)/cnt[s.g]),gs=Object.keys(cnt).filter(g=>g!=="head");let best=[1e9,.01];
-  if(lams.length===1)best[1]=lams[0];else for(const lam of lams){let e=0;for(const g of gs){const k=S.map((s,i)=>i).filter(i=>S[i].g!==g),B=Gaze.solve(k.map(i=>X[i]),k.map(i=>Y[i]),k.map(i=>W[i]),lam);let a=0,b=0,c=0;S.forEach((s,i)=>{if(s.g===g){a+=X[i].reduce((q,v,j)=>q+v*B[0][j],0)-s.x;b+=X[i].reduce((q,v,j)=>q+v*B[1][j],0)-s.y;c++}});e+=Math.hypot(a/c*1.78,b/c)}
-   if(e<best[0])best=[e,lam]}
-  M.B=Gaze.solve(X,Y,W,best[1]);M.off=[0,0];return M},
+ fit(S,quick){const full=S[0].f.length,cnt={};S.forEach(s=>cnt[s.g]=(cnt[s.g]||0)+1);const Y=S.map(s=>[s.x,s.y]),W=S.map(s=>(s.g==="head"?4:1)/cnt[s.g]),gs=Object.keys(cnt).filter(g=>g!=="head");let best=null;
+  for(const n of Gaze.SETS.filter(n=>n<=full&&!(quick&&n>17))){const M={n,mu:[],sd:[]};
+   for(let i=0;i<n;i++){const v=S.map(s=>s.f[i]),m=v.reduce((a,c)=>a+c,0)/v.length;M.mu.push(m);M.sd.push(Math.max(Gaze.floor(i),Math.sqrt(v.reduce((a,c)=>a+(c-m)**2,0)/v.length)))}
+   const X=S.map(s=>Gaze.row(M,s.f));
+   if(quick){best={M,X,lam:.003};continue}
+   for(const lam of n>17?[.01,.03,.1,.3]:[.0003,.001,.003,.01,.03]){let e=0;for(const g of gs){const k=[];S.forEach((s,i)=>{if(s.g!==g)k.push(i)});const B=Gaze.solve(k.map(i=>X[i]),k.map(i=>Y[i]),k.map(i=>W[i]),lam);let a=0,b=0,c=0;S.forEach((s,i)=>{if(s.g===g){a+=X[i].reduce((q,v,j)=>q+v*B[0][j],0)-s.x;b+=X[i].reduce((q,v,j)=>q+v*B[1][j],0)-s.y;c++}});e+=Math.hypot(a/c*1.78,b/c)}
+    e/=gs.length;if(!best||e<best.e*(n>best.M.n?.95:1))best={M,X,lam,e}}}
+  const M=best.M;M.loo=best.e;M.B=Gaze.solve(best.X,Y,W,best.lam);M.off=[0,0];return M},
  at(M,f){const r=Gaze.row(M,f);return[0,1].map(k=>r.reduce((a,v,j)=>a+v*M.B[k][j],0)+M.off[k])}};
 // Steady pointer: it rests while you look at one spot and jumps when you look somewhere else
 class Fix{
@@ -152,9 +166,9 @@ async function pcSend(){
  net.busy=false;if("cal"in net||net.p||net.ev.length||net.msg||net.vol!=null)pcSend()}
 function pcDo(k,a){
  if(byEye()&&k!=="swipe"&&k!=="scroll")a=ready()&&performance.now()-eye.seen<1500&&eye.at||null;   // the eyes say where, the hand says what
- if(k==="tap"||k==="rtap")net.ev.push({t:k,p:a});
- else if(k==="hold")net.ev.push({t:"copy",p:a});
- else if(k==="drop"){const c=clip();if(!c||Date.now()-c.t<1500&&c.p&&a&&Math.hypot(a[0]-c.p[0],a[1]-c.p[1])<.12)return;setClip(null);net.ev.push({t:"paste",p:a})}
+ if(k==="tap"||k==="rtap")net.ev.push({t:k,p:a,eye:byEye()});
+ else if(k==="hold")net.ev.push({t:"copy",p:a,eye:byEye()});
+ else if(k==="drop"){const c=clip();if(!c||Date.now()-c.t<1500&&c.p&&a&&Math.hypot(a[0]-c.p[0],a[1]-c.p[1])<.12)return;setClip(null);net.ev.push({t:"paste",p:a,eye:byEye()})}
  else if(k==="swipe")net.ev.push({t:"key",k:a<0?"right":"left"});
  else if(k==="scroll"){const d=Math.round(a*1500),l=net.ev[net.ev.length-1];if(!d)return;l&&l.t==="wheel"?l.d+=d:net.ev.push({t:"wheel",d})}
  else return;
@@ -164,8 +178,8 @@ setInterval(()=>{if(up)pcSend()},1000);
 // ---- eyes: the phone camera and the PC webcam each make their own guess; the guesses are mixed, the more exact camera counting more
 const NEW=()=>({t:-1e9,at:null,blink:-1e9});
 const eye={M:{},phone:NEW(),web:NEW(),fix:new Fix(),at:null,ok:"",seen:-1e9,take:null,busy:false,stop:false,web_msg:""};
-try{const m=JSON.parse(localStorage.pdEyes2||"{}");if(m.phone||m.web)eye.M=m}catch(e){}
-const saveEyes=()=>{try{localStorage.pdEyes2=JSON.stringify(eye.M)}catch(e){}};
+try{const m=JSON.parse(localStorage.pdEyes3||"{}");if(m.phone||m.web)eye.M=m}catch(e){}
+const saveEyes=()=>{try{localStorage.pdEyes3=JSON.stringify(eye.M)}catch(e){}};
 const upright=()=>!vid||!vid.videoWidth||vid.videoHeight>=vid.videoWidth;
 const model=k=>{const m=eye.M[k];return m&&(k==="web"?C.web:m.up===upright())?m:null};       // the phone must be turned the way it was at calibration
 const ready=()=>!!(model("phone")||model("web"));
@@ -194,14 +208,15 @@ function onFace(r,t){
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
 // the webcam is read on the PC (same measurements); the phone asks for the newest ones
 async function webLoop(live){let n=-1;while(live()){
- if(!byEye()||!C.web||!(C.active||eye.busy)||document.hidden){if(eye.web_msg){eye.web_msg="";tell()}await nap(400);continue}
- try{const j=await(await fetch(API+"?act=eyes",{cache:"no-store"})).json();if(j.msg!==eye.web_msg){eye.web_msg=j.msg||"";eye.web_need=!!j.need;tell()}
-  eye.info=j.info;if(j.n!==n){n=j.n;if(j.f)look("web",j.f,performance.now())}await nap(j.on?45:1500)}catch(e){await nap(1500)}eyeSeen()}}
+ if(!toPc()||!C.web||document.hidden){if(eye.web_msg){eye.web_msg="";tell()}await nap(400);continue}
+ try{const j=await(await fetch(API+"?act=eyes"+(byEye()&&(C.active||eye.busy)?"":"&face=0"),{cache:"no-store"})).json();if(j.msg!==eye.web_msg){eye.web_msg=j.msg||"";eye.web_need=!!j.need;tell()}
+  eye.info=j.info;if(j.n!==n){n=j.n;const t=performance.now();if(j.f&&byEye())look("web",j.f,t);
+   hands("web",(j.h||[]).map(q=>({p:Array.from({length:21},(_,i)=>({x:1-q[i*2],y:q[i*2+1]})),w:Array.from({length:21},(_,i)=>({x:q[42+i*3],y:q[43+i*3],z:q[44+i*3]}))})),16/9,t)}await nap(j.on?45:1500)}catch(e){await nap(1500)}eyeSeen()}}
 const showDot=async c=>{net.cal=c;for(let i=0;i<60;i++){pcSend();await nap(50);if(!("cal"in net)&&!net.busy)break}};
 const both=S=>["phone","web"].filter(k=>S[k].length);
 async function collect(ms,min){const S={phone:[],web:[]},most=()=>Math.max(S.phone.length,S.web.length),slow=()=>["phone","web"].some(k=>performance.now()-eye[k].t<900&&S[k].length<Math.min(min,7));eye.take=(k,f)=>S[k].push(f);const t0=performance.now();
  while(performance.now()-t0<ms||(most()<min&&performance.now()-t0<ms+3000)||(slow()&&performance.now()-t0<ms+1500)){if(state!=="run"||eye.stop)break;await nap(50);if(!("cal"in net)&&performance.now()-net.sent>900){net.last="";pcSend()}}eye.take=null;return S}
-const calm=S=>{const md=i=>S.map(f=>f[i]).sort((a,b)=>a-b)[S.length>>1],m=S[0].map((_,i)=>md(i));return S.map(f=>[f.reduce((a,v,i)=>a+Math.abs(v-m[i])/Gaze.FLOOR[i],0),f]).sort((a,b)=>a[0]-b[0]).slice(0,Math.ceil(S.length*.75)).map(q=>q[1])};
+const calm=S=>{const md=i=>S.map(f=>f[i]).sort((a,b)=>a-b)[S.length>>1],m=S[0].map((_,i)=>md(i));return S.map(f=>[f.reduce((a,v,i)=>a+(i<17?Math.abs(v-m[i])/Gaze.floor(i):0),0),f]).sort((a,b)=>a[0]-b[0]).slice(0,Math.ceil(S.length*.75)).map(q=>q[1])};
 const mean=G=>[0,1].map(i=>G.reduce((q,g)=>q+g[i],0)/G.length);
 const LOST="I lost sight of your eyes too often. Put more light on your face and try again.";
 // About a minute: 13 dots (the unclear ones again), then the middle dot while the head turns, then 5 dots to measure how well it works
@@ -240,6 +255,7 @@ async function calibrate(){
   if(ks[1]&&size(M[ks[1]].err)>Math.max(.12,2.5*size(M[ks[0]].err)))delete M[ks.pop()];              // this camera would only make it worse
   const old=eye.M;eye.M=M;M.err=avg(seen.map(([g,x,y])=>{const L={};for(const k of ks)if(g[k])L[k]=g[k];if(!Object.keys(L).length)return null;const p=mix(L);return[p[0]-x,p[1]-y]}).filter(Boolean));
   if(!(size(M.err)<.3)){eye.M=old;throw new Error("That was not exact enough to steer the mouse (about "+Math.round(size(M.err)*100)+"% of the screen height off). Put more light on your face, sit closer and try again.")}
+  post("?act=cal",JSON.stringify({t:new Date().toISOString(),err:M.err,cams:Object.fromEntries(use.map(k=>[k,{n:all[k].length,err:E[k].length?avg(E[k]):null}])),fits:Object.fromEntries(ks.map(k=>[k,{n:M[k].n,loo:M[k].loo}])),web:eye.info,S:Object.fromEntries(use.map(k=>[k,all[k].map(s=>[s.g,s.x,s.y,...s.f.map(v=>+v.toFixed(5))])]))})).catch(()=>{});
   for(const k of ks){const e=M[k].err;M[k]=Gaze.fit(all[k]);M[k].err=e}                               // the check dots make the final result better too
   if(M.phone)M.phone.up=upright();M.t=Date.now();
   for(const q of["phone","web"])eye[q].at=null;eye.fix.reset();saveEyes();return M
@@ -381,17 +397,22 @@ const eng=new Engine((k,a,b)=>{
  if(k==="move"){pos=a;pose=b;if(toPc()){if(!byEye()&&C.active&&(b==="point"||b==="pinch"||b==="fist"&&clip()))net.p=a;pcSend()}return paint()}
  if(eye.busy||!C.active||document.body.classList.contains("leaving"))return;
  if(k==="volstart")volStart();else if(k==="vol")volTurn(a);else if(toPc())pcDo(k,a);else if(k==="tap")tap(a);else if(k==="hold")grab(a);else if(k==="drop")drop(a);else if(k==="swipe")swipe(a);else if(k==="scroll")scroll(a);else if(k==="scrollend")scrollEnd()});
+// Both cameras look for hands. The one that sees a raised hand leads; the other takes over when that one has lost it.
+const see={src:"phone",phone:new Pick(),web:new Pick()};
+function hands(k,L,asp,t){const h=see[k].best(L,t),o=see[see.src];
+ if(k!==see.src){if(!h||t-o.t<300)return h;see.src=k;eng.reset()}
+ eng.feed(h,asp,t,C.speed);return h}
 // PhoneDeck goes to the idle screen when nobody touches it: a hand in front of the camera counts as a touch
 setInterval(()=>{if(PATH==="/"&&hand&&C.active&&!toPc())dispatchEvent(new Event("click"))},4000);
 
 const WORK=`self.exports={};self.module={exports:self.exports};
 onmessage=async e=>{const m=e.data;try{
- if(m.init){importScripts(m.lib+"vision.js");const V=self.module.exports,mk=d=>V.HandLandmarker.createFromOptions({wasmLoaderPath:m.lib+"wasm.js",wasmBinaryPath:m.lib+"wasm.wasm"},{baseOptions:{modelAssetPath:m.lib+"hand.task",delegate:d},runningMode:"VIDEO",numHands:1,minHandDetectionConfidence:.6,minHandPresenceConfidence:.6,minTrackingConfidence:.5});
+ if(m.init){importScripts(m.lib+"vision.js");const V=self.module.exports,mk=d=>V.HandLandmarker.createFromOptions({wasmLoaderPath:m.lib+"wasm.js",wasmBinaryPath:m.lib+"wasm.wasm"},{baseOptions:{modelAssetPath:m.lib+"hand.task",delegate:d},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.6,minHandPresenceConfidence:.6,minTrackingConfidence:.5});
   self.pdHand=await mk("CPU");
   self.face=()=>V.FaceLandmarker.createFromOptions({wasmLoaderPath:m.lib+"wasm.js",wasmBinaryPath:m.lib+"wasm.wasm"},{baseOptions:{modelAssetPath:m.lib+"face.task",delegate:"CPU"},runningMode:"VIDEO",numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true});
   return postMessage({ok:1})}
  const out={};
- if(m.hand){const r=self.pdHand.detectForVideo(m.f,m.t);out.p=r.landmarks[0];out.w=r.worldLandmarks[0]}
+ if(m.hand){const r=self.pdHand.detectForVideo(m.f,m.t);out.hs=r.landmarks.map((p,i)=>({p,w:r.worldLandmarks[i]}))}
  if(m.face){if(!self.pdFace)self.pdFace=await self.face();const W=m.f.width,H=m.f.height,r=self.pdFace.detectForVideo(m.f,m.t),l=r.faceLandmarks[0];out.face={};
   if(l&&r.facialTransformationMatrixes[0])out.face={l:[33,133,159,145,362,263,386,374,468,473].map(i=>({x:l[i].x*W,y:l[i].y*H})),b:Object.fromEntries(r.faceBlendshapes[0].categories.map(q=>[q.categoryName,q.score])),m:Array.from(r.facialTransformationMatrixes[0].data),W,H}}
  m.f.close();postMessage(out)
@@ -425,8 +446,8 @@ async function start(){
    if(vid.videoWidth&&t0>last){last=t0;const W=vid.videoWidth,H=vid.videoHeight,face=byEye()&&(C.active||eye.busy),look=!face||performance.now()-seenT<1500||turn++%3===0,k=Math.min(1,(face?1280:384)/Math.max(W,H));
     const f=await createImageBitmap(vid,{resizeWidth:Math.round(W*k),resizeHeight:Math.round(H*k)});if(!live())return f.close();
     const r=await ask(w,{f,t:t0,hand:look,face},[f]);if(!live())return;
-    const h=r.p&&{p:r.p.map(q=>({x:mir?1-q.x:q.x,y:q.y})),w:r.w};if(h)seenT=t0;
-    if(look)eng.feed(h,W/H,t0,C.speed);if(face)onFace(r.face,t0);if(api.onframe)api.onframe(vid,h,r.face)}
+    const L=(r.hs||[]).map(h=>({p:h.p.map(q=>({x:mir?1-q.x:q.x,y:q.y})),w:h.w})),h=look?hands("phone",L,W/H,t0):null;if(L.length)seenT=t0;
+    if(face)onFace(r.face,t0);if(api.onframe)api.onframe(vid,h,r.face)}
    const idle=!(byEye()&&C.active)&&performance.now()-seenT>1500;                          // rest between looks when there is no hand: saves battery and heat
    await wait(Math.max(4,(idle?(C.active?110:220):C.active?30:70)-(performance.now()-t0)))}
  }catch(e){if(live())fail(e)}}
@@ -436,7 +457,7 @@ function fail(e){
  if(again){const r=run;setTimeout(()=>{if(r===run)start()},again)}}
 document.addEventListener("visibilitychange",()=>{if(C.on)document.hidden?stop():start()});
 addEventListener("pagehide",stop);addEventListener("pageshow",e=>{if(e.persisted&&C.on)start()});
-const api=window.PDHand={Engine,cfg:C,onframe:null,watch:f=>{cbs.push(f);f(api.status())},calibrate,stopCal:()=>{eye.stop=true},Gaze,Fix,status:()=>({state,err,hand,pose,eyes:eye.ok,cal:eye.M.err?{err:eye.M.err,phone:!!eye.M.phone,web:!!eye.M.web,fits:ready()}:null,webMsg:eye.web_msg,webNeed:!!eye.web_need,webInfo:eye.info||null,face:performance.now()-eye.phone.t<1500,byEye:byEye(),busy:eye.busy,active:C.active,on:C.on}),
+const api=window.PDHand={Engine,Pick,cfg:C,onframe:null,watch:f=>{cbs.push(f);f(api.status())},calibrate,stopCal:()=>{eye.stop=true},Gaze,Fix,status:()=>({state,err,hand,pose,eyes:eye.ok,src:see.src,cal:eye.M.err?{err:eye.M.err,phone:!!eye.M.phone,web:!!eye.M.web,ai:!!eye.M.web&&eye.M.web.n>13,fits:ready()}:null,webMsg:eye.web_msg,webNeed:!!eye.web_need,webInfo:eye.info||null,face:performance.now()-eye.phone.t<1500,byEye:byEye(),busy:eye.busy,active:C.active,on:C.on}),
  set(o){const pc=toPc(),cam=o.cam&&o.cam!==C.cam,on="on"in o&&o.on!==C.on;Object.assign(C,o);save();const how=o.ptr||o.target;if(on||cam||how){if(on&&C.on)C.active=true;save();C.on?start():stop()}eng.cut=C.target==="pc"?.7:1.1;if(pc&&!toPc())navigator.sendBeacon(API+"?act=pc",JSON.stringify({s:"",k:""}));paint();tell()}};eng.cut=C.target==="pc"?.7:1.1;
 if(C.on){if(document.body)start();else document.addEventListener("DOMContentLoaded",start)}
 })();
