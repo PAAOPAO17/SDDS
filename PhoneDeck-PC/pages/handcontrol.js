@@ -207,11 +207,11 @@ function onFace(r,t){
  look("phone",Gaze.features(r.l,r.b,r.m),t)}
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
 // the webcam is read on the PC (same measurements); the phone asks for the newest ones
-async function webLoop(live){let n=-1;while(live()){
+async function webLoop(live){let n=-1,hn=-1;while(live()){
  if(!toPc()||!C.web||document.hidden){if(eye.web_msg){eye.web_msg="";tell()}await nap(400);continue}
  try{const j=await(await fetch(API+"?act=eyes"+(byEye()&&(C.active||eye.busy)?"":"&face=0"),{cache:"no-store"})).json();if(j.msg!==eye.web_msg){eye.web_msg=j.msg||"";eye.web_need=!!j.need;tell()}
   eye.info=j.info;if(j.n!==n){n=j.n;const t=performance.now();if(j.f&&byEye())look("web",j.f,t);
-   hands("web",(j.h||[]).map(q=>({p:Array.from({length:21},(_,i)=>({x:1-q[i*2],y:q[i*2+1]})),w:Array.from({length:21},(_,i)=>({x:q[42+i*3],y:q[43+i*3],z:q[44+i*3]}))})),16/9,t)}await nap(j.on?45:1500)}catch(e){await nap(1500)}eyeSeen()}}
+   if(j.hn!==hn){hn=j.hn;hands("web",(j.h||[]).map(q=>({p:Array.from({length:21},(_,i)=>({x:1-q[i*2],y:q[i*2+1]})),w:Array.from({length:21},(_,i)=>({x:q[42+i*3],y:q[43+i*3],z:q[44+i*3]}))})),16/9,t)}}await nap(j.on?45:1500)}catch(e){await nap(1500)}eyeSeen()}}
 const showDot=async c=>{net.cal=c;for(let i=0;i<60;i++){pcSend();await nap(50);if(!("cal"in net)&&!net.busy)break}};
 const both=S=>["phone","web"].filter(k=>S[k].length);
 async function collect(ms,min){const S={phone:[],web:[]},most=()=>Math.max(S.phone.length,S.web.length),slow=()=>["phone","web"].some(k=>performance.now()-eye[k].t<900&&S[k].length<Math.min(min,7));eye.take=(k,f)=>S[k].push(f);const t0=performance.now();

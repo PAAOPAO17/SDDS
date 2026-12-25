@@ -311,7 +311,7 @@ def _overlay(m):
         if not m.get("s") or time.time() - S.ov_t < 5: return
         S.ov_t = time.time()
         exe = sys.executable
-        try: p = S.ov = subprocess.Popen([exe, str(Path(__file__).resolve()), "--overlay"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        try: p = S.ov = subprocess.Popen([exe, str(Path(__file__).resolve()), "--overlay"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(ROOT / "cache" / "handcontrol-overlay.log", "wb"),
                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except OSError: S.ov = None; return
         threading.Thread(target=_overlay_read, args=(p, S), daemon=True).start()
@@ -369,6 +369,7 @@ def _finder(ask, found, z):
         time.sleep(0.03)
 
 def _draw():
+    import faulthandler; faulthandler.enable()
     """The light in the top right corner, a ring around the mouse pointer while the hand points, and short messages. Clicks go straight through all of it."""
     import queue, tkinter as tk
     win = os.name == "nt"
@@ -484,8 +485,8 @@ def _draw():
         if on and st["k"] in ("eye", "pinch"):
             p, o = (x, y), look_at["now"]
             if not o or abs(o[0] - x) + abs(o[1] - y) > 14: look_at["now"], look_at["since"] = p, now
-            q, a = look_at["rect"], look_at["at"]
-            frame(q if q and a and abs(a[0] - x) + abs(a[1] - y) < 60 else None)
+            box, a = look_at["rect"], look_at["at"]
+            frame(box if box and a and abs(a[0] - x) + abs(a[1] - y) < 60 else None)
         elif look_at["now"]: look_at.update(now=None, rect=None, done=None); frame(None); print('{"tgt": null}', flush=True)
         if now > st["msg"]: show(bt, False)
         root.after(16 if on else 60, step)
@@ -520,7 +521,7 @@ def _eyes(face=True):
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=flags)
                 threading.Thread(target=_eyes_read, args=(S.cam, S), daemon=True).start()
     e = S.eyes if now - S.eyes.get("t", 0) < 0.5 else {}
-    return {"on": S.cam is not None and S.cam.poll() is None, "n": S.n, "f": e.get("f"), "h": e.get("h"), "msg": S.cam_msg, "info": S.info}
+    return {"on": S.cam is not None and S.cam.poll() is None, "n": S.n, "f": e.get("f"), "h": e.get("h"), "hn": e.get("hn"), "msg": S.cam_msg, "info": S.info}
 
 def _eyes_read(p, S):
     threading.Thread(target=_eyes_stop, args=(p, S), daemon=True).start()
@@ -529,7 +530,7 @@ def _eyes_read(p, S):
         except ValueError: continue
         if "msg" in m: S.cam_msg = m["msg"]
         elif "info" in m: S.info = m["info"]
-        else: S.n += 1; S.eyes = {"f": m.get("f"), "h": m.get("h"), "t": time.time()}
+        else: S.n += 1; S.eyes = {"f": m.get("f"), "h": m["h"] if "h" in m else S.eyes.get("h"), "hn": S.eyes.get("hn", 0) + ("h" in m), "t": time.time()}
 
 def _eyes_stop(p, S):
     while p.poll() is None:
@@ -593,7 +594,9 @@ def _watch_eyes(model, source=None):
         for l in sys.stdin.buffer: want[0] = l.strip() != b"0"
         os._exit(0)                      # nobody asks any more: free the camera
     threading.Thread(target=orders, daemon=True).start()
-    say(msg=""); t0, ms, blink, bad, nxt = time.time(), 0, 0.0, 0, 0.0; gm = 1.0; cnt = turn = 0; since = t0; hand_t = 0.0
+    say(msg=""); t0, ms, blink, bad, nxt = time.time(), 0, 0.0, 0, 0.0; gm = 1.0; cnt = turn = 0; since = t0; hand_t = 0.0; job = None
+    from concurrent.futures import ThreadPoolExecutor
+    pool = ThreadPoolExecutor(1)
     while True:
         ok, f = cap.read()
         if not ok:
@@ -610,11 +613,13 @@ def _watch_eyes(model, source=None):
             f = cv2.LUT(f, (((np.arange(256) / 255.0) ** round(gm, 2)) * 255).astype("uint8"))
         else: gm = 1.0
         rgb = cv2.cvtColor(f, cv2.COLOR_BGR2RGB); im = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb); out = {"f": None}; turn += 1
-        if now - hand_t < 1.5 or turn % 3 == 0 or not want[0]:
-            q = hl.detect_for_video(im, ms)
+        if job is not None and job.done():
+            q, job = job.result(), None
             if q.hand_landmarks:
                 hand_t = now
                 out["h"] = [[round(v, 4) for p in a for v in (p.x, p.y)] + [round(v, 4) for p in b for v in (p.x, p.y, p.z)] for a, b in zip(q.hand_landmarks, q.hand_world_landmarks)]
+            else: out["h"] = []
+        if job is None and (now - hand_t < 1.5 or turn % 3 == 0 or not want[0]): job = pool.submit(hl.detect_for_video, im, ms)      # beside the eyes, so both stay quick
         if want[0]:
             r = lm.detect_for_video(im, ms)
             if r.face_landmarks:
