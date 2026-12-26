@@ -141,6 +141,15 @@ window.ICON={
  mute:svg(SPK+'<path d="M16 9.5l5 5m0-5l-5 5" '+ST+'/>'),
  back:svg('<path d="M15 5l-7 7 7 7" '+ST+' stroke-width="2.4" stroke-linejoin="round"/>'),
  lyrics:svg('<path d="M4 6h16M4 12h10M4 18h13" '+ST+' stroke-width="2.2"/>')};
+// one line-icon set for the deck tiles and the menu, instead of the emoji the phone draws; an emoji without a drawing here stays an emoji
+const GL={"📺":'<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 3l4 4 4-4"/>',"🎵":'<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+"🗂️":'<path d="M7 8V6a2 2 0 0 1 2-2h3l2 2h5a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/><path d="M3 10a2 2 0 0 1 2-2h3l2 2h5a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',"📁":'<path d="M3 7a2 2 0 0 1 2-2h4l2.5 2.5H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+"⏯️":'<path d="M4 6v12l8-6z" fill="currentColor"/><path d="M16 6v12M20 6v12"/>',"📸":'<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/>',
+"🔒":'<rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>',"🔊":'<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.3 6.3a8 8 0 0 1 0 11.4"/>',
+"🧩":'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/><path d="M16.5 4v7M13 7.5h7"/>',"🏠":'<path d="M4 11l8-7 8 7v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M10 20v-6h4v6"/>',
+"🌙":'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',"✏️":'<path d="M4 20l1-4.5L16.5 4a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.5 19z"/><path d="M14.5 6l3.5 3.5"/>',"◐":'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
+"●":'<circle cx="12" cy="12" r="8.5" fill="currentColor"/>',"📳":'<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9v6M19.5 9v6"/>',"🎨":'<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.6 0 2-1.1 1.6-2.2-.5-1.4.3-2.8 2-2.8H18a2.5 2.5 0 0 0 2.5-2.7A8.6 8.6 0 0 0 12 3.5z"/><circle cx="8" cy="11" r=".8"/><circle cx="11" cy="7.5" r=".8"/><circle cx="15.5" cy="8.5" r=".8"/>'};
+window.glyph=e=>{const p=GL[e]||GL[e+"\uFE0F"]||GL[String(e||"").replace("\uFE0F","")];return p?'<svg class="gl" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>':""};
 // Fingerprint or face from the phone app. Resolves true only when the phone confirmed it; with no phone app / no screen lock it is false (a locked button stays locked).
 let _au=0,_ap={},_al=0;
 window.PD.auth=(title)=>new Promise(res=>{
@@ -181,7 +190,9 @@ const navItems=()=>[...BASE.filter(n=>!n[3]||featureOn(n[3])),...FEAT.filter(f=>
 document.addEventListener("DOMContentLoaded",()=>{
   const st=document.createElement("style");
   st.textContent=`#fab{position:fixed;right:max(env(safe-area-inset-right),12px);bottom:max(env(safe-area-inset-bottom),12px);z-index:50;width:44px;height:44px;border-radius:50%;border:0;background:var(--s2);color:var(--text);font-size:22px;line-height:1;opacity:.3;transition:opacity .3s,transform .3s;box-shadow:0 4px 14px #0005}
-#fm{position:fixed;right:max(env(safe-area-inset-right),12px);bottom:calc(max(env(safe-area-inset-bottom),12px) + 54px);z-index:50;background:var(--s1);color:var(--text);border-radius:18px;padding:6px;display:none;box-shadow:0 12px 40px #000a;min-width:190px;max-height:70vh;overflow:auto;font:15px system-ui;transform-origin:bottom right;animation:fmIn .22s cubic-bezier(.2,.9,.3,1.2)}
+#fm{position:fixed;right:max(env(safe-area-inset-right),12px);bottom:calc(max(env(safe-area-inset-bottom),12px) + 54px);z-index:50;background:var(--s1);color:var(--text);border-radius:18px;padding:6px;display:none;box-shadow:0 12px 40px #000a;min-width:190px;max-height:70vh;overflow:auto;font:15px system-ui;transform-origin:bottom right;animation:fmIn .2s cubic-bezier(.2,.8,.2,1)}
+#fm a>span,#fm button>span{width:22px;font-size:20px;line-height:1;display:flex;justify-content:center;flex:none;color:var(--muted)}#fm button{justify-content:flex-start}#tp{grid-column:1/-1}
+@media (orientation:landscape) and (max-height:520px){#fm{grid-template-columns:1fr 1fr;width:min(440px,78vw);max-height:calc(100vh - 84px)}#fm a,#fm>button{padding:10px 12px}#fm #tp .g{grid-template-columns:repeat(5,1fr)}}
 @keyframes fmIn{from{opacity:0;transform:scale(.85) translateY(10px)}to{opacity:1;transform:none}}
 #fm a,#fm button{display:flex;gap:12px;align-items:center;width:100%;padding:12px 14px;border:0;border-radius:12px;background:none;color:var(--text);text-decoration:none;font:inherit;text-align:left}
 #fm a:active,#fm button:active{background:var(--s2)}
@@ -191,20 +202,20 @@ document.addEventListener("DOMContentLoaded",()=>{
 #tp .sw i{display:block;height:14px;border-radius:7px;margin-bottom:5px}#tp .sw.on{border-color:var(--accent)}
 #tp label{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px}`;
   document.head.append(st);
-  const fab=document.createElement("button");fab.id="fab";fab.textContent="⋯";
+  const fab=document.createElement("button");fab.id="fab";fab.setAttribute("aria-label","Menu");fab.textContent="⋯";
   const fm=document.createElement("div");fm.id="fm";document.body.append(fab,fm);
   let open=false,t;
   const wake=()=>{fab.style.opacity=".85";clearTimeout(t);t=setTimeout(()=>{if(!open)fab.style.opacity=""},3000)};
   document.addEventListener("touchstart",wake,{passive:true});wake();
   function menu(){
-    fm.innerHTML=navItems().filter(n=>n[0]!==location.pathname).map(n=>`<a href="${n[0]}"><span>${n[1]}</span>${n[2]}</a>`).join("")+
-      (featureOn("audio")?'<button id="pa"><span>🔊</span>Phone speaker: '+(phoneAudioOn()?"On":"Off")+'</button>':'')+'<button id="ui"><span>◐</span>Interface: '+(UI==="minimal"?"Minimal":UI==="classic"?"Original":"Glass")+'</button><button id="sd"><span>●</span>Super dark: '+(SD?"On":"Off")+'</button><button id="hv"><span>📳</span>Vibration: '+(S.haptics?"On":"Off")+'</button><button id="thm"><span>🎨</span>Theme &amp; colors</button><div id="tp"></div>';
+    fm.innerHTML=navItems().filter(n=>n[0]!==location.pathname).map(n=>`<a href="${n[0]}"><span>${glyph(n[1])||n[1]}</span>${n[2]}</a>`).join("")+
+      (featureOn("audio")?'<button id="pa"><span>'+glyph("🔊")+'</span>Phone speaker: '+(phoneAudioOn()?"On":"Off")+'</button>':'')+'<button id="ui"><span>'+glyph("◐")+'</span>Interface: '+(UI==="minimal"?"Minimal":UI==="classic"?"Original":"Glass")+'</button><button id="sd"><span>'+glyph("●")+'</span>Super dark: '+(SD?"On":"Off")+'</button><button id="hv"><span>'+glyph("📳")+'</span>Vibration: '+(S.haptics?"On":"Off")+'</button><button id="thm"><span>'+glyph("🎨")+'</span>Theme &amp; colors</button><div id="tp"></div>';
     fm.querySelectorAll("a").forEach(a=>a.onclick=e=>{e.preventDefault();go(a.getAttribute("href"))});
     const pa=fm.querySelector("#pa");if(pa)pa.onclick=async()=>{await togglePhoneAudio();menu()};
     fm.querySelector("#ui").onclick=()=>{setUiMode({glass:"classic",classic:"minimal",minimal:"glass"}[UI]);menu()};
     fm.querySelector("#sd").onclick=()=>{setSuperDark(!SD);menu()};
     fm.querySelector("#hv").onclick=()=>{save({haptics:!S.haptics});native();buzz(20);menu()};
-    fm.querySelector("#thm").onclick=()=>{const p=fm.querySelector("#tp");p.style.display=p.style.display==="block"?"none":"block";if(p.style.display==="block")themes(p)}}
+    fm.querySelector("#thm").onclick=()=>{const p=fm.querySelector("#tp");p.style.display=p.style.display==="block"?"none":"block";if(p.style.display==="block"){themes(p);p.scrollIntoView({block:"nearest"})}}}
   function themes(p){
     p.innerHTML='<div class=g>'+Object.entries(P).map(([k,v])=>`<button class="sw ${k===S.theme?"on":""}" data-k=${k} style="color:${v[4]};background:${v[1]}"><i style="background:${v[6]}"></i>${v[0]}</button>`).join("")+
     `</div><label>Accent <input type=color id=ac value="${S.accent||pal()[6]}"></label>
@@ -212,7 +223,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     p.querySelectorAll(".sw").forEach(e=>e.onclick=()=>{save({theme:e.dataset.k,accent:null});vars();native();themes(p)});
     p.querySelector("#ac").oninput=e=>setAccent(e.target.value);
     p.querySelector("#aa").onchange=e=>save({artAccent:e.target.checked})}
-  fab.onclick=()=>{open=!open;if(open){menu();fm.style.display="block";fab.style.opacity="1";fab.textContent="✕";fab.style.transform="rotate(90deg)"}else{fm.style.display="none";fab.textContent="⋯";fab.style.transform="";wake()}};
+  fab.onclick=()=>{open=!open;if(open){menu();fm.style.display="grid";fab.style.opacity="1";fab.textContent="✕";fab.style.transform="rotate(90deg)"}else{fm.style.display="none";fab.textContent="⋯";fab.style.transform="";wake()}};
   document.addEventListener("click",e=>{if(open&&!fm.contains(e.target)&&e.target!==fab)fab.click()});
 });
 })();
