@@ -137,7 +137,8 @@ def handle(h, method):
             if r == "lyrics": return h.send(json.dumps(lyrics()))
             if r == "art":
                 b = S["art"]
-                return h.send(b, "image/png" if b[:4] == b"\x89PNG" else "image/jpeg")
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query); same = b and q.get("k") == [S["id"]] and q.get("v") == [str(S["artv"])]      # the cover of the song that was asked for: the phone may keep it for a while
+                return h.send(b, "image/png" if b[:4] == b"\x89PNG" else "image/jpeg", cache="private, max-age=600" if same else "no-store")
             if r == "level":
                 import audio_api
                 return h.send(json.dumps(audio_api.level()))

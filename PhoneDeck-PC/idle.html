@@ -165,9 +165,10 @@ const B={
    const poll=async()=>{if(!e.isConnected)return;try{const r=await fetch("/api/x/fps");if(r.status===404)throw 0;const j=await r.json();
      if(j.error){T=0;L=-1;b.className="";b.textContent="–";sp.textContent=/administrator/i.test(j.error)?"PresentMon needs admin rights (open the Live FPS page)":/not found/i.test(j.error)?"PresentMon.exe not found (open the Live FPS page)":j.error.slice(0,80)}
      else if(j.starting||j.idle){T=0;L=-1;b.className="";b.textContent="–";sp.textContent=j.idle?"No game is drawing frames":"Starting…"}
-     else{T=j.fps;sp.textContent=j.app+(o.detail!==false?" · "+j.ft+" ms · 1% low "+j.low1:"")}}catch(x){sp.textContent="Install the Live FPS feature"}setTimeout(poll,250)};
-   const ease=()=>{if(!e.isConnected)return;if(T){D+=(T-D)*.3;const r=Math.round(D);if(r!==L){L=r;b.textContent=r;b.className=r>=60?"g":r>=30?"y":"r"}}requestAnimationFrame(ease)};
-   e.tick=()=>{if(!e.on){e.on=1;poll();ease()}}},
+     else{T=j.fps;run();sp.textContent=j.app+(o.detail!==false?" · "+j.ft+" ms · 1% low "+j.low1:"")}}catch(x){sp.textContent="Install the Live FPS feature"}setTimeout(poll,250)};
+   let go=0;const run=()=>{if(!go){go=1;requestAnimationFrame(ease)}};   // the smooth number only runs while it is moving
+   const ease=()=>{go=0;if(!e.isConnected)return;if(T){D+=(T-D)*.3;const r=Math.round(D);if(r!==L){L=r;b.textContent=r;b.className=r>=60?"g":r>=30?"y":"r"}if(Math.abs(T-D)>.4)run()}};
+   e.tick=()=>{if(!e.on){e.on=1;poll()}}},
  health(w,e){const o=w.opts||{};e.innerHTML="<div class=hl><div class=hd>🛡️</div><div class=ht><small>PC HEALTH</small><b>Checking…</b><span>&nbsp;</span></div></div><div class=hr><div>&nbsp;</div><div>&nbsp;</div><div>&nbsp;</div></div>";let ok=0;
    e.tick=async c=>{if(ok&&c%60)return;try{const r=await fetch("/api/x/health?act=quick");if(r.status===404)throw 0;const q=await r.json();if(q.error)throw q.error;ok=1;
      const S=await fetch("/api/x/health?act=scan_status").then(x=>x.json()).catch(()=>({})),L=[],fm=n=>n>=2**30?(n/2**30).toFixed(1)+" GB":Math.round(n/2**20)+" MB";

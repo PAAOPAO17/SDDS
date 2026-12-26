@@ -44,15 +44,69 @@ def restart():
     subprocess.Popen(cmd, cwd=ROOT, creationflags=NOWIN | getattr(subprocess, "DETACHED_PROCESS", 0))
     time.sleep(0.4); os._exit(0)
 
+_GIF, _GIFL = {}, threading.Lock()
+def small_gif(f):
+    """A big GIF (over 1.5 MB) for the idle screen as a much smaller animated picture of at most 480 px, made once in the background and kept in cache/gifs.
+    Returns its path, or None while it is not ready (the original is sent then). The original file is never changed."""
+    try: st = f.stat()
+    except OSError: return None
+    if f.suffix.lower() != ".gif" or st.st_size < 1_500_000: return None
+    out = ROOT / "cache" / "gifs" / f"{f.stem}-{st.st_mtime_ns}-{st.st_size}.webp"
+    if out.is_file(): return out
+    with _GIFL:
+        if out.name in _GIF: return None      # being made, or it did not work: keep using the original
+        _GIF[out.name] = 1
+    def make():
+        try:
+            from PIL import Image, ImageSequence
+            out.parent.mkdir(parents=True, exist_ok=True)
+            im, fr, du = Image.open(f), [], []
+            for x in ImageSequence.Iterator(im):
+                du.append(max(20, int(x.info.get("duration") or 100))); y = x.convert("RGBA"); y.thumbnail((480, 480)); fr.append(y)
+                time.sleep(.01)
+            tmp = out.with_suffix(".part"); fr[0].save(tmp, "WEBP", save_all=True, append_images=fr[1:], duration=du, loop=0, quality=72, method=2)
+            if tmp.stat().st_size < st.st_size: os.replace(tmp, out)
+            else: tmp.unlink()
+        except Exception: pass
+    threading.Thread(target=make, daemon=True).start()
+    return None
+
 class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"          # the phone keeps its connection open: polls no longer set up a new USB connection and a new thread each time
+    timeout = 60                           # an idle connection is closed after a minute
+    disable_nagle_algorithm = True
     def log_message(self, *a): pass
-    def send(self, body, ctype="application/json", code=200):
+    def setup(self):
+        super().setup(); self._done = self._len = False
+    def parse_request(self):
+        self._done = self._len = False
+        ok = super().parse_request()
+        if ok and self.command != "GET": self.close_connection = True      # a feature may leave part of a request body unread, so never reuse a connection after a POST
+        return ok
+    def send_header(self, k, v):
+        if k.lower() == "content-length": self._len = True
+        super().send_header(k, v)
+    def end_headers(self):
+        """A reply without a length (audio stream, phone files, older add-ons) ends when the connection closes, as before."""
+        if not self._len: self.close_connection = True; self.connection.settimeout(None)
+        if self.close_connection: super().send_header("Connection", "close")
+        self._done = True
+        super().end_headers()
+    def send(self, body, ctype="application/json", code=200, cache="no-store"):
+        if self._done: self.close_connection = True; return      # a feature failed after it had already answered: a second reply would be taken for the answer to the next request
         b = body.encode() if isinstance(body, str) else body
+        tag = None
+        if cache != "no-store" and code == 200:
+            tag = '"' + hashlib.md5(b).hexdigest()[:16] + '"'
+            if self.headers.get("If-None-Match") == tag: code, b = 304, b""
         self.send_response(code)
         self.send_header("Content-Type", ctype)
-        self.send_header("Cache-Control", "no-store")
+        if code == 304: self._len = True      # a "not changed" reply never has a body
+        else: self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", cache)
+        if tag: self.send_header("ETag", tag)
         self.end_headers()
-        self.wfile.write(b)
+        if b: self.wfile.write(b)
     GUARD = (("/api/music", "music"), ("/music", "music"), ("/api/files", "files"), ("/files", "files"),
              ("/api/tv", "tv"), ("/tv", "tv"), ("/api/audio", "audio"))
 
@@ -77,7 +131,9 @@ class H(BaseHTTPRequestHandler):
         f = ROOT / {"icons": "icons", "wallpaper": "wallpapers"}[d] / n
         if not re.fullmatch(r"[A-Za-z0-9_.-]+\.(png|jpg|jpeg|webp|gif)", n) or not f.is_file():
             return self.send('{"error":"not found"}', code=404)
-        self.send(f.read_bytes(), mimetypes.guess_type(n)[0] or "image/png")
+        if d == "gifs" and (s := small_gif(f)): return self.send(s.read_bytes(), "image/webp", cache="no-cache")
+        # a button picture gets a new name (with its time) whenever it changes, so the phone may keep it; others are checked each time
+        self.send(f.read_bytes(), mimetypes.guess_type(n)[0] or "image/png", cache="public, max-age=2592000" if re.search(r"_\d{9,}\.", n) else "no-cache")
 
     def serve_x(self):
         name = self.path.split("?")[0][3:]
@@ -86,7 +142,7 @@ class H(BaseHTTPRequestHandler):
             f, ct = ROOT / "pages" / name, mimetypes.guess_type(name)[0] or "application/octet-stream"
         else: f = ct = None
         if not f or not f.exists(): return self.send('{"error":"not found"}', code=404)
-        self.send(f.read_bytes(), ct)
+        self.send(f.read_bytes(), ct, cache="no-cache")
 
     def call_ext(self, method):
         """/api/x/<name>  ->  ext/<name>.py  handle(h, method)   (re-read on every call, so edits apply instantly)"""
@@ -126,7 +182,7 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/music"):
             return music_api.handle(self, "GET")
         if self.path == "/music":
-            return self.send((ROOT / "music.html").read_bytes(), "text/html; charset=utf-8")
+            return self.send((ROOT / "music.html").read_bytes(), "text/html; charset=utf-8", cache="no-cache")
         if self.path.startswith(("/api/stats", "/api/widgets")):
             return widgets_api.handle(self, "GET")
         if self.path.startswith("/api/tv"):
@@ -134,17 +190,17 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/audio"):
             return audio_api.handle(self, "GET")
         if self.path in ("/idle", "/edit", "/tv"):
-            return self.send((ROOT / (self.path[1:] + ".html")).read_bytes(), "text/html; charset=utf-8")
+            return self.send((ROOT / (self.path[1:] + ".html")).read_bytes(), "text/html; charset=utf-8", cache="no-cache")
         if self.path.startswith(("/api/settings", "/api/sync")):
             return sync_api.handle(self, "GET")
         if self.path == "/theme.js":
-            return self.send(self.theme_js(), "application/javascript")
+            return self.send(self.theme_js(), "application/javascript", cache="no-cache")
         if self.path == "/files":
-            return self.send((ROOT / "files.html").read_bytes(), "text/html; charset=utf-8")
+            return self.send((ROOT / "files.html").read_bytes(), "text/html; charset=utf-8", cache="no-cache")
         if self.path == "/api/config":
             self.send(json.dumps(load_cfg()))
         else:
-            self.send((ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+            self.send((ROOT / "index.html").read_bytes(), "text/html; charset=utf-8", cache="no-cache")
     def do_POST(self):
         if self.blocked(): return
         if self.path == "/api/restart":

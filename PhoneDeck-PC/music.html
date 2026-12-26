@@ -77,7 +77,7 @@ body[data-look=spotify] #sin,body[data-look=script] #sin,body[data-look=news] #s
 body[data-look=cinema] #sin{margin-bottom:12vh}
 body[data-look=spotify] #scn.scroll p,body[data-look=poster] #scn.scroll p{text-align:left}
 body[data-look=poster] #scn.scroll p{font-family:"Anton",Impact,sans-serif;font-weight:400;text-transform:uppercase;line-height:1.08;letter-spacing:.01em;font-size:clamp(28px,7.4vw,46px)}
-body[data-look=aurora] #scn.scroll p.on .w{background-image:linear-gradient(100deg,#6ee7ff,#b794ff,#ff8ad8,#ffd27a,#7dffb8,#6ee7ff);background-size:300% 100%;-webkit-mask-image:linear-gradient(90deg,#000 calc(var(--p)*100%),#0000004d calc(var(--p)*100%));mask-image:linear-gradient(90deg,#000 calc(var(--p)*100%),#0000004d calc(var(--p)*100%));animation:aur 7s linear infinite}
+body[data-look=aurora] #scn.scroll p.on .w{background-image:linear-gradient(100deg,#6ee7ff,#b794ff,#ff8ad8,#ffd27a,#7dffb8,#6ee7ff);background-size:300% 100%;-webkit-mask-image:linear-gradient(90deg,#000 calc(var(--p)*100%),#0000004d calc(var(--p)*100%));mask-image:linear-gradient(90deg,#000 calc(var(--p)*100%),#0000004d calc(var(--p)*100%));animation:aur 7s steps(140) infinite}
 body[data-look=cinema] #scn.scroll p{font-family:"Cinzel",Georgia,serif;font-size:clamp(20px,5.4vw,36px);font-weight:500;text-transform:uppercase;letter-spacing:.16em;line-height:1.25}
 body[data-look=synth] #scn.scroll p{font-family:"Audiowide",sans-serif;font-style:italic;text-transform:uppercase;letter-spacing:.03em;font-weight:400;font-size:clamp(22px,5.8vw,38px)}body[data-look=synth] #scn.scroll .w{--dim:#ffffff30;text-shadow:0 .05em 0 #ff3d81,0 .1em 0 #5b1a86}
 body[data-look=script] #scn.scroll p{font-family:"Caveat","Segoe Script",cursive;font-weight:700;letter-spacing:0;line-height:1.15;font-size:clamp(32px,9vw,58px)}body[data-look=script] #scn.scroll .w{--text:#fff1d0;--dim:#ffffff2e}
@@ -580,7 +580,12 @@ body[data-flow=focus] #lyr p.on{font-size:clamp(30px,9vw,46px);font-weight:900;o
 #stage{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;opacity:0;pointer-events:none;transform:scale(1.08);
  transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.2,1);padding:max(env(safe-area-inset-top),20px) 26px max(env(safe-area-inset-bottom),20px)}
 body[data-m=stage] #stage,body[data-m=amb] #stage,body[data-m=viz] #stage{opacity:1;pointer-events:auto;transform:none}
-body[data-m=stage] #app,body[data-m=amb] #app,body[data-m=viz] #app{opacity:0;transform:scale(.94);pointer-events:none}
+body[data-m=stage] #app,body[data-m=amb] #app,body[data-m=viz] #app{opacity:0;transform:scale(.94);pointer-events:none;visibility:hidden;transition:opacity .6s,transform .6s,visibility 0s .6s}body:not([data-m=flow]) #lyr p{transition:none}
+/* each line is remembered on its own: a word filling in repaints its own line, not the whole song (looks the same, about a fifth of the drawing work) */
+#scn.scroll .lst p,#lyr p{isolation:isolate}
+/* the left-to-right fill (text cut out of a gradient) is the most expensive text there is to draw: only the line being sung uses it, all other lines are plain text in the same colours */
+body:not([data-look=ransom]) #scn.scroll p:not(.on) .w{background:none;-webkit-mask-image:none;mask-image:none;animation:none;color:var(--dim,#ffffff55);-webkit-text-fill-color:var(--dim,#ffffff55)}
+#lyr p:not(.on) .w{background:none;color:var(--dim,#ffffff55);-webkit-text-fill-color:var(--dim,#ffffff55)}#lyr p.past:not(.on) .w{color:var(--text);-webkit-text-fill-color:var(--text)}
 body.lite #sg,body.lite #sbars,body.lite #shade{display:none}body.lite *{transition-duration:0s!important}
 #sglow{position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,var(--accent),transparent 62%);opacity:.16;will-change:opacity}
 #sin{position:relative;width:100%;max-width:900px;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;margin-bottom:24vh}
@@ -1127,11 +1132,15 @@ const scroller=(head,cls)=>({line(k,cur){const s=scn(),cn="scroll"+(cls?" "+cls:
   this.k=k;const e=this.ps[k];this.w=e?[...e.children]:[];if(e)e.classList.add("on");
   // smooth scroll: no CSS jump per line. The list drifts from this line's spot to the next line's spot as the line is sung, and the view eases toward that target every frame (also glides after a seek)
   const ch=this.vp.clientHeight,yo=i=>{const q=this.ps[i];return q?Math.min(Math.max(q.offsetTop-ch*.3,q.offsetTop+q.offsetHeight-ch*.74),q.offsetTop-ch*.24):0};
-  this.y0=yo(k);this.y1=this.ps[k+1]?yo(k+1):this.y0;this.lst.style.transition="none";if(this.first||this.cy==null){this.first=false;this.cy=this.y0;this.lst.style.transform=`translate3d(0,${-this.cy}px,0)`}},
+  this.y0=yo(k);this.y1=this.ps[k+1]?yo(k+1):this.y0;this.lst.style.transition="none";if(this.first||this.cy==null){this.first=false;this.cy=this.y0;this.lst.style.transform=`translate3d(0,${-this.cy}px,0)`}
+  // only the lines in and near the view are drawn: every sung word used to make the phone redraw the whole song
+  const ps=this.ps,lo=Math.min(this.cy,this.y0,this.y1)-ch*.6,hi=Math.max(this.cy,this.y0,this.y1)+ch*1.6,tp=ps.map(q=>q.offsetTop);
+  ps.forEach((q,i)=>{const h=tp[i]>hi||(i+1<ps.length?tp[i+1]:1e9)<lo;if(q._h!==h){q._h=h;q.style.visibility=h?"hidden":""}})},
  prog(sp,te){spP(this.w||[],sp);if(!this.lst||this.y0==null)return;const now=performance.now(),dt=Math.min(.1,(now-(this.pt||now))/1000);this.pt=now;
   const a0=L[this.k]?L[this.k][0]:0,gp=Math.min(7,Math.max(1.2,L[this.k+1]?L[this.k+1][0]-a0:4)),f=te==null?Math.min(1,Math.max(0,avg(sp))):Math.min(1,Math.max(0,(te-a0)/gp)),t=this.y0+(this.y1-this.y0)*f,d=t-this.cy;   // steady drift over the whole gap to the next line (constant speed, no per-line catch-up)
   if(Math.abs(d)>.2){this.cy+=d*Math.min(1,dt*4);this.lst.style.transform=`translate3d(0,${-this.cy.toFixed(2)}px,0)`}}});
 document.fonts&&(document.fonts.onloadingdone=()=>{if(SCENE&&SCENE.n!=null&&curMode!=="flow"){SCENE.n=-1;fillStage()}});
+let rsT=0;addEventListener("resize",()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(SCENE&&SCENE.n!=null&&curMode!=="flow"&&curMode!=="viz"){SCENE.n=-1;fillStage()}},200)});   // the phone was turned: measure the lines again
 ["spotify","classic","ransom"].forEach(n=>SC[n]=scroller());   // ransom = the original dark-room chips (the paper-collage version was dropped)
 SC.news=scroller(()=>`<div class="mast"><b>The Lyric Times</b><small>${new Date().toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric",year:"numeric"})} · Late edition · Price: one song</small></div>`);
 // ===== batch 2: ten restyled looks (each a scene of its own; Glitch / Sunset / Christmas / Elegant are gone) =====
@@ -1150,7 +1159,7 @@ const SCR=(cls,art,hk)=>{const sc=scroller(art,cls),l0=sc.line,p0=sc.prog;
  sc.prog=function(sp,te){p0.call(this,sp,te);if(hk&&hk.tick&&this.q)hk.tick(this,te)};return sc};
 SC.vinyl=SCR("vy",()=>'<div class="bgd"><div class="vy_dk"><i class="vy_lb"></i></div><i class="vy_hl"></i><svg class="vy_arm dr" viewBox="0 0 100 160"><circle cx="82" cy="18" r="12" fill="#2a2a2e" stroke="#666" stroke-width="2"/><path d="M82 18 L82 80 L40 140" fill="none" stroke="#cfcfd6" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="29" y="134" width="23" height="13" rx="2" transform="rotate(-38 40 140)" fill="#3a3a40"/></svg><div class="vy_nt"></div></div>',
  {set:(o,k)=>{const s=scn(),n=s.querySelector(".vy_nt");{const d=s.querySelector(".vy_dk");vySync(d);requestAnimationFrame(()=>vySync(d));setTimeout(()=>vySync(d),300)}if(n)n.textContent=`SIDE A · ${String(Math.max(0,k)+1).padStart(2,"0")}/${String(L.length).padStart(2,"0")}`;return s.querySelector(".vy_arm")},
-  tick:(o,te)=>{const d=sdur();if(d)o.q.style.setProperty("--r",(-3+Math.min(1,Math.max(0,te/d))*16).toFixed(1)+"deg")}});
+  tick:(o,te)=>{const d=sdur();if(d){const r=(-3+Math.min(1,Math.max(0,te/d))*16).toFixed(1)+"deg";if(o.q._r!==r){o.q._r=r;o.q.style.setProperty("--r",r)}}}});
 {const hueOf=c=>{const m=/hsla?\(\s*([\d.]+)/.exec(c||"");return m?+m[1]:null},
  PINE="M30 0L42 26 35 26 48 50 40 50 55 78 34 78 34 100 26 100 26 78 5 78 20 50 12 50 25 26 18 26Z",
  pines=cls=>`<svg class="ar_pn ${cls}" viewBox="0 0 100 100" preserveAspectRatio="xMinYMax meet"><g><path transform="translate(-2 0) scale(.82 1)" d="${PINE}"/><path transform="translate(34 30) scale(.62 .7)" d="${PINE}"/><path transform="translate(56 46) scale(.42 .54)" d="${PINE}"/></g></svg>`;
@@ -1188,7 +1197,7 @@ SC.synth=SCR("sw",()=>`<div class="bgd"><i class="sw_st" style="box-shadow:${sta
   prog(sp){spP(this.w||[],sp)}}}
 // ===== batch 4: Trap and Drill, stripped to what Pinoy trap/drill lyric videos really are: dark, grainy, plain heavy type, hard cuts =====
 SC.hh=FS("tz",{max:.24,art:()=>'<i class="tz_hz"></i><i class="tz_sm a"></i><i class="tz_sm b"></i><i class="tz_gn"></i><i class="tz_gf"></i><i class="tz_vg"></i>',set:(o)=>{o.q=1},hit:hn});
-wrapP(SC.hh,(o)=>{o.s.style.setProperty("--b",Math.min(1,lvS).toFixed(2))});
+wrapP(SC.hh,(o)=>{const e=o.s.querySelector(".tz_hz"),v=(Math.round(Math.min(1,lvS)*25)/25).toFixed(2);if(e&&e._b!==v){e._b=v;e.style.setProperty("--b",v)}});
 SC.hhdrill=FS("dz",{max:.2,art:()=>'<i class="dz_lt"></i><i class="dz_tr"></i><i class="dz_gn"></i><i class="dz_fk"></i><i class="dz_fl"></i><i class="dz_vg"></i>',set:()=>0,hit:hn});
 // Melodic: the word is a note that slides out of the piano key(s) at its height and settles (nothing pops). Words that are already past when first seen (a seek) just fade in.
 function pkHit(o,e,i){hn(o,e);const bg=o.s&&o.s.querySelector(".bgd");if(!bg||!e.animate)return;
@@ -1329,11 +1338,13 @@ function hhTick(te,beat){const k=body.dataset.look,E2=hhFxEl,sin=$("#sin"),b=Mat
   if(k==="hhdrill"&&E2.tc){const q=Math.floor(te);if(q!==hhS){hhS=q;const p=n=>String(n).padStart(2,"0");E2.tc.textContent=`${p(q/3600|0)}:${p(q/60%60|0)}:${p(q%60)}`}}   // surveillance cam: REC light, timecode follows the song
   if(k==="hhboom"&&E2.vin&&act!==hhA){hhA=act;E2.vin.classList.remove("sc");void E2.vin.offsetWidth;E2.vin.classList.add("sc")}   // every new line the record gets scratched
   if(k==="hhold"&&E2.spk){const sc="scale("+(1+b*.14).toFixed(3)+")";for(const e of document.querySelectorAll("#hhx .spk")){e.style.transform=sc;e.style.setProperty("--o",(b*.9).toFixed(2))}}}   // boombox speakers thump
+const put=(e,k,v)=>{const c=e._c||(e._c={});if(c[k]!==v){c[k]=v;e.style[k]=v}};
+let onK="",onS={};const onScreen=()=>{const k=curMode+body.dataset.look+body.dataset.scene+lite;if(k!==onK){onK=k;const f=e=>getComputedStyle(e).display!=="none";onS={bars:f($("#sbars")),grp:f(E.sgrp),sg:f(E.sgrp)&&f(E.sg),glow:f(E.sglow)}}return onS};
 function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN++;
   const now=performance.now();
   if(!lite&&lastF&&playing&&!document.hidden){const d=now-lastF;slow=d>45?Math.min(slow+1,90):Math.max(slow-1,0);if(slow>=60){liteA=1;setLite();try{localStorage.pdLite=1}catch(e){}}}lastF=now;
   const t=playing&&!scrub?est+(now-tEst)/1000:est,te=t+lead()+offAt(t)+(curMode==='stage'&&body.dataset.look in ADV?ADV[body.dataset.look]:0);
-  if(!drag&&fN%6===0){const pc=st.dur?t/st.dur*100:0;E.sk.value=pc*10;E.sk.style.setProperty("--p",pc.toFixed(1)+"%")}
+  if(!drag&&fN%6===0&&curMode==="flow"){const pc=st.dur?t/st.dur*100:0,q=pc.toFixed(1);if(E.sk._q!==q){E.sk._q=q;E.sk.value=pc*10;E.sk.style.setProperty("--p",q+"%")}}
   const sec=t|0;if(sec!==lastSec){lastSec=sec;E.tc.textContent=mmss(t);E.td.textContent=mmss(st.dur)}
   if(!L.length){const m=modeFor(-1,0);if(m!==curMode)setMode(m)}
   if(L.length){let k=act<0?-1:act;while(k+1<L.length&&L[k+1][0]<=te)k++;while(k>=0&&L[k][0]>te)k--;
@@ -1342,14 +1353,15 @@ function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN+
     if(k>=0){const el=curMode==="flow"?E.lyr.children[k]:E.sc;if(el){setProg(el.children,k,te);if(SCENE&&curMode!=="flow")SCENE.prog(el.children,te)}}}
   if(curMode==="viz")drawViz(te,now);
   // music-reactive visuals (real loudness from the PC when available, a soft pulse otherwise)
-  const live=now-lvSeen<3000;beat*=.92;if(/^(hh|opm)/.test(body.dataset.look)){let f=$("#hhf");if(!f){f=document.createElement("div");f.id="hhf";$("#stage").prepend(f)}f.style.opacity=(Math.min(1,beat)*.22).toFixed(2);if(!lite)hhTick(te,beat)}else if(hhK){hhK="";$("#sin").style.transform=""}lvS+=((live?Math.min(1,lvRaw*3.2):.22+.14*Math.sin(te*3.1))-lvS)*.3;
+  const live=now-lvSeen<3000;beat*=.92;if(/^(hh|opm)/.test(body.dataset.look)){let f=$("#hhf");if(!f){f=document.createElement("div");f.id="hhf";$("#stage").prepend(f)}put(f,"opacity",(Math.min(1,beat)*.22).toFixed(2));if(!lite)hhTick(te,beat)}else if(hhK){hhK="";$("#sin").style.transform=""}lvS+=((live?Math.min(1,lvRaw*3.2):.22+.14*Math.sin(te*3.1))-lvS)*.3;
   if(fN%(lite?4:2)===0){   // visuals at 30fps, written straight to the few layers that use them (no page-wide CSS variable changes)
-    E.glow.style.opacity=(.32+lvS*.45).toFixed(2);
-    if(curMode==="flow"&&!lite)E.cover.style.transform="scale("+(1+beat*.018).toFixed(3)+")";
-    else{E.sglow.style.opacity=(.16+lvS*.7+beat*.18).toFixed(3);E.sg.style.opacity=(.3+lvS*.55).toFixed(3);E.sgrp.style.transform="scale("+(1+beat*.05).toFixed(3)+")";
-      if(!lite){const m=curMode==="amb"?1.6:1;bars.forEach((b,i)=>b.style.transform="scaleY("+(.06+lvS*(.55+.45*Math.sin(te*5+i*.9))*m).toFixed(3)+")")}}}}
-let lvTick=0;setInterval(async()=>{if(document.hidden||!playing||((lite||curMode==='flow')&&(lvTick++&1)))return;try{const j=await(await fetch(api+"level")).json();lvRaw=j.v||0;
-  if(lvRaw>0)lvSeen=performance.now();lvAvg=lvAvg*.94+lvRaw*.06;if(lvRaw>lvAvg*1.35&&lvRaw>.03)beat=1}catch(e){}},130);
+    if(curMode==="flow"){put(E.glow,"opacity",(.32+lvS*.45).toFixed(2));if(!lite)put(E.cover,"transform","scale("+(1+beat*.018).toFixed(3)+")")}
+    else{const on=onScreen();if(on.glow)put(E.sglow,"opacity",(.16+lvS*.7+beat*.18).toFixed(2));if(on.sg)put(E.sg,"opacity",(.3+lvS*.55).toFixed(2));if(on.grp)put(E.sgrp,"transform","scale("+(1+beat*.05).toFixed(3)+")");
+      if(!lite&&on.bars){const m=curMode==="amb"?1.6:1;bars.forEach((b,i)=>b.style.transform="scaleY("+(.06+lvS*(.55+.45*Math.sin(te*5+i*.9))*m).toFixed(3)+")")}}}}
+// one request of each kind at a time: when the PC or the USB link is slow, polls no longer queue up in front of button presses (gives up after 4 s, so a dead link never blocks it)
+const one=(o,f)=>async()=>{const n=performance.now();if(o.t&&n-o.t<4000)return;const my=o.t=n;try{return await f()}finally{if(o.t===my)o.t=0}};
+let lvTick=0;const lvGet=one({},async()=>{if(document.hidden||!playing||((lite||curMode==='flow')&&(lvTick++&1)))return;try{const j=await(await fetch(api+"level")).json();lvRaw=j.v||0;
+  if(lvRaw>0)lvSeen=performance.now();lvAvg=lvAvg*.94+lvRaw*.06;if(lvRaw>lvAvg*1.35&&lvRaw>.03)beat=1}catch(e){}});setInterval(lvGet,130);
 // ---- polling: the PC clock is blended in smoothly, so lyrics never jump or lag
 // PC clock -> phone clock, NTP style: every poll gives one (offset, round-trip) sample; only the quickest round trips are trusted, so a slow Wi-Fi/USB hiccup can't shift the lyrics
 let smp=[],settle=0,lyv=null,cv=null;
@@ -1360,7 +1372,7 @@ const offAt=t=>{if(!cv||!cv.length)return off+appBias();let a=cv[0];if(t<=a[0])r
 let qT=0,seenP=0,idleGo=0;
 function idleCheck(on){if(idleGo)return;const n=performance.now();if(on){seenP=1;qT=0;return}if(!qT)qT=n;if(n-qT>(seenP?6000:20000)&&featureOn("idle")){idleGo=1;try{localStorage.pdAutoIdle="1"}catch(e){}go("/idle")}}
 try{localStorage.removeItem("pdAutoIdle")}catch(e){}
-async function poll(){
+const poll=one({},async()=>{
   if(scrub)return;   // a finger is turning the record: it owns the clock
   try{const t0=performance.now(),s=await(await fetch(api+"now")).json(),now=performance.now();
     if(s.error){$("#ti").textContent="Setup needed";$("#ar").textContent=s.error;st=s;return}
@@ -1373,12 +1385,12 @@ async function poll(){
       else{if(ad>.15)setTimeout(poll,250);smp.push({o,r:rtt});if(smp.length>12)smp.shift();const q=Math.min(...smp.map(x=>x.r))+12,g=smp.filter(x=>x.r<=q).map(x=>x.o).sort((a,b)=>a-b);
         est=cur+Math.max(-.2,Math.min(.2,(g[g.length>>1]+now/1000-cur)*.35))}}                              // otherwise glide toward the best estimate (max 20 ms per 100 ms: no visible jump)
     tEst=now;playing=s.playing;body.classList.toggle("np",!playing);const newTrack=s.id!==tid;st=s;if(!newTrack)cv=s.curve&&s.curve.length?s.curve:null;if(newTrack)lyv=s.lyv;else if(s.lyv!==lyv){lyv=s.lyv;loadLyrics()}     // the Lyric doctor switched to a better version: reload;     // the PC just worked out the real timing by listening to the song
-    $("#pp").innerHTML=playing?ICON.pause:ICON.play;
+    if($("#pp")._p!==playing){$("#pp")._p=playing;$("#pp").innerHTML=playing?ICON.pause:ICON.play}
     if(newTrack){tid=s.id;key=s.key;lastArt="";artTok++;artUrl="";const c=$("#cover");c.style.backgroundImage="none";c.classList.add("empty");$("#glow").style.backgroundImage="none";
       $("#ti").textContent=s.title;$("#ar").textContent=s.artist;$("#sti").textContent=s.title;$("#sar").textContent=s.artist;lastSec=-1;xlk=1;syncUI();xlk=0;loadLyrics()}
     setCover(s)
-  }catch(e){$("#ti").textContent="PC offline";$("#ar").textContent=""}}
-$("#sk").oninput=()=>{drag=true;$("#sk").style.setProperty("--p",$("#sk").value/10+"%")};
+  }catch(e){$("#ti").textContent="PC offline";$("#ar").textContent=""}});
+$("#sk").oninput=()=>{drag=true;E.sk._q="";$("#sk").style.setProperty("--p",$("#sk").value/10+"%")};
 // seeking: the lyrics jump at once (no waiting for the PC's answer); the PC then confirms and the clock settles
 function seekTo(t){t=Math.max(0,Math.min(t,st.dur||t));est=t;tEst=performance.now();smp=[];settle=tEst;lastSec=-1;
   fetch(api+"ctl",{method:"POST",body:JSON.stringify({cmd:"seek",value:t})}).then(()=>{setTimeout(poll,150);setTimeout(poll,800)}).catch(()=>{})}
