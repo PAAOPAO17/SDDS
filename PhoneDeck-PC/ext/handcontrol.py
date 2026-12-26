@@ -7,6 +7,7 @@ POST /api/x/handcontrol?act=webcam         -> one-time pip install of the webcam
 POST /api/x/handcontrol?act=setup          -> add the loader line to theme.js if missing, download the engine once (about 31 MB, checked against a fixed fingerprint)
 POST /api/x/handcontrol?act=copy           body = picture  -> Windows clipboard
 POST /api/x/handcontrol?act=keys           {k: copy|paste|left|right}
+GET  /api/x/handcontrol?act=past           -> what the last calibrations taught (numbers, no pictures); POST the same to keep it
 POST /api/x/handcontrol?act=pc             what the hand does, for the PC: {s: light, k: pointer look, p: [x,y] 0..1, ev: [...], msg, vol, cal: {x, y, msg, dark} | null}
 Run directly (python handcontrol.py --overlay) it draws the light, the pointer ring and messages on the PC screen; it reads one JSON line per change."""
 import hashlib, importlib, importlib.util, io, json, math, os, re, subprocess, sys, tarfile, threading, time, types, urllib.parse, urllib.request
@@ -32,7 +33,7 @@ FILES = {"vision.js": ("package/vision_bundle.cjs", "text/javascript"),
 MAX = 60 * 1024 * 1024
 # this file is re-read on every call, so the download state lives outside it
 S = sys.modules.setdefault("_pd_handcontrol_state", types.SimpleNamespace(lock=threading.Lock(), pc=threading.Lock()))
-for _k, _v in dict(busy=False, done=0, error="", ov=None, ov_t=0.0, tap=(0.0, 0, 0), put=None, rest=0.0, cam=None, cam_t=0.0, cam_no=0.0, eyes={}, n=0, cam_msg="", pip="", src=None, dot=None, info=None, tgt=None, face=True, finder="", big="", big_t=0.0).items():
+for _k, _v in dict(busy=False, done=0, error="", ov=None, ov_t=0.0, tap=(0.0, 0, 0), put=None, rest=0.0, cam=None, cam_t=0.0, cam_no=0.0, eyes={}, n=0, cam_msg="", pip="", src=None, dot=None, info=None, tgt=None, face=True, finder="", big="", big_t=0.0, fx=None).items():
     if not hasattr(S, _k): setattr(S, _k, _v)
 
 def _fresh():
@@ -205,7 +206,7 @@ class Win:
     def move(self, x, y): self.u.SetCursorPos(x, y); S.put = self.pos()
     def pos(self):
         p = self.w.POINT(); self.u.GetCursorPos(self.c.byref(p)); return p.x, p.y
-    def at(self):
+    def spot(self):
         x, y = self.pos(); W, H = self.u.GetSystemMetrics(0), self.u.GetSystemMetrics(1)
         return [x / W, y / H] if 0 <= x < W and 0 <= y < H else None
     def pressed(self): return bool(self.u.GetAsyncKeyState(1) & 1)      # left button pressed since the last call
@@ -273,15 +274,25 @@ def _pc(b):
     out = {"ok": True}
     with S.pc:
         if b.get("cal"): S.dot = None
-        _overlay({k: b[k] for k in ("s", "k", "msg", "vol", "cal") if k in b} | ({"tap": 1} if any(e.get("t") in ("tap", "rtap") for e in b.get("ev", [])) else {}))
-        if b.get("p") or b.get("ev"):
+        _overlay({k: b[k] for k in ("s", "k", "msg", "vol", "cal", "hint") if k in b} | ({"at": b["p"]} if b.get("fix") and b.get("p") else {}) | ({"tap": 1} if any(e.get("t") in ("tap", "rtap") for e in b.get("ev", [])) else {}))
+        if b.get("fix"): out.update(_held(Win()))      # correcting with the mouse: the eyes only move the ring, the mouse stays yours
+        elif S.fx: S.fx = None; w = Win(); w.pressed(); S.put = w.pos()
+        if not b.get("fix") and (b.get("p") or b.get("ev")):
             w = Win(); mine = w.pressed()
             for e in b.get("ev", [])[:20]: out.update(_pc_event(w, e) or {})
             if b.get("p") and not b.get("ev") and not _mouse_in_use(w): w.move(*w.px(b["p"]))
-            if mine and time.time() < S.rest and not b.get("ev"): out["click"] = w.at()      # a click with the real mouse: the eyes were almost surely on that spot
+            if mine and time.time() < S.rest and not b.get("ev"): out["click"] = w.spot()      # a click with the real mouse: the eyes were almost surely on that spot
             if b.get("ev"): w.pressed()
         if b.get("cal"): out["shown"] = _dot_shown(b["cal"])
     return out
+
+def _held(w):
+    """{spot: [x, y]} once, when the mouse was moved and then held still for 0.9 s."""
+    p, now = w.pos(), time.time()
+    if not S.fx: S.fx = [p, now, False]
+    elif abs(p[0] - S.fx[0][0]) + abs(p[1] - S.fx[0][1]) > 6: S.fx = [p, now, True]
+    elif S.fx[2] and now - S.fx[1] > 0.9: S.fx[2] = False; q = w.spot(); return {"spot": q} if q else {}
+    return {}
 
 def _mouse_in_use(w):
     """The real mouse always wins: when it moved by itself, the eyes let go of the pointer for a moment."""
@@ -430,7 +441,7 @@ def _draw():
         l, t0, r0, b0 = max(0, q[0] - 5), max(0, q[1] - 5), min(W, q[2] + 5), min(H, q[3] + 5)
         for (t, c), (x, y, w, h) in zip(edge, ((l, t0, r0 - l, 4), (l, b0 - 4, r0 - l, 4), (l, t0, 4, b0 - t0), (r0 - 4, t0, 4, b0 - t0))):
             c.config(width=max(1, w), height=max(1, h)); t.geometry(f"{max(1, w)}x{max(1, h)}+{x}+{y}"); show(t, True)
-    st = {"s": "", "k": "", "seen": time.time(), "msg": 0.0, "tap": 0.0, "cal": None}
+    st = {"s": "", "k": "", "seen": time.time(), "msg": 0.0, "tap": 0.0, "cal": None, "at": None, "at_t": 0.0, "hint": None}
     ct = tk.Toplevel(root); ct.withdraw(); ct.overrideredirect(True); ct.attributes("-topmost", True); ct.geometry(f"{W}x{H}+0+0")
     if win: ct.attributes("-transparentcolor", KEY)
     cc = tk.Canvas(ct, width=W, height=H, bg=KEY, highlightthickness=0, bd=0); cc.pack()
@@ -471,6 +482,7 @@ def _draw():
             bc.create_rectangle(a, bh // 2 - 5, b, bh // 2 + 5, fill="#3a3f4d", outline=""); bc.create_rectangle(a, bh // 2 - 5, a + (b - a) * vol / 100, bh // 2 + 5, fill="#2f8bff", outline="")
         else: bc.create_text(bw // 2, bh // 2, text=text, width=bw - 30, justify="center", fill="#ffffff", font=("Segoe UI", 11, "bold"))
         st["msg"] = time.time() + (1.2 if vol is not None else 2.6); show(bt, True)
+    hinted = [False]
     def step():
         now = time.time()
         try:
@@ -481,6 +493,8 @@ def _draw():
                 for k in ("s", "k"):
                     if k in m: st[k] = str(m[k])
                 if "cal" in m: target(m["cal"])
+                if "at" in m: st["at"], st["at_t"] = m["at"], now
+                if m.get("hint") != st["hint"] and ("hint" in m or st["hint"]): st["hint"] = m.get("hint"); st["msg"] = 0.0; hinted[0] = False
                 if m.get("tap"): st["tap"] = now + 0.18
                 if m.get("vol") is not None: say(vol=max(0, min(100, int(m["vol"]))))
                 elif m.get("msg"): say(str(m["msg"])[:160])
@@ -494,15 +508,19 @@ def _draw():
         on = bool(look) and not st["cal"] and (st["k"] == "eye" or st["s"] == "hand" and st["k"] in ("point", "pinch", "two"))
         if on:
             rc.itemconfig(ring, fill="#ffffff" if now < st["tap"] else "#2f8bff" if st["k"] == "pinch" else KEY, dash=(6, 4) if st["k"] == "two" else ())
-            x, y = root.winfo_pointerxy(); rt.geometry(f"+{x - r // 2}+{y - r // 2}")
+            x, y = (int(max(0, min(1, st["at"][0])) * W), int(max(0, min(1, st["at"][1])) * H)) if st["hint"] and st["at"] else root.winfo_pointerxy(); rt.geometry(f"+{x - r // 2}+{y - r // 2}")
         show(rt, on)
-        if on and st["k"] in ("eye", "pinch"):
+        if on and st["k"] in ("eye", "pinch") and not st["hint"]:
             p, o = (x, y), look_at["now"]
             if not o or abs(o[0] - x) + abs(o[1] - y) > 14: look_at["now"], look_at["since"] = p, now
             box, a = look_at["rect"], look_at["at"]
             frame(box if box and a and abs(a[0] - x) + abs(a[1] - y) < 60 else None)
         elif look_at["now"]: look_at.update(now=None, rect=None, done=None); frame(None); print('{"tgt": null}', flush=True)
-        if now > st["msg"]: show(bt, False)
+        if now > st["msg"]:
+            if st["hint"] and quiet < 4:
+                if not hinted[0]: say(st["hint"][:160]); st["msg"] = 0.0; hinted[0] = True
+            else: show(bt, False)
+        elif st["hint"]: hinted[0] = False
         root.after(16 if on else 60, step)
     step(); root.mainloop()
 
@@ -724,6 +742,10 @@ def handle(h, method):
             if urllib.parse.parse_qs(u.query).get("act") == ["eyes"]:
                 if not _own(h) or h.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"): return h.send('{"error":"not allowed"}', code=403)      # another website must not start the webcam
                 return h.send(json.dumps(_eyes("face=0" not in u.query)))
+            if urllib.parse.parse_qs(u.query).get("act") == ["past"]:
+                if not _own(h) or h.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"): return h.send('{"error":"not allowed"}', code=403)
+                a, b = ROOT / "cache" / "handcontrol-past.json", ROOT / "cache" / "handcontrol-calibration.json"
+                return h.send(a.read_text("utf-8") if a.is_file() else '{"last":' + b.read_text("utf-8") + "}" if b.is_file() else '{"list":[]}')
             return h.send(json.dumps(_status()))
         if not _own(h): return h.send('{"error":"not allowed"}', code=403)
         act = urllib.parse.parse_qs(u.query).get("act", [""])[0]
@@ -733,6 +755,8 @@ def handle(h, method):
         if act == "setup": _setup(); return h.send(json.dumps(_status()))
         if act == "cal":                 # the numbers of the last calibration (no pictures), to see how exact it is and to tune it
             json.loads(body); (ROOT / "cache" / "handcontrol-calibration.json").write_bytes(body); return h.send('{"ok":true}')
+        if act == "past":                # the numbers of the last calibrations: each new one builds on them
+            json.loads(body); t = ROOT / "cache" / "handcontrol-past.part"; t.write_bytes(body); os.replace(t, ROOT / "cache" / "handcontrol-past.json"); return h.send('{"ok":true}')
         if act == "webcam": _webcam_install(); return h.send('{"ok":true}')
         if act == "copy": _clipboard(body); return h.send('{"ok":true}')
         if act == "keys":
