@@ -103,7 +103,7 @@ ok "Your link is ready"
 # ===== 4. Files =====
 step "Installing PC Remote"
 mkdir -p "$APPDIR" "$HELPERDIR" "$TRIG"
-for f in server.py index.html setup.html sw.js manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png Dockerfile; do
+for f in server.py deck.py deck-remote.js index.html setup.html sw.js manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png Dockerfile; do
   cp "$ROOT/files/$f" "$APPDIR/$f" || fail "Couldn't copy $f"
 done
 cp "$ROOT/mac/docker-compose.yml" "$APPDIR/docker-compose.yml"
