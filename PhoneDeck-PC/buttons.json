@@ -316,6 +316,18 @@
         "target": "/x/webcam"
       },
       "img": "/icons/pkgwebcam_1797950016.png"
+    },
+    {
+      "id": "pkg-handcontrol",
+      "page": "Controls",
+      "label": "Eye + hand control",
+      "icon": "👁️",
+      "color": "#2f8bff",
+      "feature": "pkg:handcontrol",
+      "action": {
+        "type": "open",
+        "target": "/x/handcontrol"
+      }
     }
   ]
 }

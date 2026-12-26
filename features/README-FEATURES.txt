@@ -4,4 +4,5 @@ Optional features. Add each one in Studio > Features > Add file... (or drag it i
   Volume-feature.zip          Volume slider and knob tile on the Controls page
   Voicemod-feature.zip        Voicemod voices and soundboard (needs your Voicemod client key)
   Second-monitor-feature.zip  PC screen / second monitor
+  Hand-control-feature.zip    Eyes move the PC mouse, hand signs click
 Only add files you trust: they run on your PC.

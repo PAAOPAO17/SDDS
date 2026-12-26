@@ -190,5 +190,19 @@
    "pages/webcam.html",
    "ext/webcam.py"
   ]
+ },
+ {
+  "id": "pkg:handcontrol",
+  "kind": "package",
+  "label": "Eye + hand control",
+  "icon": "👁️",
+  "path": "/x/handcontrol",
+  "files": [
+   "pages/handcontrol.html",
+   "ext/handcontrol.py",
+   "pages/handcontrol.js",
+   "pages/handcontrol-gaze.onnx",
+   "pages/handcontrol-gaze.LICENSE.txt"
+  ]
  }
 ]
