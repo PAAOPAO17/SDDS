@@ -24,7 +24,7 @@ function save(patch){Object.assign(S,patch);for(const k in patch)if(patch[k]===n
   fetch("/api/settings",{method:"POST",body:JSON.stringify(patch)}).catch(()=>{})}
 window.setAccent=(h,temp)=>{paint(h);if(!temp){save({accent:h});native()}};
 window.PD={settings:()=>S,save};
-
+ 
 const SDCSS="html.sd body{background:#000!important}html.sd #pd-wall,html.sd #glow,html.sd #shade{display:none!important}html.sd *{text-shadow:none!important}html.sd .key,html.sd .wd{opacity:.78}html.sd body[data-m=stage] #stage,html.sd body[data-m=amb] #stage{opacity:.78}";
 function applySd(){root.classList.toggle("sd",SD);let e=document.getElementById("pd-sd");if(SD&&!e){e=document.createElement("style");e.id="pd-sd";e.textContent=SDCSS;document.head.append(e)}if(!SD&&e)e.remove()}
 window.superDark=()=>SD;
@@ -48,7 +48,7 @@ ${M} .ok{box-shadow:none}`;
 let UI=["minimal","classic"].includes(ls("uiMode"))?ls("uiMode"):"glass";   // glass (default), classic = the original colourful tiles, minimal
 function applyUi(){if(UI==="minimal"){root.dataset.ui="minimal";if(!document.getElementById("pd-min")){const s=document.createElement("style");s.id="pd-min";s.textContent=MINCSS;document.head.append(s)}}
   else{root.dataset.ui=UI;const s=document.getElementById("pd-min");s&&s.remove()}skin()}
-
+ 
 // ---- themed skins: some palettes also change the SHAPE of the interface (original angular / tech styling, no logos or characters)
 const CH=n=>`polygon(${n}px 0,100% 0,100% calc(100% - ${n}px),calc(100% - ${n}px) 100%,0 100%,0 ${n}px)`,OC=n=>`polygon(${n}px 0,calc(100% - ${n}px) 0,100% ${n}px,100% calc(100% - ${n}px),calc(100% - ${n}px) 100%,${n}px 100%,0 calc(100% - ${n}px),0 ${n}px)`;
 const HEX="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0l28 16v32L28 64 0 48V16zM28 64v33M0 48v32M56 48v32' fill='none' stroke='%236dff3a' stroke-opacity='.08'/%3E%3C/svg%3E\")";
@@ -141,6 +141,15 @@ window.ICON={
  mute:svg(SPK+'<path d="M16 9.5l5 5m0-5l-5 5" '+ST+'/>'),
  back:svg('<path d="M15 5l-7 7 7 7" '+ST+' stroke-width="2.4" stroke-linejoin="round"/>'),
  lyrics:svg('<path d="M4 6h16M4 12h10M4 18h13" '+ST+' stroke-width="2.2"/>')};
+// one line-icon set for the deck tiles and the menu, instead of the emoji the phone draws; an emoji without a drawing here stays an emoji
+const GL={"📺":'<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 3l4 4 4-4"/>',"🎵":'<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+"🗂️":'<path d="M7 8V6a2 2 0 0 1 2-2h3l2 2h5a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/><path d="M3 10a2 2 0 0 1 2-2h3l2 2h5a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',"📁":'<path d="M3 7a2 2 0 0 1 2-2h4l2.5 2.5H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+"⏯️":'<path d="M4 6v12l8-6z" fill="currentColor"/><path d="M16 6v12M20 6v12"/>',"📸":'<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/>',
+"🔒":'<rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>',"🔊":'<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.3 6.3a8 8 0 0 1 0 11.4"/>',
+"🧩":'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/><path d="M16.5 4v7M13 7.5h7"/>',"🏠":'<path d="M4 11l8-7 8 7v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M10 20v-6h4v6"/>',
+"🌙":'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',"✏️":'<path d="M4 20l1-4.5L16.5 4a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.5 19z"/><path d="M14.5 6l3.5 3.5"/>',"◐":'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
+"●":'<circle cx="12" cy="12" r="8.5" fill="currentColor"/>',"📳":'<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9v6M19.5 9v6"/>',"🎨":'<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.6 0 2-1.1 1.6-2.2-.5-1.4.3-2.8 2-2.8H18a2.5 2.5 0 0 0 2.5-2.7A8.6 8.6 0 0 0 12 3.5z"/><circle cx="8" cy="11" r=".8"/><circle cx="11" cy="7.5" r=".8"/><circle cx="15.5" cy="8.5" r=".8"/>'};
+window.glyph=e=>{const p=GL[e]||GL[e+"\uFE0F"]||GL[String(e||"").replace("\uFE0F","")];return p?'<svg class="gl" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>':""};
 // Fingerprint or face from the phone app. Resolves true only when the phone confirmed it; with no phone app / no screen lock it is false (a locked button stays locked).
 let _au=0,_ap={},_al=0;
 window.PD.auth=(title)=>new Promise(res=>{
@@ -181,7 +190,9 @@ const navItems=()=>[...BASE.filter(n=>!n[3]||featureOn(n[3])),...FEAT.filter(f=>
 document.addEventListener("DOMContentLoaded",()=>{
   const st=document.createElement("style");
   st.textContent=`#fab{position:fixed;right:max(env(safe-area-inset-right),12px);bottom:max(env(safe-area-inset-bottom),12px);z-index:50;width:44px;height:44px;border-radius:50%;border:0;background:var(--s2);color:var(--text);font-size:22px;line-height:1;opacity:.3;transition:opacity .3s,transform .3s;box-shadow:0 4px 14px #0005}
-#fm{position:fixed;right:max(env(safe-area-inset-right),12px);bottom:calc(max(env(safe-area-inset-bottom),12px) + 54px);z-index:50;background:var(--s1);color:var(--text);border-radius:18px;padding:6px;display:none;box-shadow:0 12px 40px #000a;min-width:190px;max-height:70vh;overflow:auto;font:15px system-ui;transform-origin:bottom right;animation:fmIn .22s cubic-bezier(.2,.9,.3,1.2)}
+#fm{position:fixed;right:max(env(safe-area-inset-right),12px);bottom:calc(max(env(safe-area-inset-bottom),12px) + 54px);z-index:50;background:var(--s1);color:var(--text);border-radius:18px;padding:6px;display:none;box-shadow:0 12px 40px #000a;min-width:190px;max-height:70vh;overflow:auto;font:15px system-ui;transform-origin:bottom right;animation:fmIn .2s cubic-bezier(.2,.8,.2,1)}
+#fm a>span,#fm button>span{width:22px;font-size:20px;line-height:1;display:flex;justify-content:center;flex:none;color:var(--muted)}#fm button{justify-content:flex-start}#tp{grid-column:1/-1}
+@media (orientation:landscape) and (max-height:520px){#fm{grid-template-columns:1fr 1fr;width:min(440px,78vw);max-height:calc(100vh - 84px)}#fm a,#fm>button{padding:10px 12px}#fm #tp .g{grid-template-columns:repeat(5,1fr)}}
 @keyframes fmIn{from{opacity:0;transform:scale(.85) translateY(10px)}to{opacity:1;transform:none}}
 #fm a,#fm button{display:flex;gap:12px;align-items:center;width:100%;padding:12px 14px;border:0;border-radius:12px;background:none;color:var(--text);text-decoration:none;font:inherit;text-align:left}
 #fm a:active,#fm button:active{background:var(--s2)}
@@ -191,20 +202,20 @@ document.addEventListener("DOMContentLoaded",()=>{
 #tp .sw i{display:block;height:14px;border-radius:7px;margin-bottom:5px}#tp .sw.on{border-color:var(--accent)}
 #tp label{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px}`;
   document.head.append(st);
-  const fab=document.createElement("button");fab.id="fab";fab.textContent="⋯";
+  const fab=document.createElement("button");fab.id="fab";fab.setAttribute("aria-label","Menu");fab.textContent="⋯";
   const fm=document.createElement("div");fm.id="fm";document.body.append(fab,fm);
   let open=false,t;
   const wake=()=>{fab.style.opacity=".85";clearTimeout(t);t=setTimeout(()=>{if(!open)fab.style.opacity=""},3000)};
   document.addEventListener("touchstart",wake,{passive:true});wake();
   function menu(){
-    fm.innerHTML=navItems().filter(n=>n[0]!==location.pathname).map(n=>`<a href="${n[0]}"><span>${n[1]}</span>${n[2]}</a>`).join("")+
-      (featureOn("audio")?'<button id="pa"><span>🔊</span>Phone speaker: '+(phoneAudioOn()?"On":"Off")+'</button>':'')+'<button id="ui"><span>◐</span>Interface: '+(UI==="minimal"?"Minimal":UI==="classic"?"Original":"Glass")+'</button><button id="sd"><span>●</span>Super dark: '+(SD?"On":"Off")+'</button><button id="hv"><span>📳</span>Vibration: '+(S.haptics?"On":"Off")+'</button><button id="thm"><span>🎨</span>Theme &amp; colors</button><div id="tp"></div>';
+    fm.innerHTML=navItems().filter(n=>n[0]!==location.pathname).map(n=>`<a href="${n[0]}"><span>${glyph(n[1])||n[1]}</span>${n[2]}</a>`).join("")+
+      (featureOn("audio")?'<button id="pa"><span>'+glyph("🔊")+'</span>Phone speaker: '+(phoneAudioOn()?"On":"Off")+'</button>':'')+'<button id="ui"><span>'+glyph("◐")+'</span>Interface: '+(UI==="minimal"?"Minimal":UI==="classic"?"Original":"Glass")+'</button><button id="sd"><span>'+glyph("●")+'</span>Super dark: '+(SD?"On":"Off")+'</button><button id="hv"><span>'+glyph("📳")+'</span>Vibration: '+(S.haptics?"On":"Off")+'</button><button id="thm"><span>'+glyph("🎨")+'</span>Theme &amp; colors</button><div id="tp"></div>';
     fm.querySelectorAll("a").forEach(a=>a.onclick=e=>{e.preventDefault();go(a.getAttribute("href"))});
     const pa=fm.querySelector("#pa");if(pa)pa.onclick=async()=>{await togglePhoneAudio();menu()};
     fm.querySelector("#ui").onclick=()=>{setUiMode({glass:"classic",classic:"minimal",minimal:"glass"}[UI]);menu()};
     fm.querySelector("#sd").onclick=()=>{setSuperDark(!SD);menu()};
     fm.querySelector("#hv").onclick=()=>{save({haptics:!S.haptics});native();buzz(20);menu()};
-    fm.querySelector("#thm").onclick=()=>{const p=fm.querySelector("#tp");p.style.display=p.style.display==="block"?"none":"block";if(p.style.display==="block")themes(p)}}
+    fm.querySelector("#thm").onclick=()=>{const p=fm.querySelector("#tp");p.style.display=p.style.display==="block"?"none":"block";if(p.style.display==="block"){themes(p);p.scrollIntoView({block:"nearest"})}}}
   function themes(p){
     p.innerHTML='<div class=g>'+Object.entries(P).map(([k,v])=>`<button class="sw ${k===S.theme?"on":""}" data-k=${k} style="color:${v[4]};background:${v[1]}"><i style="background:${v[6]}"></i>${v[0]}</button>`).join("")+
     `</div><label>Accent <input type=color id=ac value="${S.accent||pal()[6]}"></label>
@@ -212,11 +223,11 @@ document.addEventListener("DOMContentLoaded",()=>{
     p.querySelectorAll(".sw").forEach(e=>e.onclick=()=>{save({theme:e.dataset.k,accent:null});vars();native();themes(p)});
     p.querySelector("#ac").oninput=e=>setAccent(e.target.value);
     p.querySelector("#aa").onchange=e=>save({artAccent:e.target.checked})}
-  fab.onclick=()=>{open=!open;if(open){menu();fm.style.display="block";fab.style.opacity="1";fab.textContent="✕";fab.style.transform="rotate(90deg)"}else{fm.style.display="none";fab.textContent="⋯";fab.style.transform="";wake()}};
+  fab.onclick=()=>{open=!open;if(open){menu();fm.style.display="grid";fab.style.opacity="1";fab.textContent="✕";fab.style.transform="rotate(90deg)"}else{fm.style.display="none";fab.textContent="⋯";fab.style.transform="";wake()}};
   document.addEventListener("click",e=>{if(open&&!fm.contains(e.target)&&e.target!==fab)fab.click()});
 });
 })();
-
+ 
 // PC lock screen (Lock PC button): while the PC is locked the phone shows an Unlock button that asks for fingerprint / face.
 (function(){var off=0,el=null,busy=0;
 function show(on){if(!on){if(el){el.remove();el=null}return}
@@ -227,3 +238,29 @@ function show(on){if(!on){if(el){el.remove();el=null}return}
  document.body.appendChild(el)}
 var lT=0;function tick(){if(off||document.hidden||!window.PD||lT&&Date.now()-lT<6000)return;lT=Date.now();fetch("/api/x/lockpc?act=state",{cache:"no-store"}).then(function(r){if(r.status==404){off=1;return}return r.json()}).then(function(j){if(j)show(!!j.locked)}).catch(function(){}).then(function(){lT=0})}
 setInterval(tick,2500)})();
+// The songs that were played, in order, for the cover slider of the music player: the one before, and the one that follows.
+// Windows and the browser do not say what comes next, so "next" is what followed this song last time (or the song you just went back from). Unknown = nothing is claimed.
+window.pdSongs=(function(){var G=function(k,d){try{return JSON.parse(localStorage[k])||d}catch(e){return d}},P=function(k,v){try{localStorage[k]=JSON.stringify(v)}catch(e){}};
+var D=G("pdSeq",0),C=G("pdCovs",0),seen=0,got="",backAt=0;if(!D||!Array.isArray(D.h)||!Array.isArray(D.n))D={h:[],n:[],t:0};if(!Array.isArray(C))C=[];try{localStorage.removeItem("pdCov");localStorage.removeItem("pdRec")}catch(e){}
+var next=function(k){var x=D.n.find(function(p){return p[0]===k});return x?x[1]:""},learn=function(a,b){if(a!==b)D.n=[[a,b]].concat(D.n.filter(function(p){return p[0]!==a})).slice(0,300)};
+var tell=function(dir){document.dispatchEvent(new CustomEvent("pdsongs",{detail:dir}))};
+var U={key:""},qK="",qT=0;      // the player's real queue, when the browser extension sends it (ext/upnext.py)
+function queue(k,now){if(k!==qK){qK=k;qT=0}if(now-qT<(U.key===k?2500:600))return;qT=now;fetch("/api/x/upnext",{cache:"no-store"}).then(function(r){return r.ok?r.json():{key:""}}).then(function(j){var o=JSON.stringify(U);U=j&&j.key?j:{key:""};if(JSON.stringify(U)!==o)tell(0)}).catch(function(){})}
+function cover(s,k){var id=k+":"+s.artv;if(!s.art||got===id)return;got=id;var im=new Image();im.onload=function(){(window.requestIdleCallback||setTimeout)(function(){try{var c=document.createElement("canvas"),z=Math.min(im.width,im.height);c.width=c.height=200;c.getContext("2d").drawImage(im,(im.width-z)/2,(im.height-z)/2,z,z,0,0,200,200);
+  localStorage["pdC:"+k]=c.toDataURL("image/jpeg",.76);C=[k].concat(G("pdCovs",[]).filter(function(x){return x!==k}));while(C.length>40)localStorage.removeItem("pdC:"+C.pop());P("pdCovs",C);tell(0)}catch(e){}},window.requestIdleCallback?{timeout:2500}:900)};im.src="/api/music/art?k="+s.id+"&v="+s.artv}
+return{see:function(s){if(!s||!s.active)return;var k=s.key||s.id,now=Date.now(),a=D.h[D.h.length-1],dir=0;if(!k)return;
+  if(k!==a){var p=D.h[D.h.length-2],pressed=now-backAt<8000;
+    if(a&&now-D.t>20000)D.h.push(k);                         // nobody was watching for a while: other songs may have played in between, so learn nothing
+    else if(a&&(pressed||k===p&&next(k)===a)){learn(k,a);D.h.pop();if(k!==p)D.h=[k];dir=-1}
+    else{if(a){learn(a,k);dir=1}D.h.push(k)}
+    D.h=D.h.slice(-30);D.t=now;seen=now;backAt=0;P("pdSeq",D);tell(dir)}
+  else{D.t=now;if(now-seen>5000){seen=now;P("pdSeq",D)}}
+  cover(s,k);queue(k,now)},
+ back:function(){backAt=Date.now()},
+ // [before, next, the one after that]: picture (or "") and names
+ around:function(k){var i=D.h.lastIndexOf(k),f=function(x){var c="";try{c=x&&localStorage["pdC:"+x]||""}catch(e){}return{img:c,t:"",a:""}},g=function(x){return x?{img:x.img?"/api/x/upnext?art="+x.id:"",t:x.t,a:x.a}:{img:"",t:"",a:""}};
+  if(U.key===k){var p=g(U.prev);return[p.img?p:f(i>0?D.h[i-1]:""),g(U.next[0]),g(U.next[1])]}
+  return[f(i>0?D.h[i-1]:""),f(next(k)),f(next(next(k)))]}}})();
+// Hand control (pages/handcontrol.js): loaded on every page while it is switched on in Hand control. Its own page loads it by itself.
+(function(){try{if(location.pathname!=="/x/handcontrol"&&JSON.parse(localStorage.pdHand||"{}").on){var s=document.createElement("script");s.src="/x/handcontrol.js";document.head.append(s)}}catch(e){}})();
+ 
