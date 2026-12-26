@@ -25,8 +25,9 @@ details{margin:10px 4px 0;color:var(--muted);font:14px/1.5 system-ui}summary{col
 <div id="st" role="status"><i></i><span></span></div></div>
 <div id="eyes"><h2>Eyes</h2><div class="card">
 <div class="r"><b><span id="et">…</span><small id="es"></small></b><button class="pill" id="cal">Calibrate</button></div>
+<div class="r"><b>Correct it with the mouse<small id="fs"></small></b><button class="pill" id="fix">Start</button></div>
 <div class="r"><b id="wl">PC webcam helps too<small id="ws"></small></b><button class="pill" id="wi" hidden>Install</button><button class="sw" id="web" role="switch" aria-labelledby="wl"></button></div></div>
-<details><summary>For the best result</summary><ol><li>Put the phone under the PC screen, upright or on its side, and tilt it until your whole face is in the picture below. Don't move it afterwards.</li><li>Sit about an arm's length away with light on your face, not behind you.</li><li>Calibrate again when you move the phone, the webcam or your chair.</li><li>Your eyes give a rough position. Small buttons may need the mouse: touch it and the eyes let go for a moment. Every click with the real mouse also teaches the eyes a little.</li></ol></details></div>
+<details><summary>For the best result</summary><ol><li>Put the phone under the PC screen, upright or on its side, and tilt it until your whole face is in the picture below. Don't move it afterwards.</li><li>Sit about an arm's length away with light on your face, not behind you.</li><li>Calibrate again now and then, and when you move the phone, the webcam or your chair. Each time adds to the ones before, so it gets better.</li><li>Your eyes give a rough position. Small buttons may need the mouse: touch it and the eyes let go for a moment. Every click with the real mouse also teaches the eyes a little.</li></ol></details></div>
 <h2>What the phone camera sees</h2><div id="pv"><canvas></canvas><span></span></div>
 <h2>Signs</h2><div class="card">
 <div class="r"><b><span id="s1"></span><small>Turns control on. Then look at the dot on the PC for a second.</small></b></div>
@@ -48,7 +49,7 @@ details{margin:10px 4px 0;color:var(--muted);font:14px/1.5 system-ui}summary{col
 <div class="r" id="sp"><b>Pointer speed<small>For the finger</small></b><div class="seg" data-k="speed"><button data-v="0.8">Slow</button><button data-v="1">Normal</button><button data-v="1.35">Fast</button></div></div></div>
 </div><script src="/x/handcontrol.js"></script><script>
 const $=s=>document.querySelector(s),H=window.PDHand,C=H.cfg,N={vulcan:"🖖 Fingers split in two pairs",horns:"🤟 Thumb, index and little finger out"};
-let calMsg="";const cv=$("#pv canvas"),cx=cv.getContext("2d"),note=$("#pv span");
+let calMsg="",fixMsg="";const cv=$("#pv canvas"),cx=cv.getContext("2d"),note=$("#pv span");
 const LINK=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];
 function draw(s){
  $("#on").classList.toggle("on",C.on);$("#on").setAttribute("aria-checked",C.on);
@@ -58,7 +59,8 @@ function draw(s){
  st.lastChild.textContent=!s.on?"Off":s.state==="err"?s.err:!run?(s.err||"Starting the camera…"):s.active?(s.hand?"On, I can see your hand with the "+(s.src==="web"?"webcam":"phone"):"On, looking for a hand"):(s.hand?"Off, I can see your hand. Show the on sign.":"Off, waiting for the on sign");
  const pc=C.target==="pc",ey=pc&&C.ptr==="eyes";$("#eyes").hidden=!ey;$("#gl").hidden=!ey;$("#gp").hidden=ey;$("#pr").hidden=!pc;$("#sp").hidden=ey;
  $("#cal").textContent=s.busy?"Stop":s.cal?"Again":"Calibrate";$("#cal").disabled=!run;
- $("#et").textContent=s.busy?"Look at the dots on the PC screen":!s.cal?"Not calibrated yet":!s.cal.fits?"Calibrate again: the phone or webcam setup changed":"Calibrated with "+(s.cal.phone&&s.cal.web?"both cameras"+(s.cal.ai?" and AI":""):s.cal.phone?"the phone only":"the webcam only"+(s.cal.ai?" and AI":""))+": about "+Math.round(s.cal.err[0]*100)+"% of the screen width and "+Math.round(s.cal.err[1]*100)+"% of its height off";
+ $("#fix").textContent=s.fixing?"Stop":"Start";$("#fix").disabled=!run||s.busy||!s.cal;$("#fs").textContent=fixMsg||(s.fixing?(s.fixed?s.fixed+" learned. ":"")+"On the PC: look at something. If the blue ring is off, put the mouse where you are looking and hold it still for a second.":"Look at something, and where the ring is off, show it with the mouse. It learns that spot at once.");
+ $("#et").textContent=s.busy?"Look at the dots on the PC screen":!s.cal?"Not calibrated yet":!s.cal.fits?"Calibrate again: the phone or webcam setup changed":"Calibrated with "+(s.cal.phone&&s.cal.web?"both cameras"+(s.cal.ai?" and AI":""):s.cal.phone?"the phone only":"the webcam only"+(s.cal.ai?" and AI":""))+": about "+Math.round(s.cal.err[0]*100)+"% of the screen width and "+Math.round(s.cal.err[1]*100)+"% of its height off"+(s.cal.n>1?", learned from "+s.cal.n+" calibrations":"");
  $("#es").textContent=calMsg||(!run?"Turn control on first.":!s.active&&!s.busy?"Show the on sign or press the button.":s.eyes==="phone+web"?"Both cameras see your eyes.":s.eyes==="web"?"The webcam sees your eyes, the phone doesn't. Tilt the phone until your face is in the picture below.":s.eyes==="phone"?"The phone sees your eyes."+(C.web?" The webcam doesn't yet.":""):"I can't see your eyes right now. Tilt the phone until your face is in the picture below.");
  $("#web").classList.toggle("on",C.web);$("#web").setAttribute("aria-checked",C.web);$("#wi").hidden=!(C.web&&s.webNeed);$("#ws").textContent=!C.web?"Off":s.webMsg||(/web/.test(s.eyes)?"Working"+(s.webInfo?", "+Math.round(s.webInfo.fps)+" pictures a second"+(s.webInfo.light<60?". The room is dark: more light on your face helps.":""):""):run?"Waiting for your face":"Used together with the phone camera");
  if(!run){cx.clearRect(0,0,cv.width,cv.height);note.textContent=!s.on?"Turn control on to see the camera here.":s.state==="err"?"No picture":"Starting…"}else note.textContent=""}
@@ -71,7 +73,8 @@ H.onframe=(v,h,f)=>{const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelR
  cx.fillStyle="#fff";h.p.forEach(p=>{cx.beginPath();cx.arc(x+p.x*w,y+p.y*hh,3*d,0,7);cx.fill()})};
 H.watch(draw);const upd=()=>draw(H.status());
 $("#on").onclick=()=>{H.set({on:!C.on});upd()};
-$("#cal").onclick=async()=>{if(H.status().busy)return H.stopCal();calMsg="";const p=H.calibrate();upd();try{await p;calMsg="Done. Look around on the PC screen to try it."}catch(e){calMsg=e.message}upd();setTimeout(()=>{calMsg="";upd()},9000)};
+$("#cal").onclick=async()=>{if(H.status().busy)return H.stopCal();calMsg="";const p=H.calibrate();upd();try{await p;const c=H.status().cal,z=e=>Math.round(Math.hypot(e[0]*1.78,e[1])*100);calMsg="Done"+(c&&c.was?": off by "+z(c.err)+"% of the screen height, last time "+z(c.was)+"%":"")+". Look around on the PC screen to try it."}catch(e){calMsg=e.message}upd();setTimeout(()=>{calMsg="";upd()},9000)};
+$("#fix").onclick=async()=>{fixMsg="";const p=H.correct();upd();try{await p}catch(e){fixMsg=e.message}upd();setTimeout(()=>{fixMsg="";upd()},9000)};
 $("#web").onclick=()=>{H.set({web:!C.web});upd()};$("#wi").onclick=()=>fetch("/api/x/handcontrol?act=webcam",{method:"POST"}).then(()=>{$("#ws").textContent="Installing…"});
 $("#swap").onclick=()=>{H.set({onSign:C.onSign==="vulcan"?"horns":"vulcan"});upd()};
 document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{const k=b.parentNode.dataset.k;H.set({[k]:k==="speed"?+b.dataset.v:b.dataset.v});upd()});
