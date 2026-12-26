@@ -1652,5 +1652,13 @@ $("#lyr").onclick=e=>{const p=e.target.closest("p[data-i]");if(p)seekLine(+p.dat
 $("#scn").addEventListener("click",e=>{const p=e.target.closest(".lst p");if(!p)return;e.stopPropagation();seekLine([...p.parentNode.children].indexOf(p),Math.max(0,[...p.children].indexOf(e.target.closest(".w"))))},true);   // Stage scrolling lyrics: tap a line to jump there
 syncUI();poll();setInterval(poll,700);requestAnimationFrame(frame);
 
+// ---- the meter: how smooth this phone really is, told to the PC every 4 s (ext/perflog.py, in memory only). Costs one subtraction per frame.
+(()=>{if(!/Android/.test(navigator.userAgent)&&!window.pdMeter)return;let d=[],w=[],l=0,t0=0,k="";const ch=new MessageChannel();let a=0;ch.port1.onmessage=()=>{w.push(performance.now()-a)};
+const id=()=>[curMode,curMode==="flow"?(body.dataset.calm?"clean":body.dataset.flow)+(app.classList.contains("lm")?"+lyrics":""):body.dataset.look].join(":");
+let gpu="";try{const g=document.createElement("canvas").getContext("webgl"),x=g.getExtension("WEBGL_debug_renderer_info");gpu=g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER);g.getExtension("WEBGL_lose_context").loseContext()}catch(e){}
+(function f(t){requestAnimationFrame(f);if(document.hidden){l=0;return}if(l)d.push(t-l);l=t;a=t;ch.port2.postMessage(0);const n=id();if(!t0||n!==k){k=n;t0=t;d=[];w=[];return}
+ if(t-t0<4000)return;const s=[...d].sort((x,y)=>x-y),v=[...w].sort((x,y)=>x-y),q=(z,p)=>Math.round((z[Math.min(z.length-1,z.length*p|0)]||0)*10)/10;let hc=0;try{const c=JSON.parse(localStorage.pdHand||"{}");hc=c.on?(c.active===false?1:2):0}catch(e){}
+ const o={v:k,fps:Math.round(1000*d.length/(t-t0)),p50:q(s,.5),p95:q(s,.95),max:q(s,1),main50:q(v,.5),main95:q(v,.95),eye:hc,lite:+lite,play:+playing,wh:innerWidth+"x"+innerHeight+"@"+devicePixelRatio.toFixed(2),cores:navigator.hardwareConcurrency,gpu,ua:(/Chrome\/\d+/.exec(navigator.userAgent)||[""])[0]};
+ t0=t;d=[];w=[];fetch("/api/x/perflog",{method:"POST",body:JSON.stringify(o)}).catch(()=>{})})(0)})();
 try{navigator.wakeLock.request("screen")}catch(e){}
 </script></body></html>
