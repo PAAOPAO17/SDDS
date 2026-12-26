@@ -963,6 +963,12 @@ body[data-calm="1"] #tc,body[data-calm="1"] #td{color:#ffffffc2}
 }
 /* the neighbours in the album slider */
 #fan i{cursor:pointer;transition:none;will-change:transform}#fan i.no{display:grid;align-items:center;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff1a;color:#ffffff8c;font-size:22px}#fan i.no svg{width:22px;height:22px;margin:0 9px;justify-self:end}#fan i.no:not(.r) svg{justify-self:start}.lm #fan{pointer-events:none}
+
+body[data-scene="1"] #scn.scroll:is(.sw,.lf) p.on{filter:none;background:radial-gradient(closest-side,#ff2e9340,#ff2e9300) 50% 50%/100% 100% no-repeat}body[data-scene="1"] #scn.scroll.lf p.on{background-image:radial-gradient(closest-side,#ffb27a2e,#ffb27a00)}
+body[data-look=aurora][data-scene="1"] #scn.scroll.ar p.on .w{animation:none;-webkit-mask-image:none;mask-image:none;background-size:auto}
+#scn.stars line{filter:none;stroke-width:2.4}
+#scn.kinetic .lt .w.hit{animation-name:kinF}@keyframes kinF{0%{opacity:0;transform:translateY(.5em) scale(.3) rotate(-14deg)}55%{opacity:1;transform:translateY(-.06em) scale(1.2)}100%{transform:none}}
+body:not(.lite) #stage.mrg #sin,body:not(.lite) #stage.mrg #hhx,body:not(.lite) #stage.mrg #viz{filter:none}body:not(.lite) #stage.lkin #sin{animation-name:lkinF}@keyframes lkinF{from{opacity:0;transform:scale(.92)}}
 </style></head><body data-m="flow">
 <div id="glow"></div><div id="shade"></div>
 <div id="app">
@@ -1231,11 +1237,12 @@ function marks(){const D=st.dur;let h="";if(D)for(let i=0;i<L.length;i++)if(run[
 const syl=x=>Math.max(1,(x.toLowerCase().replace(/[^a-z\u00c0-\u024f]/g,"").replace(/(?:[^aeiouy]es|ed|[^aeiouy]e)$/,"").match(/[aeiouy\u00c0-\u024f]+/g)||[]).length)+(/[,;:.!?]$/.test(x)?.6:0);   // syllables (+ a breath after punctuation): sung time follows syllables, not letters
 const timing=k=>{const w=L[k][1].trim().split(/\s+/).filter(Boolean),wt=(w.length?w:["♪"]).map(syl),tot=wt.reduce((a,b)=>a+b,0);let c=0;const r=wt.map(x=>(c+=x)/tot);r.n=tot;return r};
 let rateK=null,rateV=.32;const singRate=()=>{if(rateK===L)return rateV;const r=[];for(let i=0;i+1<L.length;i++){const g=L[i+1][0]-L[i][0],n=L[i][1].trim().split(/\s+/).filter(Boolean).reduce((a,x)=>a+syl(x),0);if(n>=3&&g>.8&&g<7)r.push(g/n)}r.sort((a,b)=>a-b);rateK=L;rateV=r.length>=4?Math.min(.7,Math.max(.16,r[r.length>>1]*.9)):.32;return rateV};   // seconds per syllable in this song (median of the tight lines): a line followed by a long gap is no longer stretched across it
-function setProg(spans,k,te){const wt=L[k][2];
-  if(wt&&wt.length===spans.length){const r=te-L[k][0];for(let j=0;j<spans.length;j++){const q=Math.round(Math.min(1,Math.max(0,(r-wt[j][0])/Math.max(.08,wt[j][1]-wt[j][0])))*25)/25;if(spans[j]._v!==q){spans[j]._v=q;spans[j].style.setProperty("--p",q)}}return}   // real word-by-word timing from the lyric source
+let paintW=true;const wp=(e,v)=>{e._v=v;if(paintW)e.style.setProperty("--p",v)};
+function setProg(spans,k,te){const wt=L[k][2];paintW=curMode!=="stage"||!SCENE||!!SCENE.ov;   // the stage's own scene draws the words itself
+  if(wt&&wt.length===spans.length){const r=te-L[k][0];for(let j=0;j<spans.length;j++){const q=Math.round(Math.min(1,Math.max(0,(r-wt[j][0])/Math.max(.08,wt[j][1]-wt[j][0])))*25)/25;if(spans[j]._v!==q)wp(spans[j],q)}return}   // real word-by-word timing from the lyric source
   const a=L[k][0],b=L[k+1]?L[k+1][0]:a+4,d=Math.min(Math.max(b-a-.15,.6),Math.max(.6,(W[k]||(W[k]=timing(k))).n*singRate()),7),f=Math.min(1,Math.max(0,(te-a)/d)),c=W[k]||(W[k]=timing(k));
   for(let j=0;j<spans.length&&j<c.length;j++){const lo=j?c[j-1]:0,s=Math.round(Math.min(1,Math.max(0,(f-lo)/(c[j]-lo)))*25)/25;   // 25 steps per word: smooth to the eye, 4x fewer text repaints
-    if(spans[j]._v!==s){spans[j]._v=s;spans[j].style.setProperty("--p",s)}}}
+    if(spans[j]._v!==s)wp(spans[j],s)}}
 async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=false;noLy=false;body.classList.remove("syn");vizOff=false;vizStart(tid);$("#peek").innerHTML="";$("#marks").innerHTML="";setMode("flow");
   box.innerHTML='<p class="nl">Finding lyrics…</p>';const my=tid;
   try{const d=await(await fetch(api+"lyrics")).json();if(my!==tid)return;key=d.key||key;syncUI();
@@ -1261,9 +1268,9 @@ SC.chat={line(k,cur){const s=scn();s.className="chat";const o=this.cur;if(o&&o._
   while(s.children.length>4)s.firstChild.remove();this.cur=b;
   b._t=setTimeout(()=>{b._t=0;b.innerHTML=b._h;b.classList.add("pop")},480)},
  prog(sp){const b=this.cur;if(!b||b._t)return;const t=b.children;for(let j=0;j<t.length&&j<sp.length;j++)if(t[j]._v!==sp[j]._v){t[j]._v=sp[j]._v;t[j].style.setProperty("--p",sp[j]._v)}}};
-SC.stars={line(k,cur){const s=scn();s.className="stars";s.innerHTML="";this.st=[];this.ln=[];if(!cur)return;
+SC.stars={line(k,cur){const s=scn(),W0=innerWidth*.98,H0=innerHeight*.6;s.className="stars";s.innerHTML="";this.st=[];this.ln=[];if(!cur)return;
   const w=cur[1].trim().split(/\s+/).filter(Boolean);if(!w.length)w.push("♪");const n=w.length;let h=(k+7)*2654435761>>>0;const r=()=>(h=(h*1664525+1013904223)>>>0)/4294967296;
-  let bg="";for(let i=0;i<46;i++)bg+=`<i class="bg" style="left:${r()*100}%;top:${r()*100}%;animation-delay:${r()*3}s"></i>`;
+  let bg="";for(let g=0;g<4;g++)bg+=`<i class="bg" style="left:0;top:0;background:none;animation-delay:${-r()*3}s;box-shadow:${Array.from({length:12},()=>`${(r()*W0).toFixed(0)}px ${(r()*H0).toFixed(0)}px 0 0 #fff`).join(",")}"></i>`;
   const P=w.map((x,j)=>({x:n===1?50:11+78*j/(n-1),y:(j%2?62:30)+r()*12}));
   let ln="";for(let j=1;j<n;j++)ln+=`<line x1="${P[j-1].x}" y1="${P[j-1].y}" x2="${P[j].x}" y2="${P[j].y}" pathLength="1" style="--p:0"/>`;
   s.innerHTML=bg+`<svg viewBox="0 0 100 100" preserveAspectRatio="none">${ln}</svg>`+w.map((x,j)=>`<div class="st in" style="left:${P[j].x}%;top:${P[j].y}%;--j:${j}"><i></i><span>${esc(x)}</span></div>`).join("");
@@ -1296,7 +1303,7 @@ const avg=sp=>{let t=0;for(const e of sp)t+=e._v||0;return sp.length?t/sp.length
 
 SC.kinetic={line(k,cur){mk(scn(),"kinetic",'<div class="bgd"><i class="gw"></i></div><div class="lt"></div>');lt(this,cur);this.gw=scn().querySelector(".gw");const n=(this.w||[]).length;this.t.style.setProperty("--k",n>11?.66:n>8?.8:n>5?.92:1);
   (this.w||[]).forEach((e,i)=>{const t=e.textContent.replace(/[^\p{L}\p{N}]/gu,""),c=i%4===1?"#ffe14d":i%5===2?"#ff4d6d":i%7===3?"#5bd0ff":"#fff";e.style.setProperty("--c",c);e.style.setProperty("--r",(hash(i*3+k)*7-3.5).toFixed(1)+"deg");e.style.setProperty("--z",(t.length>=7?1.28:t.length<=2?.7:1)*(.92+hash(i+k)*.2));if(i%7===3)e.classList.add("o")})},
- prog(sp){spP(this.w||[],sp);for(const e of this.w||[]){const v=e._v||0,h=e.classList.contains("hit");if(v>.03&&!h){e.classList.add("hit");const t=e.textContent.replace(/[^\p{L}\p{N}]/gu,"");if(t.length>=4&&this.gw){this.gw.textContent=t;this.gw.style.setProperty("--n",Math.max(3,t.length));this.gw.classList.remove("p");void this.gw.offsetWidth;this.gw.classList.add("p")}}else if(v<.004&&h)e.classList.remove("hit")}}};
+ prog(sp){const W=this.w||[];for(let j=0;j<W.length&&j<sp.length;j++)W[j]._v=sp[j]._v||0;for(const e of W){const v=e._v||0,h=e.classList.contains("hit");if(v>.03&&!h){e.classList.add("hit");const t=e.textContent.replace(/[^\p{L}\p{N}]/gu,"");if(t.length>=4&&this.gw){this.gw.textContent=t;this.gw.style.setProperty("--n",Math.max(3,t.length));this.gw.classList.remove("p");void this.gw.offsetWidth;this.gw.classList.add("p")}}else if(v<.004&&h)e.classList.remove("hit")}}};
 SC.ransom={pp:-1,line(k,cur){const W=innerWidth,H=innerHeight,s=scn(),P=["#f5c518","#ff5a4a","#3aa0ff","#2fd08c","#ff8fa3","#b78cff"],col=P[(k*5+(hash(k)*3|0))%P.length],nx=L[k+1],d=Math.min(9,Math.max(2,nx&&L[k]?nx[0]-L[k][0]:5)),ltr=k%2===0,y0=H*(.22+hash(k+1)*.56),y1=H*(.22+hash(k+2)*.56),A=H*.5,
    x0=ltr?-30:W+30,x1=ltr?W+30:-30,f=ltr?1:-1,path=`M${x0} ${y0|0} C${(W*(.5-.25*f))|0} ${(y0-A*(hash(k+4)-.2))|0} ${(W*(.5-.1*f))|0} ${(y1+A*(hash(k+5)-.4))|0} ${W/2|0} ${((y0+y1)/2)|0} S${(W*(.5+.3*f))|0} ${(y1-A*(hash(k+6)-.5))|0} ${x1} ${y1|0}`,
    POS=["left:6%;top:42%;translate:0 -50%;text-align:left","right:6%;top:52%;translate:0 -50%;text-align:right","left:50%;top:44%;translate:-50% -50%;text-align:center","left:7%;top:58%;translate:0 -50%;text-align:left","right:6%;top:42%;translate:0 -50%;text-align:right","left:50%;top:54%;translate:-50% -50%;text-align:center"];
@@ -1316,7 +1323,7 @@ const ovf=t=>{if(t.closest(".tz,.dz")){let a=1e9,b=-1e9,l=1e9,r=-1e9;for(const e
 const FS=(c,cfg)=>({line(k,cur){const W=innerWidth,H=innerHeight,s=scn(),nx=L[k+1],d=Math.min(9,Math.max(2,nx&&L[k]?nx[0]-L[k][0]:5));body.classList.add("fs");const kp=cfg.keep&&s.className==="fs "+c&&s.firstElementChild&&s.firstElementChild.classList.contains("bgd")&&s.lastElementChild&&s.lastElementChild.classList.contains("lt");s.className="fs "+c;
     if(kp)s.lastElementChild.innerHTML="";else s.innerHTML=(cfg.art?'<div class="bgd">'+cfg.art(k,W,H,d)+"</div>":"")+'<div class="lt"></div>';s.querySelectorAll(".tr path").forEach(p=>p.style.setProperty("--len",Math.ceil(p.getTotalLength())));
     lt(this,cur);if(cfg.intro&&this.ik!==k&&cur&&d>=2.4){this.ik=k;intro(s,cfg.intro)}this.k=k;this.d=d;this.s=s;cfg.set(this,k,(this.w||[]).length,W,H,this.w||[],this.t);if(cfg.fit!==0&&this.t.children.length){const fit=t=>{const f0=H*(cfg.max||.2),ov=n=>{t.style.fontSize=f0*.93**n+"px";return ovf(t)};let n=Math.min(30,this.fn||0);if(ov(n)){while(n<30&&ov(++n));}else{while(n>0&&!ov(n-1))n--}t.style.fontSize=f0*.93**n+"px";this.fn=n},tt=this.t;fit(tt);if(document.fonts&&document.fonts.status!=="loaded")document.fonts.ready.then(()=>{if(tt.isConnected&&tt.children.length)fit(tt)})}},
-  prog(sp){spP(this.w||[],sp);(this.w||[]).forEach((e,i)=>{const v=e._v||0,h=e.classList.contains("hit");if(v>.03&&!h){e.classList.add("hit");cfg.hit&&cfg.hit(this,e,i)}else if(v<.004&&h)e.classList.remove("hit")})}});
+  prog(sp){const W=this.w||[];for(let j=0;j<W.length&&j<sp.length;j++)W[j]._v=sp[j]._v||0;W.forEach((e,i)=>{const v=e._v||0,h=e.classList.contains("hit");if(v>.03&&!h){e.classList.add("hit");cfg.hit&&cfg.hit(this,e,i)}else if(v<.004&&h)e.classList.remove("hit")})}});
 const SZ=(a,v="vh")=>(t,n)=>t.style.fontSize=fsz(n,a)+v;
 SC.aurora=FS("au",{intro:"cv",art:()=>'<i class="f_cu" style="left:-8%"></i><i class="f_cu" style="left:30%;animation-delay:-3s;background:linear-gradient(90deg,#0000,color-mix(in srgb,var(--a2,#6e5bff) 66%,#0000) 40%,color-mix(in srgb,var(--a1,#3bffb0) 55%,#0000) 70%,#0000)"></i><i class="f_cu" style="left:62%;animation-delay:-6s"></i><i class="f_rg2"></i>',set:()=>0,max:.22});
 
@@ -1325,10 +1332,11 @@ SC.hh=FS("tp",{intro:"lb",art:(k)=>'<i class="f2_sm"></i><i class="f2_sm b" styl
   hit:(o,e)=>{hn(o,e);const g=o.gh,w=e.textContent.replace(/[^\p{L}\p{N}']/gu,"");if(g){g.textContent=w;g.style.setProperty("--n",Math.max(2,w.length));g.style.animation="none";void g.offsetWidth;g.style.animation=""}}});
 SC.hhdrill=FS("dl",{intro:"sc",art:(k)=>`<i class="f2_sc"></i><i class="f2_vg"></i><span class="f2_cm">CAM 0${k%9+1}</span>`,max:.16,set:(o,k,n,W,H,w)=>{w.forEach((e,i)=>e.dataset.id=`ID ${String(i+1).padStart(2,"0")} · ${90+(hash(i+k)*9|0)}%`)},hit:hn});
 
-SC.hhboom=FS("mp",{max:.2,art:()=>{const pc=["--a1","--a2"];return '<div class="mp_bd"></div><div class="mp_lcd"></div><div class="mp_tb"><span>SEQ 01 ▶ PLAY</span><span>♩=90.0 SWG 58%</span><span>SMP 12/16</span></div><div class="mp_wf">'+Array.from({length:110},(_,i)=>`<i${i%11===0?' class="c"':""} style="height:${14+hash(i*3+1)*86}%"></i>`).join("")+'<b class="mp_ph"></b></div><div class="mp_dk"><div class="mp_tt"></div><div class="mp_pd">'+'<i></i>'.repeat(8)+'</div><div class="mp_kn"><i style="--r:-50deg"></i><i style="--r:30deg"></i></div></div>'+Array.from({length:16},(_,i)=>`<i class="mp_ds" style="left:${hash(i+5)*100}%;top:${hash(i+60)*100}%;animation-delay:-${(hash(i)*2.6).toFixed(2)}s;animation-duration:${2+hash(i+2)*3}s"></i>`).join("")},
+SC.hhboom=FS("mp",{max:.2,art:()=>{const pc=["--a1","--a2"];return '<div class="mp_bd"></div><div class="mp_lcd"></div><div class="mp_tb"><span>SEQ 01 ▶ PLAY</span><span>♩=90.0 SWG 58%</span><span>SMP 12/16</span></div><div class="mp_wf">'+Array.from({length:110},(_,i)=>`<i${i%11===0?' class="c"':""} style="height:${14+hash(i*3+1)*86}%"></i>`).join("")+'<b class="mp_ph"></b></div><div class="mp_dk"><div class="mp_tt"></div><div class="mp_pd">'+'<i></i>'.repeat(8)+'</div><div class="mp_kn"><i style="--r:-50deg"></i><i style="--r:30deg"></i></div></div>'+Array.from({length:3},(_,j)=>`<i class="mp_ds" style="left:0;top:0;box-shadow:${Array.from({length:5},(_,i)=>`${(hash(i+j*5+5)*100).toFixed(1)}vw ${(hash(i+j*5+60)*100).toFixed(1)}vh 0 0 #fff`).join(",")};background:none;animation-delay:-${(hash(j)*2.6).toFixed(2)}s;animation-duration:${(2+hash(j+2)*3).toFixed(2)}s"></i>`).join("")},
  set:(o,k,n,W,H,w)=>{const t=o.t;if(t){t.classList.remove("sc");void t.offsetWidth;t.classList.add("sc")}},
  hit:(o,e,i)=>{hn(o,e);const pd=o.s.querySelectorAll(".mp_pd i");if(!pd.length)return;pd.forEach(x=>x.classList.remove("on"));const p=pd[(i*3+o.k)%8];p.style.setProperty("--pc",i%2?(bv("--a2")||"#5fd0ff"):(bv("--a1")||"#ffb347"));p.classList.add("on");setTimeout(()=>p.classList.remove("on"),260)}});
-{const _p=SC.hhboom.prog;SC.hhboom.prog=function(sp,te){_p.call(this,sp);const ph=this.s&&this.s.querySelector(".mp_ph");if(ph&&te!=null&&L[this.k]){const a0=L[this.k][0],g=Math.min(8,Math.max(1.2,L[this.k+1]?L[this.k+1][0]-a0:4));ph.style.left=(Math.min(1,Math.max(0,(te-a0)/g))*99.5).toFixed(1)+"%"}}}
+{const _p=SC.hhboom.prog,_l=SC.hhboom.line;SC.hhboom.line=function(k,cur){_l.call(this,k,cur);this.gl=null};
+ SC.hhboom.prog=function(sp,te){_p.call(this,sp);if(te==null||!L[this.k])return;if(!this.gl){const ph=this.s&&this.s.querySelector(".mp_ph");if(!ph)return;const a0=L[this.k][0],g=Math.min(8,Math.max(1.2,L[this.k+1]?L[this.k+1][0]-a0:4)),w=ph.parentNode.clientWidth*.995,x=t=>`translate3d(${(Math.min(1,Math.max(0,(t-a0)/g))*w).toFixed(1)}px,0,0)`;this.gl=new Glide(ph,(t,e)=>[{transform:x(t)},{transform:x(e)}]);this.gl.go(Math.min(te,a0+g-.05),a0+g)}this.gl.sync(te)}}
 const DOOD={
  under:(x,y,w,h)=>`M${x} ${(y+h*.9).toFixed(1)} Q${(x+w*.5).toFixed(1)} ${(y+h*.98).toFixed(1)} ${(x+w).toFixed(1)} ${(y+h*.88).toFixed(1)} M${(x+w*.08).toFixed(1)} ${(y+h*1.02).toFixed(1)} Q${(x+w*.55).toFixed(1)} ${(y+h*1.08).toFixed(1)} ${(x+w*.96).toFixed(1)} ${(y+h*.98).toFixed(1)}`,
  wave:(x,y,w,h)=>{let d=`M${x} ${y+h*.98}`;const n=Math.max(3,Math.round(w/(h*.7)));for(let i=0;i<n;i++)d+=` q${(w/n/4).toFixed(1)} ${(-h*.2).toFixed(1)} ${(w/n/2).toFixed(1)} 0 t${(w/n/2).toFixed(1)} 0`;return d},
@@ -1378,20 +1386,29 @@ SC.snow={line(k,cur){mk(scn(),"snow",'<div class="bgd">'+rep(26,i=>`<i class="fk
  prog(sp){spP(this.w||[],sp);const c=Math.round(avg(sp)*this.bb.length);if(c!==this.c){this.c=c;this.bb.forEach((b,i)=>b.classList.toggle("on",i<c))}}};
 SC.gold={line(k,cur){const s=scn();mk(s,"gold",'<div class="orn"><i></i><b>❖</b><i></i></div><div class="lt"></div><div class="orn"><i></i><b>❖</b><i></i></div>');
   const t=lt(this,cur);[...s.querySelectorAll(".orn"),t].forEach(e=>{e.classList.remove("go");void e.offsetWidth;e.classList.add("go")})},prog(sp){spP(this.w||[],sp)}};
+// a glide follows the song: started once per line, moved by the compositor, restarted only after a seek or a pause. Nothing is written per frame.
+class Glide{constructor(e,mk){this.e=e;this.mk=mk}
+ at(){const a=this.a;return a?this.t0+(+a.currentTime||0)/1000:0}
+ go(te,end){if(this.a)this.a.cancel();const d=Math.max(.05,end-te);this.t0=te;this.end=end;this.a=this.e.animate(this.mk(te,end),{duration:d*1000,fill:"both",easing:"linear"});if(!playing||scrub)this.a.pause()}
+ sync(te){const a=this.a;if(!a)return;if(te<this.end+.1&&Math.abs(this.at()-te)>.3||te<this.t0-.3){this.go(Math.min(te,this.end-.05),this.end);return}const r=a.playState;if((!playing||scrub)&&r==="running")a.pause();else if(playing&&!scrub&&r==="paused")a.play()}
+ off(){if(this.a)this.a.cancel();this.a=null}}
 // scrolling lyrics (Spotify, Classic, Poster, Aurora, Cinema, Retro wave, Handwritten, Newspaper, Chalkboard, Arcade, Blueprint): every line is on screen, the list glides up, nothing grows
 const scroller=(head,cls)=>({line(k,cur){const s=scn(),cn="scroll"+(cls?" "+cls:"");
-  if(s.className!==cn||this.L!==L||this.n!==L.length){this.L=L;this.n=L.length;s.className=cn;s.innerHTML=(head?head():"")+'<div class="'+(head?"vp":"vq")+'"><div class="lst">'+L.map(l=>`<p>${wordsHTML(l[1])}</p>`).join("")+'</div></div>';this.lst=s.querySelector(".lst");this.vp=this.lst.parentNode;this.ps=[...this.lst.children];this.k=-1;const mh=this.vp.clientHeight*.48,hs=this.ps.map(e=>e.offsetHeight);this.ps.forEach((e,i)=>{if(hs[i]>mh)e.style.fontSize=parseFloat(getComputedStyle(e).fontSize)*mh/hs[i]*.93+'px'});this.first=true}
+  if(s.className!==cn||this.L!==L||this.n!==L.length){this.L=L;this.n=L.length;s.className=cn;s.innerHTML=(head?head():"")+'<div class="'+(head?"vp":"vq")+'"><div class="lst">'+L.map(l=>`<p>${wordsHTML(l[1])}</p>`).join("")+'</div></div>';this.lst=s.querySelector(".lst");this.vp=this.lst.parentNode;this.ps=[...this.lst.children];this.k=-1;const mh=this.vp.clientHeight*.48,hs=this.ps.map(e=>e.offsetHeight);this.ps.forEach((e,i)=>{if(hs[i]>mh)e.style.fontSize=parseFloat(getComputedStyle(e).fontSize)*mh/hs[i]*.93+'px'});this.first=true;this.gl=null}
   const o=this.ps[this.k];if(o&&this.k!==k){o.classList.remove("on");[...o.children].forEach(w=>{w.style.setProperty("--p",0);w._v=null})}
   this.k=k;const e=this.ps[k];this.w=e?[...e.children]:[];if(e)e.classList.add("on");
-  // smooth scroll: no CSS jump per line. The list drifts from this line's spot to the next line's spot as the line is sung, and the view eases toward that target every frame (also glides after a seek)
+  // smooth scroll: no jump per line. The list drifts from this line's spot to the next line's spot while the line is sung (and slides over in .45 s after a seek)
   const ch=this.vp.clientHeight,yo=i=>{const q=this.ps[i];return q?Math.min(Math.max(q.offsetTop-ch*.3,q.offsetTop+q.offsetHeight-ch*.74),q.offsetTop-ch*.24):0};
-  this.y0=yo(k);this.y1=this.ps[k+1]?yo(k+1):this.y0;this.lst.style.transition="none";if(this.first||this.cy==null){this.first=false;this.cy=this.y0;this.lst.style.transform=`translate3d(0,${-this.cy}px,0)`}
+  const now=playing?est+(performance.now()-tEst)/1000:est,te=now+lead()+offAt(now),a0=L[k]?L[k][0]:0,gp=Math.min(7,Math.max(1.2,L[k+1]?L[k+1][0]-a0:4)),was=this.gl&&this.gl.a?this.pos(this.gl.at()):null;
+  this.y0=yo(k);this.y1=this.ps[k+1]?yo(k+1):this.y0;this.a0=a0;this.gp=gp;this.lst.style.transition="none";if(this.first||was==null||!playing){this.first=false;this.from=null}else this.from=was;
+  this.cy=this.from==null?this.y0:this.from;if(!this.gl)this.gl=new Glide(this.lst,(t,end)=>{const tr=y=>({transform:`translate3d(0,${(-y).toFixed(2)}px,0)`}),y=t=>this.y0+(this.y1-this.y0)*Math.min(1,Math.max(0,(t-this.a0)/this.gp)),d=end-t,s=Math.min(.45,d*.6);
+    const f=this.from==null?y(t):this.from;this.kt=t;this.ks=s;this.kf=f;this.yt=y;this.from=null;return[{...tr(f),easing:"cubic-bezier(.3,.6,.4,1)"},{...tr(y(t+s)),offset:s/d},tr(this.y1)]});
+  this.gl.go(Math.min(te,a0+gp-.05),a0+gp);
   // only the lines in and near the view are drawn: every sung word used to make the phone redraw the whole song
   const ps=this.ps,lo=Math.min(this.cy,this.y0,this.y1)-ch*.6,hi=Math.max(this.cy,this.y0,this.y1)+ch*1.6,tp=ps.map(q=>q.offsetTop);
   ps.forEach((q,i)=>{const h=tp[i]>hi||(i+1<ps.length?tp[i+1]:1e9)<lo;if(q._h!==h){q._h=h;q.style.visibility=h?"hidden":""}})},
- prog(sp,te){spP(this.w||[],sp);if(!this.lst||this.y0==null)return;const now=performance.now(),dt=Math.min(.1,(now-(this.pt||now))/1000);this.pt=now;
-  const a0=L[this.k]?L[this.k][0]:0,gp=Math.min(7,Math.max(1.2,L[this.k+1]?L[this.k+1][0]-a0:4)),f=te==null?Math.min(1,Math.max(0,avg(sp))):Math.min(1,Math.max(0,(te-a0)/gp)),t=this.y0+(this.y1-this.y0)*f,d=t-this.cy;   // steady drift over the whole gap to the next line (constant speed, no per-line catch-up)
-  if(Math.abs(d)>.2){this.cy+=d*Math.min(1,dt*4);this.lst.style.transform=`translate3d(0,${-this.cy.toFixed(2)}px,0)`}}});
+ pos(t){const g=t-this.kt;return g<this.ks?this.kf+(this.yt(this.kt+this.ks)-this.kf)*g/this.ks:this.yt(t)},
+ prog(sp,te){spP(this.w||[],sp);const g=this.gl;if(!g||te==null)return;const n=te-g.at();if(Math.abs(n)>.3&&g.a&&playing&&!scrub)this.from=this.pos(g.at());g.sync(te)}});
 document.fonts&&(document.fonts.onloadingdone=()=>{if(SCENE&&SCENE.n!=null&&curMode!=="flow"){SCENE.n=-1;fillStage()}});
 let rsT=0;addEventListener("resize",()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(SCENE&&SCENE.n!=null&&curMode!=="flow"&&curMode!=="viz"){SCENE.n=-1;fillStage()}},200)});   // the phone was turned: measure the lines again
 ["spotify","classic","ransom"].forEach(n=>SC[n]=scroller());   // ransom = the original dark-room chips (the paper-collage version was dropped)
@@ -1427,8 +1444,8 @@ SC.vinyl=SCR("vy",()=>'<div class="bgd"><div class="vy_dk"><i class="vy_lb"></i>
     g.addColorStop(0,`hsla(${hu},100%,68%,${(a*1.25).toFixed(3)})`);g.addColorStop(.35,`hsla(${hu+22},95%,56%,${(a*.8).toFixed(3)})`);g.addColorStop(.75,`hsla(${(hu+95)%360},85%,52%,${(a*.35).toFixed(3)})`);g.addColorStop(1,"hsla(280,80%,50%,0)");
     x.fillStyle=g;x.fillRect(i,base-hg,1.5,hg)}});
   const r=rf.getContext("2d"),W=cvs[0].width,Hh=cvs[0].height,rh=rf.height;r.clearRect(0,0,rf.width,rh);r.save();r.translate(0,rh);r.scale(1,-1);cvs.forEach(c=>r.drawImage(c,0,Hh-rh,W,rh,0,0,rf.width,rh));r.restore()};
- SC.aurora=SCR("ar",()=>`<div class="bgd"><i class="ar_st" style="box-shadow:${stars(46,3)}"></i><canvas class="ar_cu a" width="360" height="108"></canvas><canvas class="ar_cu b" width="360" height="108"></canvas><canvas class="ar_cu c" width="360" height="108"></canvas><i class="ar_ss"></i><svg class="ar_mt" viewBox="0 0 100 17" preserveAspectRatio="none"><path d="M0 17V9L6 5 11 8 18 2 26 9 33 6 41 11 49 4 57 9 64 3 72 8 80 5 88 10 94 6 100 9V17Z" fill="#0b2033"/><path d="M0 17V13L9 8 16 12 25 7 35 13 46 9 58 14 68 8 79 12 90 7 100 12V17Z" fill="#040b13"/></svg><div class="ar_lk"><canvas class="ar_rf" width="360" height="52"></canvas></div>${pines("l")}${pines("r")}<svg class="ar_cb" viewBox="0 0 30 24"><path d="M22 2h3v8h-3z" fill="#05090d"/><path d="M0 11L15 0 30 11Z" fill="#05090d"/><rect x="3" y="10" width="24" height="14" fill="#0a1118"/><rect x="11" y="14" width="6" height="6" fill="#ffcf6b"/></svg><i class="ar_sm"></i><div class="ar_sc"></div><div class="ar_hd">KP 5 · AURORA BOREALIS · 69.6°N · TROMSØ</div></div>`,
-  {set:()=>{const s=scn(),cv=[...s.querySelectorAll(".ar_cu")],rf=s.querySelector(".ar_rf");if(cv.length&&rf&&!cv[0]._d){cv[0]._d=1;paint(cv,rf)}return null}})}
+ const _pa=(cv,rf)=>{paint(cv,rf);const x=cv[1].getContext("2d");x.drawImage(cv[2],0,0);cv[2].style.display="none"};SC.aurora=SCR("ar",()=>`<div class="bgd"><i class="ar_st" style="box-shadow:${stars(46,3)}"></i><canvas class="ar_cu a" width="360" height="108"></canvas><canvas class="ar_cu b" width="360" height="108"></canvas><canvas class="ar_cu c" width="360" height="108"></canvas><i class="ar_ss"></i><svg class="ar_mt" viewBox="0 0 100 17" preserveAspectRatio="none"><path d="M0 17V9L6 5 11 8 18 2 26 9 33 6 41 11 49 4 57 9 64 3 72 8 80 5 88 10 94 6 100 9V17Z" fill="#0b2033"/><path d="M0 17V13L9 8 16 12 25 7 35 13 46 9 58 14 68 8 79 12 90 7 100 12V17Z" fill="#040b13"/></svg><div class="ar_lk"><canvas class="ar_rf" width="360" height="52"></canvas></div>${pines("l")}${pines("r")}<svg class="ar_cb" viewBox="0 0 30 24"><path d="M22 2h3v8h-3z" fill="#05090d"/><path d="M0 11L15 0 30 11Z" fill="#05090d"/><rect x="3" y="10" width="24" height="14" fill="#0a1118"/><rect x="11" y="14" width="6" height="6" fill="#ffcf6b"/></svg><i class="ar_sm"></i><div class="ar_sc"></div><div class="ar_hd">KP 5 · AURORA BOREALIS · 69.6°N · TROMSØ</div></div>`,
+  {set:()=>{const s=scn(),cv=[...s.querySelectorAll(".ar_cu")],rf=s.querySelector(".ar_rf");if(cv.length&&rf&&!cv[0]._d){cv[0]._d=1;_pa(cv,rf)}return null}})}
 SC.lofi=SCR("lf",()=>{const c=["var(--a1,#7aa7ff)","var(--a2,#ff6db0)","#ffb86b","#8fd3ff"];return '<div class="bgd">'+rep(12,i=>`<i class="lf_bk" style="left:${(hash(i)*96).toFixed(1)}%;top:${(28+hash(i+30)*42).toFixed(1)}%;width:${(5+hash(i+9)*7).toFixed(1)}vh;height:${(5+hash(i+9)*7).toFixed(1)}vh;--c:${c[i%4]};--d:${(3+hash(i+4)*4).toFixed(1)}s;--l:-${(hash(i+6)*5).toFixed(1)}s"></i>`)+'<i class="lf_fg"></i>'+rep(10,i=>`<i class="lf_dr" style="left:${(4+hash(i+70)*92).toFixed(1)}%;--d:${(4.5+hash(i+3)*5).toFixed(1)}s;--l:-${(hash(i+8)*9).toFixed(1)}s"></i>`)+'<i class="lf_fr"></i><i class="lf_sl"></i><i class="lf_mg"><b></b><b></b></i><i class="lf_pl"></i><div class="lf_tg"><b></b>LOFI RADIO · BEATS TO RELAX TO</div><div class="lf_ck"></div></div>'},
  {set:()=>{const c=scn().querySelector(".lf_ck");if(c)c.textContent=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});return null}});
 SC.synth=SCR("sw",()=>`<div class="bgd"><i class="sw_st" style="box-shadow:${stars(34,7)}"></i><i class="sw_sn"></i><svg class="sw_mt" viewBox="0 0 100 19" preserveAspectRatio="none"><path d="M0 19V14L8 8 14 13 22 4 31 12 36 9 44 15 52 15 58 10 66 14 75 6 84 13 91 9 100 14V19Z" fill="#150440" stroke="#ff3df2" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg><div class="sw_fl"><i class="sw_gd"></i></div><i class="sw_hz"></i><i class="sw_dk"></i><span class="sw_tx">▶ PLAY · SP</span></div>`,
@@ -1487,10 +1504,13 @@ const vySync=d=>{const m=$("#vdisc .vy_dk");if(!m||!d||m===d)return;try{const a=
  setInterval(()=>{if(on&&armed&&performance.now()-lm>4000)end({pointerId:id})},1000)})();   // a lost pointerup must never leave the clock frozen
 
 // Melodic: three playheads sweep the roll a third of a turn apart. The bright one follows the lyric line; the two echoes carry on from line to line (and fade out in a long gap), so it never looks like a single line starting over.
-{const _p=SC.hhmel.prog;SC.hhmel.prog=function(sp,te){_p.call(this,sp);const s=this.s;if(!s||te==null||!L[this.k])return;const ph=s.querySelectorAll(".pk_ph");if(ph.length<3)return;
-  const a0=L[this.k][0],g=Math.min(8,Math.max(1.2,L[this.k+1]?L[this.k+1][0]-a0:4)),q=(te-a0)/g,ke=innerHeight*.07,w=innerWidth-ke,fd=x=>Math.max(0,Math.min(1,x/.07,(1-x)/.07));
-  this.go=(this.go||0)+((q<=1.05?1:0)-(this.go||0))*.08;   // echoes ease in / out (no popping)
-  ph.forEach((e,i)=>{const x=i?(((q+i/3)%1)+1)%1:Math.min(1,Math.max(0,q));e.style.transform=`translate3d(${(ke+x*w).toFixed(1)}px,0,0)`;e.style.opacity=((i?[0,.75,.5][i]*this.go:1)*fd(x)).toFixed(2)})}}
+{const _p=SC.hhmel.prog,_l=SC.hhmel.line;SC.hhmel.line=function(k,cur){_l.call(this,k,cur);this.gk=-1};
+ SC.hhmel.prog=function(sp,te){_p.call(this,sp);const s=this.s;if(!s||te==null||!L[this.k])return;
+  if(this.gk!==this.k){this.gk=this.k;const ph=s.querySelectorAll(".pk_ph");if(ph.length<3)return;const a0=L[this.k][0],g=Math.min(8,Math.max(1.2,L[this.k+1]?L[this.k+1][0]-a0:4)),ke=innerHeight*.07,w=innerWidth-ke,fd=x=>Math.max(0,Math.min(1,x/.07,(1-x)/.07));
+   if(this.gs)this.gs.forEach(x=>x.off());this.gs=[...ph].map((e,i)=>{const o=[1,.75,.5][i],F=(x)=>({transform:`translate3d(${(ke+x*w).toFixed(1)}px,0,0)`,opacity:(o*fd(x)).toFixed(2)});
+    return new Glide(e,(t,end)=>{const q0=(t-a0)/g,q1=1,X=q=>i?((q+i/3)%1+1)%1:Math.min(1,Math.max(0,q)),cut=i?1-i/3:9,K=[],at=(q,x)=>K.push({...F(x),offset:Math.min(1,Math.max(0,(q-q0)/(q1-q0)))}),edge=(a,b)=>{for(const m of[.07,.93]){const q=m-i/3+(b>cut?1:0);if(i?q>a&&q<b:m>a&&m<b)at(i?q:m,m)}};
+      at(q0,X(q0));if(q0<cut&&cut<q1){edge(q0,cut);at(cut,1);at(cut,0);edge(cut+1e-6,q1)}else edge(q0,q1);at(q1,i?((1+i/3)%1):1);return K})});this.gs.forEach(x=>x.go(Math.min(te,a0+g-.05),a0+g))}
+  this.gs&&this.gs.forEach(x=>x.sync(te))}}
 
 // Melodic: the piano roll (keys, rows, playheads) stays on screen from line to line; only the words are rebuilt. (Rebuilding ~100 elements and their shadows on every line made the phone stutter when a new line came in.)
 let pkKeep=0;
@@ -1593,7 +1613,7 @@ function hhTick(te,beat){const k=body.dataset.look,E2=hhFxEl,sin=$("#sin"),b=Mat
   if(k==="hhold"&&E2.spk){const sc="scale("+(1+b*.14).toFixed(3)+")";for(const e of document.querySelectorAll("#hhx .spk")){e.style.transform=sc;e.style.setProperty("--o",(b*.9).toFixed(2))}}}   // boombox speakers thump
 const put=(e,k,v)=>{const c=e._c||(e._c={});if(c[k]!==v){c[k]=v;e.style[k]=v}};
 let onK="",onS={};const onScreen=()=>{const k=curMode+body.dataset.look+body.dataset.scene+lite;if(k!==onK){onK=k;const f=e=>getComputedStyle(e).display!=="none";onS={bars:f($("#sbars")),grp:f(E.sgrp),sg:f(E.sgrp)&&f(E.sg),glow:f(E.sglow)}}return onS};
-function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN++;
+let wT=0;function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN++;
   const now=performance.now();
   if(!lite&&lastF&&playing&&!document.hidden){const d=now-lastF;slow=d>45?Math.min(slow+1,90):Math.max(slow-1,0);if(slow>=60){liteA=1;setLite();try{localStorage.pdLite=1}catch(e){}}}lastF=now;
   const t=playing&&!scrub?est+(now-tEst)/1000:est,te=t+lead()+offAt(t)+(curMode==='stage'&&body.dataset.look in ADV?ADV[body.dataset.look]:0);
@@ -1603,7 +1623,7 @@ function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN+
   if(L.length){let k=act<0?-1:act;while(k+1<L.length&&L[k+1][0]<=te)k++;while(k>=0&&L[k][0]>te)k--;
     if(k!==act)lineChange(k);
     const m=modeFor(k,te);if(m!==curMode)setMode(m);
-    if(k>=0&&(fN&1||!body.dataset.calm||curMode!=="flow")){const el=curMode!=="flow"?E.sc:body.dataset.flow==="cine"?$("#cc"):E.lyr.offsetParent?E.lyr.children[k]:$("#pkl");if(el){setProg(el.children,k,te);if(SCENE&&curMode!=="flow")SCENE.prog(el.children,te)}}}
+    if(k>=0&&(curMode!=="flow"?now-wT>=(lite?46:30)&&(wT=now,1):fN&1||!body.dataset.calm)){const el=curMode!=="flow"?E.sc:body.dataset.flow==="cine"?$("#cc"):E.lyr.offsetParent?E.lyr.children[k]:$("#pkl");if(el){setProg(el.children,k,te);if(SCENE&&curMode!=="flow")SCENE.prog(el.children,te)}}}
   if(curMode==="viz")drawViz(te,now);
   // music-reactive visuals (real loudness from the PC when available, a soft pulse otherwise)
   const live=now-lvSeen<3000;beat*=.92;if(/^(hh|opm)/.test(body.dataset.look)){let f=$("#hhf");if(!f){f=document.createElement("div");f.id="hhf";$("#stage").prepend(f)}put(f,"opacity",(Math.min(1,beat)*.22).toFixed(2));if(!lite)hhTick(te,beat)}else if(hhK){hhK="";$("#sin").style.transform=""}lvS+=((live?Math.min(1,lvRaw*3.2):.22+.14*Math.sin(te*3.1))-lvS)*.3;
