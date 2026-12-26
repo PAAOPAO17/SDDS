@@ -90,7 +90,7 @@ using System.Windows.Forms;
 public class OverlayForm : Form {
     protected override bool ShowWithoutActivation { get { return true; } }
     protected override CreateParams CreateParams {
-        get { CreateParams p = base.CreateParams; p.ExStyle |= 0x80 | 0x08000000 | 0x20;   // tool window, never takes focus, mouse clicks pass straight through return p; }
+        get { CreateParams p = base.CreateParams; p.ExStyle |= 0x80 | 0x08000000 | 0x20; return p; }   // tool window, never takes focus, mouse clicks pass straight through
     }
 }
 "@
