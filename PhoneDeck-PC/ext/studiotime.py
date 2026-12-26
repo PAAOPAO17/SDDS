@@ -10,7 +10,12 @@ from tkinter import messagebox
 for n in ("showerror", "showinfo", "showwarning", "askyesno"): setattr(messagebox, n, lambda *a, **k: False)
 import paths; paths.studio_login_init = lambda: None
 sp = importlib.util.spec_from_file_location("studio", file_); studio = importlib.util.module_from_spec(sp); sys.modules["studio"] = studio; sp.loader.exec_module(studio)
-res["import"] = round((T() - t0) * 1000); slow = []
+
+if len(sys.argv) > 4:      # what would the one-window rule do right now? (it only says so)
+    import ctypes; u = ctypes.windll.user32; L = []
+    for n in ("PostMessageW", "ShowWindow", "SetForegroundWindow"): setattr(u, n, (lambda n: lambda *a: L.append([n, getattr(a[0], "value", a[0])]))(n))
+    print(json.dumps({"one": studio.one_window(), "did": L})); sys.stdout.flush(); os._exit(0)
+studio.one_window = lambda: False; res["import"] = round((T() - t0) * 1000); slow = []
 o = tk.CallWrapper.__call__
 def cw(self, *a):
     t = T()
@@ -48,7 +53,7 @@ def handle(h, method):
     from paths import ROOT
     q = parse_qs(urlparse(h.path).query); f = q.get("f", [""])[0]
     p = ROOT / "cache" / f if re.fullmatch(r"[\w-]+\.py", f) else ROOT / "studio.py"
-    a = [sys.executable.replace("pythonw", "python"), "-c", RUN, str(ROOT), str(p)] + ([str(float(q["w"][0]))] if "w" in q else [])
+    a = [sys.executable.replace("pythonw", "python"), "-c", RUN, str(ROOT), str(p)] + ([str(float(q["w"][0]))] if "w" in q else []) + (["0", "x"] if "one" in q else [])
     try:
         r = subprocess.run(a, capture_output=True, timeout=75, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)); out = r.stdout.decode("utf-8", "replace").strip()
         h.send(out if out.startswith("{") else json.dumps({"out": out[-1500:], "err": r.stderr.decode("utf-8", "replace")[-2500:]}))
