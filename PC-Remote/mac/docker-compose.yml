@@ -1,0 +1,14 @@
+services:
+  pc-remote:
+    build: .
+    container_name: pc-remote
+    restart: always
+    ports:
+      - "127.0.0.1:8765:8080"                  # only this Mac (and Tailscale) can reach it
+    volumes:
+      - ${HOME}/.pc-remote/trigger:/trigger    # shared folder with the Mac helper
+      - creds:/data                            # keeps your PIN, fingerprints and notification settings
+    environment:
+      SHUTDOWN_CMD: "touch /trigger/shutdown"
+volumes:
+  creds:
