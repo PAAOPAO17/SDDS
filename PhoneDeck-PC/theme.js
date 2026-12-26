@@ -244,6 +244,8 @@ window.pdSongs=(function(){var G=function(k,d){try{return JSON.parse(localStorag
 var D=G("pdSeq",0),C=G("pdCov",0),seen=0,got="",backAt=0;if(!D||!Array.isArray(D.h)||!Array.isArray(D.n))D={h:[],n:[],t:0};if(!Array.isArray(C))C=[];
 var next=function(k){var x=D.n.find(function(p){return p[0]===k});return x?x[1]:""},learn=function(a,b){if(a!==b)D.n=[[a,b]].concat(D.n.filter(function(p){return p[0]!==a})).slice(0,300)};
 var tell=function(dir){document.dispatchEvent(new CustomEvent("pdsongs",{detail:dir}))};
+var U={key:""},qK="",qT=0;      // the player's real queue, when the browser extension sends it (ext/upnext.py)
+function queue(k,now){if(k!==qK){qK=k;qT=0}if(now-qT<(U.key===k?2500:600))return;qT=now;fetch("/api/x/upnext",{cache:"no-store"}).then(function(r){return r.ok?r.json():{key:""}}).then(function(j){var o=JSON.stringify(U);U=j&&j.key?j:{key:""};if(JSON.stringify(U)!==o)tell(0)}).catch(function(){})}
 function cover(s,k){var id=k+":"+s.artv;if(!s.art||got===id)return;got=id;var im=new Image();im.onload=function(){try{var c=document.createElement("canvas"),z=Math.min(im.width,im.height);c.width=c.height=200;c.getContext("2d").drawImage(im,(im.width-z)/2,(im.height-z)/2,z,z,0,0,200,200);
   C=[{k:k,i:c.toDataURL("image/jpeg",.76)}].concat(G("pdCov",[]).filter(function(x){return x.k!==k})).slice(0,40);P("pdCov",C);tell(0)}catch(e){}};im.src="/api/music/art?k="+s.id+"&v="+s.artv}
 return{see:function(s){if(!s||!s.active)return;var k=s.key||s.id,now=Date.now(),a=D.h[D.h.length-1],dir=0;if(!k)return;
@@ -253,9 +255,12 @@ return{see:function(s){if(!s||!s.active)return;var k=s.key||s.id,now=Date.now(),
     else{if(a){learn(a,k);dir=1}D.h.push(k)}
     D.h=D.h.slice(-30);D.t=now;seen=now;backAt=0;P("pdSeq",D);tell(dir)}
   else{D.t=now;if(now-seen>5000){seen=now;P("pdSeq",D)}}
-  cover(s,k)},
+  cover(s,k);queue(k,now)},
  back:function(){backAt=Date.now()},
- around:function(k){var i=D.h.lastIndexOf(k),f=function(x){var c=x&&C.find(function(y){return y.k===x});return c?c.i:""};return[f(i>0?D.h[i-1]:""),f(next(k))]}}})();
+ // [before, next, the one after that]: picture (or "") and names
+ around:function(k){var i=D.h.lastIndexOf(k),f=function(x){var c=x&&C.find(function(y){return y.k===x});return{img:c?c.i:"",t:"",a:""}},g=function(x){return x?{img:x.img?"/api/x/upnext?art="+x.id:"",t:x.t,a:x.a}:{img:"",t:"",a:""}};
+  if(U.key===k){var p=g(U.prev);return[p.img?p:f(i>0?D.h[i-1]:""),g(U.next[0]),g(U.next[1])]}
+  return[f(i>0?D.h[i-1]:""),f(next(k)),f(next(next(k)))]}}})();
 // Hand control (pages/handcontrol.js): loaded on every page while it is switched on in Hand control. Its own page loads it by itself.
 (function(){try{if(location.pathname!=="/x/handcontrol"&&JSON.parse(localStorage.pdHand||"{}").on){var s=document.createElement("script");s.src="/x/handcontrol.js";document.head.append(s)}}catch(e){}})();
  
