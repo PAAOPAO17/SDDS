@@ -56,13 +56,17 @@ function visible(b){const a=b.action||{};if(b.feature&&!featureOn(b.feature))ret
   return !(a.type==="audio"&&!featureOn("audio"))}
 function rows2(){const g=$("#grid");if(innerWidth<innerHeight)return void g.style.removeProperty("--rh");g.style.setProperty("--rh",Math.max(84,Math.floor((g.clientHeight-12)/2))+"px")}
 addEventListener("resize",rows2);new ResizeObserver(rows2).observe($("#grid"));
+let drawn="";
 function render(){
+  const sig=JSON.stringify([page,cfg.columns,vstyle(),!!window.PDVolume,phoneAudioOn(),cfg.buttons.filter(visible)]);   // nothing on the page changed (settings or features just loaded): keep the buttons, do not rebuild and animate them again
+  if(sig===drawn)return rows2();
   const pages=[...new Set(cfg.buttons.filter(visible).map(b=>b.page||"Main"))];if(!pages.includes(page))page=pages[0];PGS=pages;
   const tabs=$("#tabs");tabs.innerHTML="";
   if(pages.length>1)pages.forEach(p=>{const b=document.createElement("button");b.textContent=p;b.className=p===page?"on":"";b.onclick=()=>{page=p;render()};tabs.append(b)});
   const vb=$("#volbar"),knob=vstyle()==="knob";kc&&kc.destroy();kc=null;
   vb.style.display=page==="Controls"&&window.PDVolume&&!knob?"block":"none";   // system volume on the Controls page: a slider strip, or a knob tile in the grid
   if(window.PDVolume&&!vb.firstChild)PDVolume.mount(vb,{style:"slider",wide:true,size:1.2,switchable:true,onSwitch:()=>{vstyle("knob");render()}});
+  drawn=JSON.stringify([page,cfg.columns,vstyle(),!!window.PDVolume,phoneAudioOn(),cfg.buttons.filter(visible)]);
   const g=$("#grid"),cols=Math.min(cfg.columns||4,4);   // at most 4 across; 2 rows fit the screen, more rows sit below and scroll
   rows2();
   g.style.gridTemplateColumns=`repeat(${cols},1fr)`;g.innerHTML="";
@@ -70,7 +74,7 @@ function render(){
     const k=document.createElement("button");k.className="key"+(b.lock?" lk":"");k.style.setProperty("--i",i);const c=b.color||"#374151";
     k.style.setProperty("--c",c);
     k.innerHTML=`<span class="ic">${b.icon||"⬛"}</span><span class="lb"></span>`;
-    if(b.img){const im=document.createElement("img");im.className="ic-img";im.alt="";const old=k.firstChild;   // image failed to load (PC busy / link not ready): retry once, then show the emoji again instead of a broken picture
+    if(b.img){const im=document.createElement("img");im.className="ic-img";im.alt="";im.decoding="async";const old=k.firstChild;   // image failed to load (PC busy / link not ready): retry once, then show the emoji again instead of a broken picture
 im.onerror=()=>{if(!im.r){im.r=1;setTimeout(()=>{im.src=b.img+"?r="+Date.now()},1500)}else if(im.parentNode)im.replaceWith(old)};im.src=b.img;k.replaceChild(im,old)}k.querySelector(".lb").textContent=b.label+(b.action.type==="audio"&&phoneAudioOn()?" · on":"");
     k.onclick=async()=>{if(b.lock&&!(await PD.auth(b.label)))return;if(b.action.type==="audio")return togglePhoneAudio();if(b.action.type==="open")return go(b.action.target);if(b.action.type==="pc")return go("/x/monitor?m=0");
       fetch("/api/press",{method:"POST",body:JSON.stringify({id:b.id})})};
@@ -88,7 +92,7 @@ let mid="";
 async function mpoll(){try{const s=await(await fetch("/api/music/now")).json(),m=$("#mini");
   if(!s.active||s.error||!featureOn("music")){m.classList.remove("on");return}m.classList.add("on");
   $("#mti").textContent=s.title;$("#mar").textContent=s.artist;
-  document.querySelector('[data-c=toggle]').innerHTML=s.playing?ICON.pause:ICON.play;
+  const tg=document.querySelector('[data-c=toggle]');if(tg._p!==s.playing){tg._p=s.playing;tg.innerHTML=s.playing?ICON.pause:ICON.play}
   const ak=s.art?s.id+":"+s.artv:"";if(ak!==mid){mid=ak;$("#mc").style.backgroundImage=ak?`url(/api/music/art?k=${s.id}&v=${s.artv})`:"none"}}catch(e){}}
 fetch("/api/widgets").then(r=>r.json()).then(w=>{const s=w.idle_seconds|0;if(!s)return;let t;const rs=()=>{clearTimeout(t);t=setTimeout(()=>{if(featureOn("idle"))go("/idle");else rs()},s*1000)};["touchstart","click"].forEach(e=>addEventListener(e,rs));rs()}).catch(()=>{});
 poll();setInterval(()=>{if(!document.hidden)poll()},2000);mpoll();setInterval(()=>{if(!document.hidden)mpoll()},2500);

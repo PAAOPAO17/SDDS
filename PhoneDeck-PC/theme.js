@@ -167,12 +167,13 @@ let ver=null;
 async function pull(){try{const s=await(await fetch("/api/settings")).json();if(s.error)return;
   Object.assign(S,s);["theme","accent","artAccent","lyricStyle","stageLook","lyricLead","haptics","hapticMs","wallpaper","wallDim","wallBlur"].forEach(k=>cache(k,S[k]));vars();native();loadFeat();
   document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}))}catch(e){}}
-async function poll(){try{const v=await(await fetch("/api/sync")).json();
+let pT=0;
+async function poll(){if(pT&&Date.now()-pT<6000)return;pT=Date.now();try{const v=await(await fetch("/api/sync")).json();
   if(!ver)pull();
   else{if(v.settings!==ver.settings)pull();
     if(v.assets!==ver.assets){toast("Updating…");setTimeout(()=>location.reload(),700)}
     if(v.config!==ver.config||v.widgets!==ver.widgets)document.dispatchEvent(new CustomEvent("pdsync",{detail:v}))}
-  ver=v}catch(e){}}
+  ver=v}catch(e){}pT=0}
 setInterval(()=>{if(!document.hidden)poll()},2000);poll();
 if(location.pathname==="/idle")return;
 const BASE=[["/","🏠","Deck",""],["/music","🎵","Music","music"],["/files","🗂️","Files","files"],["/tv","📺","TV","tv"],["/idle","🌙","Idle screen","idle"]];
@@ -224,7 +225,7 @@ function show(on){if(!on){if(el){el.remove();el=null}return}
  el.innerHTML='<svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><div>PC locked</div><button style="all:unset;padding:12px 26px;border-radius:14px;background:rgba(255,255,255,.1);font-size:16px">Unlock with fingerprint / face</button>';
  el.querySelector("button").onclick=function(){if(busy)return;busy=1;PD.auth("Unlock PC").then(function(ok){busy=0;if(ok)fetch("/api/x/lockpc?act=unlock",{method:"POST",headers:{"X-PhoneDeck":"1"}}).then(function(){show(false)}).catch(function(){})})};
  document.body.appendChild(el)}
-function tick(){if(off||document.hidden||!window.PD)return;fetch("/api/x/lockpc?act=state",{cache:"no-store"}).then(function(r){if(r.status==404){off=1;return}return r.json()}).then(function(j){if(j)show(!!j.locked)}).catch(function(){})}
+var lT=0;function tick(){if(off||document.hidden||!window.PD||lT&&Date.now()-lT<6000)return;lT=Date.now();fetch("/api/x/lockpc?act=state",{cache:"no-store"}).then(function(r){if(r.status==404){off=1;return}return r.json()}).then(function(j){if(j)show(!!j.locked)}).catch(function(){}).then(function(){lT=0})}
 setInterval(tick,2500)})();
  
 // Hand control (pages/handcontrol.js): loaded on every page while it is switched on in Hand control. Its own page loads it by itself.
