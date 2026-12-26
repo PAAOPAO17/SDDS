@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Master Control">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Master Control</title>
+<style>
+:root{--bg:#000;--s1:#141414;--s2:#1f1f1f;--s3:#333;--text:#f4f4f2;--muted:#9b9b97;--red:#ff4b4b;--r:22px;
+  --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--text);font:400 16px/1.4 system-ui,-apple-system,Roboto,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:none}
+button,input,textarea,select{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer}
+button:disabled{opacity:.4}
+:focus-visible{outline:2px solid var(--text);outline-offset:3px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h1,h2,p{margin:0}
+.mut{color:var(--muted)}
+
+#app{height:100%;display:flex;flex-direction:column;padding-top:var(--top);max-width:620px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px;height:56px;padding:0 20px;flex:none}
+header .dot{width:9px;height:9px;border-radius:50%;background:var(--text);flex:none}
+header.bad .dot{background:var(--red)}
+#pc{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#state{margin-left:auto;color:var(--muted);font-size:14px;white-space:nowrap}
+header.bad #state{color:var(--red)}
+main{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;overflow-y:auto;padding:4px 16px 20px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
+.view>*{flex:none}
+
+nav{display:grid;grid-template-columns:repeat(4,1fr);padding:6px 8px calc(var(--bot) + 6px);flex:none}
+nav button{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:12px;padding:5px 0;min-height:52px}
+nav button span{display:grid;place-items:center;width:58px;height:30px;border-radius:15px}
+nav button[aria-selected=true]{color:var(--text)}
+nav button[aria-selected=true] span{background:var(--text);color:#000}
+
+.card{background:var(--s1);border-radius:var(--r);padding:18px}
+.act{background:var(--s1);border-radius:var(--r);min-height:68px;display:flex;align-items:center;gap:12px;padding:0 18px;text-align:left;font-weight:500;position:relative;overflow:hidden}
+.act:active{background:var(--s2)}
+.act>*{position:relative}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hold::before{content:"";position:absolute;inset:0;background:var(--red);transform:scaleX(0);transform-origin:0 50%;transition:transform .2s}
+.hold.on::before{transform:scaleX(1);transition:transform 1.4s linear}
+.hold.on{color:#000}
+.hold{touch-action:none}
+.hold small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.hold.on small{color:#000}
+
+/* volume: the number is drawn in dots, like the phone's own look */
+#volcard{padding:20px}
+.vt{display:flex;align-items:flex-end;justify-content:space-between}
+#dots{height:clamp(76px,13vh,112px);display:block}
+#dots circle{fill:var(--s2)}#dots circle.on{fill:var(--text)}
+.muted #dots circle.on{fill:var(--red)}
+.rb{width:52px;height:52px;border-radius:50%;background:var(--s2);display:grid;place-items:center;flex:none}
+.rb:active{background:var(--s3)}
+.muted #mute{background:var(--red);color:#000}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:48px;background:none;margin:14px 0 0;touch-action:pan-y;display:block}
+input[type=range]::-webkit-slider-runnable-track{height:48px;border-radius:24px;background:linear-gradient(var(--text),var(--text)) 0/var(--v,50%) 100% no-repeat var(--s2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:48px;height:48px;border-radius:50%;background:var(--text);border:15px solid var(--text);box-shadow:inset 0 0 0 9px #000}
+input[type=range]::-moz-range-track{height:48px;border-radius:24px;background:var(--s2)}
+input[type=range]::-moz-range-progress{height:48px;border-radius:24px;background:var(--text)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#000;border:15px solid var(--text)}
+
+#song{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;justify-items:center;padding:12px 12px 8px}
+#song .c[data-c=prev]{justify-self:end}#song .c[data-c=next]{justify-self:start}
+#cover{width:60px;height:60px;border-radius:14px;background:var(--s2) center/cover;flex:none}
+#open{grid-column:1/-1;width:100%;min-width:0;text-align:left;display:flex;align-items:center;gap:14px}
+#names{min-width:0}
+#names b,#names span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#names b{font-weight:600}#names span{font-size:14px;color:var(--muted)}
+#song .c{width:72px;height:48px;display:grid;place-items:center}
+#stats{display:flex;gap:18px;padding:2px 6px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+#stats b{color:var(--text);font-weight:600;margin-left:5px}
+
+/* deck */
+#pages{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
+#pages button{height:44px;padding:0 18px;border-radius:22px;background:var(--s1);white-space:nowrap;color:var(--muted);font-weight:500}
+#pages button[aria-pressed=true]{background:var(--text);color:#000}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}
+.key{background:var(--s1);border-radius:var(--r);min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:10px 6px;position:relative;font-size:13px;line-height:1.2;text-align:center;transition:transform .12s}
+.key:active{transform:scale(.95);background:var(--s2)}
+.key .e{font-size:34px;line-height:44px;height:44px}
+.key img{width:44px;height:44px;object-fit:contain;border-radius:10px}
+.key .l{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;overflow-wrap:anywhere}
+.key svg.k{position:absolute;right:10px;top:10px;width:14px;height:14px;color:var(--muted)}
+.key.ok{background:var(--text);color:#000}.key.no{background:var(--red);color:#000}
+.empty{margin:auto;text-align:center;max-width:300px;display:grid;gap:14px;justify-items:center;padding:30px 0}
+
+/* PC screen */
+#vscreen{padding:0 0 8px;gap:10px;overflow:hidden}
+#stage{position:relative;overflow:hidden;background:var(--s1);aspect-ratio:16/9;max-height:46vh;width:100%;touch-action:none}
+#pic{position:absolute;left:0;top:0;transform-origin:0 0;width:100%;height:100%;object-fit:fill}
+#ptr{position:absolute;left:0;top:0;width:22px;height:22px;margin:-2px 0 0 -4px;pointer-events:none;filter:drop-shadow(0 1px 1px #000)}
+#note{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;color:var(--muted)}
+#pad{flex:1 1 0!important;min-height:120px;margin:0 16px;border-radius:var(--r);background:radial-gradient(circle,#3a3a3a 1px,transparent 1.5px) 0 0/16px 16px var(--s1);touch-action:none;display:grid;place-items:center;color:var(--muted);font-size:14px;text-align:center;padding:12px}
+#pad span{background:var(--s1);padding:4px 10px;border-radius:10px}
+.row{display:flex;gap:8px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
+.chip{height:46px;min-width:46px;padding:0 14px;border-radius:23px;background:var(--s1);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:500;white-space:nowrap;flex:none}
+.chip:active{background:var(--s3)}.chip[aria-pressed=true]{background:var(--text);color:#000}
+.grow{flex:1 0 auto}
+#typer{display:flex;gap:8px;padding:0 16px}
+#typer input{flex:1;min-width:0}
+input.t,textarea{background:var(--s1);border:1px solid var(--s3);border-radius:23px;height:46px;padding:0 18px;outline:none;width:100%;user-select:text;-webkit-user-select:text}
+input.t:focus,textarea:focus{border-color:var(--text)}
+::placeholder{color:var(--muted)}
+
+/* settings */
+.list{background:var(--s1);border-radius:var(--r);overflow:hidden}
+.li{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 18px;text-align:left}
+.li+.li{border-top:1px solid var(--bg)}
+.li:active{background:var(--s2)}
+.li div{flex:1;min-width:0}.li small{display:block;color:var(--muted);font-size:13px;line-height:1.35}
+.sw{width:50px;height:30px;border-radius:15px;background:var(--s3);position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--text);transition:transform .2s}
+[aria-checked=true] .sw{background:var(--red)}[aria-checked=true] .sw::after{transform:translateX(20px)}
+select{background:var(--s2);border:0;border-radius:14px;height:44px;padding:0 12px}
+select option{background:#141414}
+
+/* covers: locked, offline, first time */
+#gate{position:fixed;inset:0;background:var(--bg);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;padding:calc(var(--top) + 24px) 28px calc(var(--bot) + 40px);text-align:center}
+#gate .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+#gate h1{font-size:26px;font-weight:600;line-height:1.2}
+#gate p{color:var(--muted);max-width:320px}
+#gdots{width:min(58vw,240px)}#gdots circle{fill:var(--s2)}#gdots circle.on{fill:var(--text)}.off #gdots circle.on{fill:var(--red)}
+.big{width:100%;max-width:380px;min-height:60px;border-radius:30px;background:var(--text);color:#000;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px}
+.big:active{background:#cfcfcb}
+.big.alt{background:var(--s1);color:var(--text);font-weight:500}
+#gate form{width:100%;max-width:380px;display:grid;gap:12px}
+#gate input{text-align:center;letter-spacing:.3em;height:60px;border-radius:30px}
+
+#shade{position:fixed;inset:0;background:#000a;z-index:30;display:flex;align-items:flex-end;justify-content:center}
+#sheet{background:var(--s1);border-radius:28px 28px 0 0;width:100%;max-width:620px;padding:22px 20px calc(var(--bot) + 20px);display:grid;gap:14px;animation:up .22s cubic-bezier(.2,.8,.2,1)}
+#sheet h2{font-size:18px;font-weight:600}
+#sheet textarea{height:120px;border-radius:18px;padding:14px 16px;resize:none;background:var(--bg)}
+#sheet .big{max-width:none}#sheet .alt{background:var(--s2)}
+@keyframes up{from{transform:translateY(40%);opacity:0}}
+#toast{position:fixed;left:50%;bottom:calc(var(--bot) + 84px);transform:translateX(-50%);z-index:50;background:var(--text);color:#000;border-radius:22px;padding:11px 20px;font-weight:500;font-size:15px;max-width:calc(100vw - 32px);text-align:center}
+#toast.err{background:var(--red)}
+
+/* phone on its side: the PC screen gets everything */
+@media (orientation:landscape) and (max-height:560px){
+  #app{max-width:none}header{height:40px}nav{position:static}
+  nav button{min-height:40px;flex-direction:row;justify-content:center;gap:4px}nav button span{height:26px;width:46px}
+  #app:has(#vscreen:not([hidden])) header{display:none}
+  #vscreen{padding:0}#stage{max-height:none;aspect-ratio:auto;flex:1 1 0!important;min-height:0}#pad,#typer,#keys{display:none}
+  .view:not(#vscreen){max-width:620px;margin:0 auto}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.key,.sw,.sw::after{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="head"><span class="dot"></span><span id="pc">Your PC</span><span id="state" role="status">Connecting…</span></header>
+  <main>
+    <section class="view" id="vhome" role="tabpanel" aria-label="Control">
+      <button class="act" id="clear" hidden><svg class="i"><use href="#i-x"/></svg>Remove message from PC</button>
+      <div class="card" id="volcard">
+        <div class="vt"><svg id="dots" role="img" aria-label="Volume"></svg><button class="rb" id="mute" aria-label="Mute" aria-pressed="false"><svg class="i"><use href="#i-mute"/></svg></button></div>
+        <input type="range" id="vol" min="0" max="100" value="50" aria-label="PC volume">
+      </div>
+      <div class="card" id="song" hidden>
+        <button id="open" aria-label="Open the music player"><span id="cover"></span><span id="names"><b id="ti"></b><span id="ar"></span></span></button>
+        <button class="c" data-c="prev" aria-label="Previous song"><svg class="i"><use href="#i-prev"/></svg></button>
+        <button class="c" data-c="toggle" aria-label="Play or pause"><svg class="i"><use id="pp" href="#i-play"/></svg></button>
+        <button class="c" data-c="next" aria-label="Next song"><svg class="i"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="two">
+        <button class="act" id="lock"><svg class="i"><use href="#i-lock"/></svg>Lock PC</button>
+        <button class="act" id="message"><svg class="i"><use href="#i-msg"/></svg>Message</button>
+        <button class="act hold" id="restart"><svg class="i"><use href="#i-restart"/></svg><span>Restart<small>Hold</small></span></button>
+        <button class="act hold" id="shutdown"><svg class="i"><use href="#i-power"/></svg><span>Shut down<small>Hold</small></span></button>
+      </div>
+      <div id="stats" hidden><span>CPU<b id="cpu"></b></span><span>Memory<b id="ram"></b></span><span>Disk<b id="disk"></b></span></div>
+    </section>
+
+    <section class="view" id="vdeck" role="tabpanel" aria-label="Deck" hidden><div id="pages"></div><div id="grid"></div><div class="empty mut" id="dempty" hidden></div></section>
+
+    <section class="view" id="vscreen" role="tabpanel" aria-label="PC screen" hidden>
+      <div id="stage"><img id="pic" alt="Live picture of the PC screen" draggable="false" hidden><svg id="ptr" viewBox="0 0 24 24" hidden><path d="M4 2l15 12h-7l4 7-3 1.5-4-7-5 5z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg><div id="note">Connecting…</div></div>
+      <div class="row" id="tools"><button class="chip" id="zoom" aria-label="Zoom">1×</button><button class="chip" id="mon" hidden>Screen 1</button><button class="chip" data-q="low">Data saver</button><button class="chip" data-q="med">Balanced</button><button class="chip" data-q="high">Sharp</button></div>
+      <div id="pad" aria-label="Trackpad"><span>Slide to move. Tap to click.<br>Two fingers scroll, or tap for right click.<br>Hold, then slide to drag.</span></div>
+      <form id="typer"><input class="t" id="text" placeholder="Type on your PC" aria-label="Text to type on the PC" autocomplete="off" autocapitalize="off" enterkeyhint="send" maxlength="2000"><button class="chip" aria-label="Send text"><svg class="i"><use href="#i-send"/></svg></button></form>
+      <div class="row" id="keys"></div>
+    </section>
+
+    <section class="view" id="vset" role="tabpanel" aria-label="Settings" hidden>
+      <div class="list">
+        <button class="li" id="alerts" role="switch" aria-checked="false"><div>Activity alerts<small>Tells you when someone uses your PC after it sat idle</small></div><span class="sw"></span></button>
+        <label class="li"><div>Idle time<small>How long it must sit idle first</small></div><select id="idle" aria-label="Idle time"><option value="1">1 min</option><option value="2">2 min</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select></label>
+        <button class="li" id="notify"><div>Notifications on this phone<small id="nstate">Needed for alerts and "your PC is on"</small></div><svg class="i"><use href="#i-go"/></svg></button>
+      </div>
+      <div class="list">
+        <button class="li" id="install" hidden><div>Install the app<small>Puts Master Control on your home screen</small></div><svg class="i"><use href="#i-go"/></svg></button>
+        <button class="li" id="addfp"><div>Add a fingerprint<small>Registers this phone with your setup PIN</small></div><svg class="i"><use href="#i-go"/></svg></button>
+        <button class="li" id="leave"><div>Lock the app<small>It locks by itself after 12 hours</small></div><svg class="i"><use href="#i-lock"/></svg></button>
+      </div>
+    </section>
+  </main>
+  <nav role="tablist">
+    <button role="tab" data-v="home"><span><svg class="i"><use href="#i-dial"/></svg></span>Control</button>
+    <button role="tab" data-v="deck"><span><svg class="i"><use href="#i-grid"/></svg></span>Deck</button>
+    <button role="tab" data-v="screen"><span><svg class="i"><use href="#i-screen"/></svg></span>Screen</button>
+    <button role="tab" data-v="set"><span><svg class="i"><use href="#i-set"/></svg></span>Settings</button>
+  </nav>
+</div>
+
+<div id="gate">
+  <div class="mid"><svg id="gdots" aria-hidden="true"></svg><h1 id="gh">Connecting…</h1><p id="gp"></p></div>
+  <form id="enroll" hidden><input class="t" id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" aria-label="Setup PIN" maxlength="12"><button class="big">Register fingerprint</button><button type="button" class="big alt" id="ecancel">Cancel</button></form>
+  <button class="big" id="unlock" hidden><svg class="i"><use href="#i-finger"/></svg>Unlock</button>
+  <button class="big alt" id="ts" hidden>Open Tailscale</button>
+</div>
+
+<div id="shade" hidden><form id="sheet" role="dialog" aria-label="Message to your PC"><h2>Message on your PC</h2><textarea id="mtext" maxlength="300" placeholder="Your message" aria-label="Message"></textarea><p class="mut">It stays on the screen until you remove it here.</p><button class="big">Show on PC</button><button type="button" class="big alt" id="mcancel">Cancel</button></form></div>
+<div id="toast" role="status" hidden></div>
+
+<svg hidden><defs>
+<symbol id="i-dial" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12l4-4"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
+<symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6"/></symbol>
+<symbol id="i-set" viewBox="0 0 24 24"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-msg" viewBox="0 0 24 24"><path d="M4 5.5h16v11H10l-4 3.5v-3.5H4z"/></symbol>
+<symbol id="i-restart" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-5"/><path d="M19.5 3.5V8H15"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 6v12l-9-6z" fill="currentColor"/><path d="M6 6v12"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M6 6v12l9-6z" fill="currentColor"/><path d="M18 6v12"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="3"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-go" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-finger" viewBox="0 0 24 24"><path d="M6 8a7 7 0 0 1 12.5 4.5c0 2 0 3.5-.5 5M5 12c0 2 0 3-.8 4.5M8.5 19c1-2 1.2-4 1.2-6.5a2.3 2.3 0 0 1 4.6 0c0 3-.3 5.5-1.3 8"/></symbol>
+</defs></svg>
+
+<script>
+const $ = id => document.getElementById(id), all = (s, r = document) => [...r.querySelectorAll(s)];
+const enc = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const dec = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)).buffer;
+const post = (p, body, h = {}) => fetch(p, {method: "POST", headers: {"Content-Type": "application/json", ...h}, body: body ? JSON.stringify(body) : undefined});
+const store = {get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }};
+const secure = window.isSecureContext && window.PublicKeyCredential;
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
+const setUse = (el, id) => el.setAttribute("href", "#i-" + id);
+
+function toast(t, err) { const e = $("toast"); e.textContent = t; e.className = err ? "err" : ""; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => e.hidden = true, err ? 4500 : 2500); }
+const why = e => e.name === "NotAllowedError" ? "Cancelled" : e.name === "TypeError" ? "Your PC didn't answer" : (e.message || "Something went wrong");
+const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e) { if (e === "enroll") return gate("enroll"); toast(why(e), true); } };
+function check(r, what) {
+  if (r.ok) return r;
+  if (r.status === 401) { S.unlocked = false; gate("locked"); throw new Error("Unlock the app again"); }
+  throw new Error(r.status === 503 ? "The helper on your PC isn't running" : what);
+}
+
+// ---- numbers and pictures made of dots
+const FONT = {"0": "0e11111111110e", "1": "040c040404040e", "2": "0e11010204081f", "3": "1f02040201110e", "4": "02060a121f0202", "5": "1f101e0101110e", "6": "0608101e11110e", "7": "1f010204080808", "8": "0e11110e11110e", "9": "0e11110f01020c", " ": "00000000000000"};
+function drawDots(svg, rows) {   // rows = strings of 0 and 1. Dots are reused, only their class changes
+  const w = rows[0].length, h = rows.length, bits = rows.join("");
+  if (svg.children.length !== bits.length) { svg.setAttribute("viewBox", `0 0 ${w * 10} ${h * 10}`); svg.innerHTML = [...bits].map((_, i) => `<circle cx="${i % w * 10 + 5}" cy="${Math.floor(i / w) * 10 + 5}" r="4.2"/>`).join(""); }
+  [...bits].forEach((b, i) => svg.children[i].classList.toggle("on", b === "1"));
+}
+const number = n => { const g = [...String(n).padStart(3, " ")].map(c => FONT[c]); return Array.from({length: 7}, (_, y) => g.map(x => parseInt(x.substr(y * 2, 2), 16).toString(2).padStart(5, "0")).join("0")); };
+const PIC = {
+  locked: ["00011111000", "00110001100", "00100000100", "00100000100", "01111111110", "01111111110", "01111011110", "01110001110", "01111011110", "01111111110", "01111111110"],
+  offline: ["01111111110", "01000000010", "01010001010", "01001010010", "01000100010", "01001010010", "01010001010", "01000000010", "01111111110", "00000100000", "00011111000"]};
+
+// ---- fingerprint
+async function biometric() {
+  if (!secure) throw new Error("Open the https:// link from your PC's setup page");
+  const r = await post("/api/auth/options");
+  if (r.status === 409) throw "enroll";
+  const o = await r.json();
+  o.challenge = dec(o.challenge); (o.allowCredentials || []).forEach(c => c.id = dec(c.id));
+  const c = await navigator.credentials.get({publicKey: o}), x = c.response;
+  const v = await post("/api/auth/verify", {id: c.id, rawId: enc(c.rawId), type: c.type, clientExtensionResults: c.getClientExtensionResults(),
+    response: {clientDataJSON: enc(x.clientDataJSON), authenticatorData: enc(x.authenticatorData), signature: enc(x.signature), userHandle: x.userHandle ? enc(x.userHandle) : undefined}});
+  if (!v.ok) throw new Error("Fingerprint not recognised");
+  return (await v.json()).token;
+}
+async function enroll() {
+  const pin = $("pin").value;
+  if (!secure) throw new Error("Open the https:// link from your PC's setup page");
+  const r = await post("/api/reg/options", null, {"X-Pin": pin});
+  if (r.status === 401) throw new Error("That PIN is wrong");
+  if (!r.ok) throw new Error("Your PC didn't accept it");
+  const o = await r.json();
+  o.challenge = dec(o.challenge); o.user.id = dec(o.user.id); (o.excludeCredentials || []).forEach(c => c.id = dec(c.id));
+  let c;
+  try { c = await navigator.credentials.create({publicKey: o}); }
+  catch (e) { throw e.name === "InvalidStateError" ? new Error("This phone is already registered") : e; }
+  const x = c.response;
+  const v = await post("/api/reg/verify", {id: c.id, rawId: enc(c.rawId), type: c.type, clientExtensionResults: c.getClientExtensionResults(),
+    response: {clientDataJSON: enc(x.clientDataJSON), attestationObject: enc(x.attestationObject), transports: x.getTransports ? x.getTransports() : []}}, {"X-Pin": pin});
+  if (!v.ok) throw new Error("Couldn't save the fingerprint");
+  $("pin").value = ""; S.enrolled = true; toast("Fingerprint saved"); gate(S.unlocked ? "" : "locked");
+}
+
+// ---- state from the PC
+const S = {online: null, enrolled: true, unlocked: false, deck: false, helper: true, vol: 50, muted: false, msg: false, alerts: false, idle: 5};
+let shown = null;
+function gate(k) {   // "" = the app itself; locked | enroll | offline = a full-screen cover
+  shown = k; const G = $("gate"); G.hidden = !k; if (!k) return;
+  G.classList.toggle("off", k === "offline");
+  drawDots($("gdots"), PIC[k === "offline" ? "offline" : "locked"]);
+  $("gh").textContent = {locked: "Master Control", enroll: "Register this phone", offline: "PC offline"}[k];
+  $("gp").textContent = {locked: secure ? "Your fingerprint opens it." : "Fingerprints only work on the https:// link. Find it on your PC at localhost:8765/setup.", enroll: "Enter the setup PIN. It's on your PC at localhost:8765/setup.",
+    offline: "Check that your PC is on and signed in, and that Tailscale is on, on this phone."}[k];
+  $("enroll").hidden = k !== "enroll"; $("ecancel").hidden = !S.enrolled; $("unlock").hidden = k !== "locked"; $("ts").hidden = k !== "offline";
+}
+let fails = 0;
+async function ping() {
+  if (document.hidden) return;
+  try {
+    const j = await (await fetch("/api/ping", {cache: "no-store", signal: AbortSignal.timeout(5000)})).json();
+    fails = 0; const back = !S.online || S.unlocked !== j.unlocked, d = S.deck;
+    Object.assign(S, {online: true, enrolled: j.enrolled, unlocked: j.unlocked, deck: j.deck, helper: j.watcher, msg: j.message, alerts: j.alerts, idle: j.idle, typing: j.typing});
+    if (j.pc) $("pc").textContent = j.pc;
+    if (!volBusy && typeof j.volume === "number") { S.vol = j.volume; S.muted = !!j.muted; }
+    if (back || shown === null || (shown === "enroll" && !document.activeElement.matches("#pin") && !manual)) gate(!j.unlocked ? (j.enrolled ? "locked" : "enroll") : "");
+    if (S.unlocked && (back || d !== S.deck)) enter();
+  } catch { if (++fails > 1 || S.online === null) { S.online = false; gate("offline"); stopPic(); } }
+  paint();
+}
+function paint() {
+  const bad = !S.online || !S.helper; $("head").classList.toggle("bad", bad);
+  $("state").textContent = !S.online ? "Offline" : !S.helper ? "Helper not running" : S.deck ? "Connected" : "PhoneDeck closed";
+  $("clear").hidden = !S.msg; $("alerts").setAttribute("aria-checked", S.alerts);
+  if (document.activeElement !== $("idle")) $("idle").value = S.idle;
+  $("typer").hidden = $("keys").hidden = S.typing === false;
+  paintVol();
+}
+$("unlock").onclick = attempt(async () => { await biometric(); S.unlocked = true; gate(""); enter(); ping(); });
+$("enroll").onsubmit = e => { e.preventDefault(); attempt(enroll)(); };
+let manual = false;
+$("addfp").onclick = () => { manual = true; gate("enroll"); $("pin").focus(); };
+$("ecancel").onclick = () => { manual = false; gate(S.unlocked ? "" : "locked"); };
+$("leave").onclick = attempt(async () => { check(await post("/api/deck/lock"), "Couldn't lock"); S.unlocked = false; stopPic(); gate("locked"); });
+$("ts").onclick = () => {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), shop = "https://play.google.com/store/apps/details?id=com.tailscale.ipn";
+  location.href = ios ? "tailscale://" : "intent://#Intent;scheme=tailscale;package=com.tailscale.ipn;S.browser_fallback_url=" + encodeURIComponent(shop) + ";end";
+};
+
+// ---- tabs
+let tab = "home";
+function show(v) {
+  if (!["home", "deck", "screen", "set"].includes(v)) v = "home";
+  tab = v; try { sessionStorage.setItem("tab", v); } catch {}
+  ["home", "deck", "screen", "set"].forEach(x => $("v" + x).hidden = x !== v);
+  all("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === v));
+  if (S.unlocked) enter(); else stopPic();
+}
+all("nav button").forEach(b => b.onclick = () => { buzz(8); show(b.dataset.v); });
+function enter() { if (tab !== "screen") stopPic(); if (tab === "home") { song(); stats(); } if (tab === "deck") loadDeck(); if (tab === "screen") startPic(); }
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopPic(); else { ping(); if (S.unlocked) enter(); } });
+
+// ---- volume: follows the finger, one request at a time
+let volBusy = false, volSending = false, volNext = null, volT;
+function paintVol() {
+  drawDots($("dots"), number(S.vol)); $("vol").style.setProperty("--v", `calc(24px + (100% - 48px) * ${S.vol / 100})`); if (+$("vol").value !== S.vol) $("vol").value = S.vol;
+  $("volcard").classList.toggle("muted", S.muted); $("mute").setAttribute("aria-pressed", S.muted); $("dots").setAttribute("aria-label", "Volume " + S.vol + (S.muted ? ", muted" : ""));
+}
+const sendVol = attempt(async body => {
+  volNext = {...volNext, ...body}; volBusy = true; clearTimeout(volT); if (volSending) return; volSending = true;
+  try { while (volNext) { const b = volNext; volNext = null; check(await post("/api/volume", b), "Couldn't change the volume"); await new Promise(r => setTimeout(r, 120)); } }
+  finally { volNext = null; volSending = false; volT = setTimeout(() => volBusy = false, 1800); }   // the PC reports its level once a second: don't jump back meanwhile
+});
+$("vol").oninput = () => { S.vol = +$("vol").value; const b = {level: S.vol}; if (S.muted) { S.muted = false; b.mute = false; } paintVol(); sendVol(b); };
+$("mute").onclick = () => { buzz(10); S.muted = !S.muted; paintVol(); sendVol({mute: S.muted}); };
+
+// ---- song and PC load (from PhoneDeck)
+let artKey = "";
+async function song() {
+  if (tab !== "home" || document.hidden || !S.unlocked || !S.deck) return void ($("song").hidden = !S.deck || $("song").hidden);
+  try {
+    const s = await (await fetch("/api/music/now")).json(); $("song").hidden = !s.active; if (!s.active) return;
+    $("ti").textContent = s.title; $("ar").textContent = s.artist; setUse($("pp"), s.playing ? "pause" : "play");
+    const k = s.art ? s.id + ":" + s.artv : ""; if (k !== artKey) { artKey = k; $("cover").style.backgroundImage = k ? `url("/api/music/art?k=${encodeURIComponent(s.id)}&v=${s.artv}")` : "none"; }
+  } catch {}
+}
+all("[data-c]").forEach(b => b.onclick = attempt(async () => { buzz(10); check(await post("/api/music/ctl", {cmd: b.dataset.c}), "The player didn't answer"); setTimeout(song, 400); }));
+$("open").onclick = () => location.href = "/music";
+async function stats() {
+  if (tab !== "home" || document.hidden || !S.unlocked || !S.deck) return void ($("stats").hidden = !S.deck || $("stats").hidden);
+  try { const j = await (await fetch("/api/stats")).json(); if (j.error) return; $("cpu").textContent = Math.round(j.cpu) + "%"; $("ram").textContent = Math.round(j.ram) + "%"; $("disk").textContent = Math.round(j.disk) + "%"; $("stats").hidden = false; } catch {}
+}
+
+// ---- power: hold, then fingerprint
+const power = (url, body, done) => attempt(async () => {
+  const r = await post(url, body, {"X-Token": await biometric()});
+  if (r.status === 503) throw new Error("The helper on your PC isn't running, so nothing happened");
+  if (!r.ok) throw new Error("Your PC didn't accept it"); toast(done);
+});
+$("lock").onclick = power("/api/power", {action: "lock"}, "PC locked");
+function hold(id, run) {
+  const b = $(id); let t;
+  const start = e => { if (t || (e.type === "keydown" && !["Enter", " "].includes(e.key))) return; e.preventDefault(); b.classList.add("on"); t = setTimeout(() => { buzz(60); end(); run(); }, 1400); };
+  const end = () => { clearTimeout(t); t = 0; b.classList.remove("on"); };
+  b.addEventListener("pointerdown", start); b.addEventListener("keydown", start);
+  ["pointerup", "pointercancel", "pointerleave", "keyup", "blur"].forEach(x => b.addEventListener(x, end)); b.addEventListener("contextmenu", e => e.preventDefault());
+}
+hold("restart", power("/api/power", {action: "restart"}, "Restarting your PC")); hold("shutdown", power("/api/shutdown", null, "Shutting down your PC"));
+
+// ---- message
+const sheet = on => { $("shade").hidden = !on; if (on) $("mtext").focus(); };
+$("message").onclick = () => sheet(true); $("mcancel").onclick = () => sheet(false); $("shade").onclick = e => { if (e.target === $("shade")) sheet(false); };
+$("sheet").onsubmit = e => { e.preventDefault(); const text = $("mtext").value.trim(); if (text) attempt(async () => { check(await post("/api/message", {text}), "Couldn't send the message"); S.msg = true; paint(); $("mtext").value = ""; sheet(false); toast("It's on your PC"); })(); };
+$("clear").onclick = attempt(async () => { check(await post("/api/message/clear"), "Couldn't remove the message"); S.msg = false; paint(); toast("Message removed"); });
+
+// ---- deck: PhoneDeck's own buttons
+let deckSig = "", cfg = null, off = {}, page = store.get("page", "");
+async function loadDeck() {
+  if (tab !== "deck" || document.hidden || !S.unlocked) return;
+  const say = (t, b) => { $("pages").innerHTML = $("grid").innerHTML = ""; deckSig = ""; $("dempty").hidden = false; $("dempty").innerHTML = `<b style="color:var(--text)">${t}</b><span>${b}</span>`; };
+  if (!S.deck) return say("PhoneDeck isn't running", "Open it on your PC. Your buttons show up here by themselves.");
+  try {
+    const [c, f] = await Promise.all(["/api/config", "/api/features"].map(u => fetch(u).then(r => r.json())));
+    const sig = JSON.stringify([c, f]); if (sig === deckSig) return; deckSig = sig; cfg = c; off = {};
+    (f.features || []).forEach(x => { if (x.on === false) off[x.id] = 1; }); drawDeck();
+  } catch { if (!deckSig) say("Couldn't load your buttons", "Trying again…"); }
+}
+const PATHF = {"/music": "music", "/files": "files", "/tv": "tv", "/idle": "idle"};
+const visible = b => { const a = b.action || {}; return !(b.feature && off[b.feature]) && !(a.type === "open" && off[PATHF[a.target]]) && a.type !== "audio"; };   // "audio" plays through the PhoneDeck phone app only
+function drawDeck() {
+  const list = cfg.buttons.filter(visible), pages = [...new Set(list.map(b => b.page || "Main"))]; if (!pages.includes(page)) page = pages[0];
+  $("dempty").hidden = !!list.length; if (!list.length) $("dempty").textContent = "No buttons yet. Add some in PhoneDeck Studio.";
+  $("pages").replaceChildren(...pages.map(p => { const b = document.createElement("button"); b.textContent = p; b.setAttribute("aria-pressed", p === page); b.onclick = () => { page = p; store.set("page", p); drawDeck(); }; return b; }));
+  $("grid").replaceChildren(...list.filter(b => (b.page || "Main") === page).map(b => {
+    const k = document.createElement("button"), e = document.createElement("span"), l = document.createElement("span"); k.className = "key"; e.className = "e"; e.textContent = b.icon || "⬛"; l.className = "l"; l.textContent = b.label;
+    k.append(e, l);
+    if (b.img) { const im = new Image(); im.alt = ""; im.decoding = "async"; im.onerror = () => im.replaceWith(e); im.src = b.img; e.replaceWith(im); }
+    if (b.lock) k.insertAdjacentHTML("beforeend", '<svg class="i k"><use href="#i-lock"/></svg>');
+    k.onclick = attempt(() => press(k, b)); return k;
+  }));
+}
+let lastFp = 0;
+async function press(k, b) {
+  buzz(12); const a = b.action || {};
+  if (b.lock && Date.now() - lastFp > 15000) { await biometric(); lastFp = Date.now(); }   // the PC checks this too
+  if (a.type === "pc" || (a.type === "open" && a.target.startsWith("/x/monitor"))) return show("screen");
+  if (a.type === "open") { if (a.target.startsWith("/") && !a.target.startsWith("//")) location.href = a.target; return; }
+  let bad = ""; try { const r = await post("/api/press", {id: b.id}); if (r.status === 401) check(r); if (!r.ok) bad = "Didn't work on your PC"; } catch (e) { bad = why(e); }
+  k.classList.add(bad ? "no" : "ok"); setTimeout(() => k.classList.remove("ok", "no"), 500); if (bad) toast(b.label + ": " + bad, true);
+}
+
+// ---- PC screen. With PhoneDeck: live picture and mouse. Without it: PC Remote's own picture, to look at only
+let live = "", mons = [], M = 0, cur = {x: .5, y: .5}, zoom = 1, vq = store.get("vq", "") || (navigator.connection && (navigator.connection.type === "cellular" || navigator.connection.saveData) ? "low" : "med"), picT;
+const saveQ = () => document.cookie = "pcr_q=" + vq + ";path=/;max-age=31536000;samesite=strict" + (location.protocol === "https:" ? ";secure" : "");
+const note = t => { $("note").textContent = t; $("note").hidden = !t; };
+async function startPic(again) {
+  if (live && !again) return; stopPic(); live = "starting"; note("Connecting…"); saveQ();
+  all("[data-q]").forEach(b => b.setAttribute("aria-pressed", b.dataset.q === vq));
+  let j = null; if (S.deck) try { j = await (await fetch("/api/x/monitor")).json(); } catch {}
+  if (live !== "starting" || tab !== "screen") return;
+  const img = $("pic");
+  if (j && j.monitors && j.monitors.length) {
+    mons = j.monitors; M = Math.min(M, mons.length - 1); live = "mouse"; $("mon").hidden = mons.length < 2; $("mon").textContent = "Screen " + (M + 1);
+    const m = mons[M]; $("stage").style.aspectRatio = (m.r - m.l) + "/" + (m.b - m.t);
+    img.src = `/api/x/monitor?act=stream&m=${M}&w=1600&q=65&fps=30&t=${Date.now()}`;
+  } else try {
+    const r = check(await post("/api/view/start"), "Couldn't show the screen"); const t = (await r.json()).token;
+    if (live !== "starting") return; live = "look"; $("mon").hidden = true; img.src = "/api/stream?t=" + t + "&q=" + vq;
+  } catch (e) { live = "failed"; return note(why(e)); }
+  $("pad").style.opacity = live === "mouse" ? "" : ".4"; $("ptr").toggleAttribute("hidden", live !== "mouse"); img.hidden = false; move(0, 0, true);
+  img.onerror = () => { if (!live) return; note("The picture stopped. Trying again…"); clearTimeout(picT); picT = setTimeout(() => { if (tab === "screen" && !document.hidden && S.unlocked) startPic(true); }, 2500); };
+  let n = 0; const seen = () => { if (!live) return; if (img.naturalWidth) { note(""); if (live === "look") $("stage").style.aspectRatio = img.naturalWidth + "/" + img.naturalHeight; return frame(); } if (++n === 24) note("No picture yet. The PC may be locked."); picT = setTimeout(seen, 250); }; seen();
+}
+function stopPic() { live = ""; clearTimeout(picT); const i = $("pic"); i.onerror = null; i.removeAttribute("src"); i.hidden = true; $("ptr").setAttribute("hidden", ""); }
+$("mon").onclick = () => { M = (M + 1) % mons.length; startPic(true); };
+all("[data-q]").forEach(b => b.onclick = () => { vq = b.dataset.q; store.set("vq", vq); startPic(true); });
+$("zoom").onclick = () => { zoom = zoom === 1 ? 2 : zoom === 2 ? 3 : 1; $("zoom").textContent = zoom + "×"; frame(); };
+// the picture box inside the stage (letterboxed when the phone lies on its side), zoomed around the pointer
+let box = {x: 0, y: 0, w: 1, h: 1};
+function frame() {
+  const W = $("stage").clientWidth, H = $("stage").clientHeight, m = mons[M], ar = live === "mouse" ? (m.r - m.l) / (m.b - m.t) : ($("pic").naturalWidth || 16) / ($("pic").naturalHeight || 9);
+  let w = Math.min(W, H * ar) * zoom, h = w / ar; const at = (S0, s, c) => s <= S0 ? (S0 - s) / 2 : Math.min(0, Math.max(S0 - s, S0 / 2 - c * s));
+  box = {x: at(W, w, cur.x), y: at(H, h, cur.y), w, h};
+  $("pic").style.width = w + "px"; $("pic").style.height = h + "px"; $("pic").style.transform = `translate(${box.x}px,${box.y}px)`; $("ptr").style.transform = `translate(${box.x + cur.x * w}px,${box.y + cur.y * h}px)`;
+}
+new ResizeObserver(() => { if (live) frame(); }).observe($("stage"));
+
+// mouse events go one after the other: moves are merged, so a slow connection never builds up a queue and a click never overtakes a move
+let q = [], sending = false;
+async function mouse(o) {
+  if (live !== "mouse") return; const l = q[q.length - 1];
+  if (l && o.k === "move" && l.k === "move") q[q.length - 1] = o; else if (l && o.k === "wheel" && l.k === "wheel") l.d += o.d; else q.push(o);
+  if (sending) return; sending = true;
+  while (q.length) { const e = q.shift(); try { const r = await post("/api/x/monitor?act=in&m=" + M, e); if (r.status === 401) { q = []; check(r); } } catch {} }
+  sending = false;
+}
+const clamp = v => Math.min(1, Math.max(0, v));
+function move(dx, dy, quiet) { cur = {x: clamp(cur.x + dx), y: clamp(cur.y + dy)}; if (live) frame(); if (!quiet) mouse({k: "move", ...cur}); }
+function touchPad(el, direct) {
+  const P = new Map(); let t0, far, two, drag, ht, wy, start;
+  const pt = e => { const r = $("stage").getBoundingClientRect(); return {x: clamp((e.clientX - r.left - box.x) / box.w), y: clamp((e.clientY - r.top - box.y) / box.h)}; };
+  el.addEventListener("pointerdown", e => {
+    if (live !== "mouse") return; e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {}
+    P.set(e.pointerId, [e.clientX, e.clientY]);
+    if (P.size === 1) { t0 = Date.now(); far = 0; two = drag = false; start = direct && pt(e); ht = setTimeout(() => { if (!far && !two) { drag = true; buzz(25); if (start) cur = start; mouse({k: "down", ...cur}); frame(); } }, 380); }
+    if (P.size === 2) { two = true; clearTimeout(ht); if (drag) { drag = false; mouse({k: "up"}); } wy = 0; }
+  });
+  el.addEventListener("pointermove", e => {
+    const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1];
+    if (!far && Math.hypot(dx, dy) < 6) return; if (!far) clearTimeout(ht); far = 1; P.set(e.pointerId, [e.clientX, e.clientY]);
+    if (two) { wy += dy / P.size; if (Math.abs(wy) > 5) { mouse({k: "wheel", d: Math.round(wy * 4)}); wy = 0; } return; }
+    if (direct && drag) { cur = pt(e); frame(); return void mouse({k: "move", ...cur}); }
+    const sp = 1 + Math.min(1.6, Math.hypot(dx, dy) / 14), m = mons[M], ar = (m.r - m.l) / (m.b - m.t), W = $("stage").clientWidth * Math.max(1, zoom * .7);   // faster slides go further; zoomed in = finer
+    move(dx * sp / W * 1.3, dy * sp / W * 1.3 * ar);
+  });
+  const up = e => {
+    if (!P.delete(e.pointerId) || P.size) return; clearTimeout(ht);
+    if (drag) { drag = false; return void mouse({k: "up"}); }
+    if (e.type === "pointercancel" || far || Date.now() - t0 > 380) return;
+    if (start) { cur = start; frame(); }
+    buzz(10); mouse({k: two ? "rclick" : "click", ...cur});
+  };
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("contextmenu", e => e.preventDefault());
+}
+touchPad($("pad"), false); touchPad($("stage"), true);
+
+// ---- typing
+const type = attempt(async o => { check(await post("/api/type", o), "Couldn't type on your PC"); });
+$("typer").onsubmit = e => { e.preventDefault(); const t = $("text").value; if (t) { type({text: t}); $("text").value = ""; } else type({key: "enter"}); };
+[["enter", "Enter"], ["backspace", "⌫", "Backspace"], ["escape", "Esc"], ["tab", "Tab"], ["start", "Start"], ["switch", "Alt+Tab"], ["up", "↑", "Up"], ["down", "↓", "Down"], ["left", "←", "Left"], ["right", "→", "Right"], ["copy", "Copy"], ["paste", "Paste"], ["undo", "Undo"], ["selectall", "Select all"], ["newtab", "New tab"], ["closetab", "Close tab"]].forEach(([k, t, n]) => {
+  const b = document.createElement("button"); b.className = "chip"; b.textContent = t; if (n) b.setAttribute("aria-label", n); b.onclick = () => { buzz(8); type({key: k}); }; $("keys").append(b); });
+
+// ---- settings
+$("alerts").onclick = attempt(async () => { S.alerts = (await check(await post("/api/alerts", {on: !S.alerts}), "Couldn't change it").json()).on; paint(); });
+$("idle").onchange = attempt(async () => { S.idle = (await check(await post("/api/idle", {minutes: +$("idle").value}), "Couldn't change it").json()).minutes; $("idle").blur(); paint(); });
+const canPush = secure && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+async function pushState() { if (!canPush) return; const r = await navigator.serviceWorker.getRegistration(), s = r && await r.pushManager.getSubscription(); if (s && Notification.permission === "granted") $("nstate").textContent = "On"; }
+$("notify").onclick = attempt(async () => {
+  if (!canPush) throw new Error("Install the app first, then turn this on from there");
+  if (await Notification.requestPermission() !== "granted") throw new Error("Notifications are blocked in your phone's settings");
+  const reg = await navigator.serviceWorker.ready, key = (await (await fetch("/api/push/key")).json()).key;
+  const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: new Uint8Array(dec(key))});
+  check(await post("/api/push/subscribe", sub.toJSON()), "Couldn't turn on notifications"); pushState(); toast("Notifications on");
+});
+let evt; addEventListener("beforeinstallprompt", e => { e.preventDefault(); evt = e; $("install").hidden = false; });
+$("install").onclick = async () => { evt.prompt(); await evt.userChoice; $("install").hidden = true; };
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+let first = location.hash.slice(1); try { first = first || sessionStorage.getItem("tab"); } catch {}
+show(first || "home"); paintVol(); pushState(); ping();
+setInterval(ping, 4000); setInterval(song, 3000); setInterval(stats, 5000); setInterval(loadDeck, 6000);
+</script>
+</body>
+</html>
