@@ -926,20 +926,20 @@ body[data-flow=cine] .chip,body[data-flow=cine] .bt button{transition:transform 
 }
 /* ===== Clean: one cover, the name, the line being sung and the next one, one row of buttons. Nothing else. It rides on the Cinematic layout, which stays in the Style sheet */
 body[data-calm="1"] #clk,body[data-calm="1"] #cvt,body[data-calm="1"] #cine #cp,body[data-calm="1"] #marks,body[data-calm="1"] #oth,body[data-calm="1"] h3:has(+#oth),body[data-calm="1"] .bt .sm,body[data-calm="1"] .pdv .sw{display:none!important}
-body[data-calm="1"] #shade{background:linear-gradient(#0009,#000b)!important}
+body[data-calm="1"] #shade{background:linear-gradient(#0000005c,#00000085)!important}
 body[data-calm="1"] #dock{background:none!important;box-shadow:none!important;backdrop-filter:none!important}
 body[data-calm="1"] #cover{box-shadow:0 18px 44px #0007!important;border-radius:16px!important;aspect-ratio:1!important}
 body[data-calm="1"] #cine #cc,body[data-calm="1"] #cine #cc[data-t]{font-family:inherit;font-weight:700;font-style:normal;text-transform:none;letter-spacing:-.02em;line-height:1.18;font-size:calc(var(--fs)*var(--k,1));--lc:#fff}
-body[data-calm="1"] #cine{gap:12px!important;text-shadow:none!important}body[data-calm="1"] #cine p:not(#cc){color:#ffffff8c;font-weight:500}
-body[data-calm="1"] #cc .w{background-image:linear-gradient(90deg,#fff calc(var(--p)*100%),#ffffff61 calc(var(--p)*100%))}
-body[data-calm="1"] #txt{text-shadow:none!important}body[data-calm="1"] #ti{font-weight:700!important;letter-spacing:-.01em}body[data-calm="1"] #ar{color:#ffffffa6!important;font-weight:500}
+body[data-calm="1"] #cine{gap:12px!important;text-shadow:none!important}body[data-calm="1"] #cine p:not(#cc){color:#ffffffc2;font-weight:500}
+body[data-calm="1"] #cc .w{background-image:linear-gradient(90deg,#fff calc(var(--p)*100%),#ffffff80 calc(var(--p)*100%))}
+body[data-calm="1"] #txt{text-shadow:none!important}body[data-calm="1"] #ti{font-weight:700!important;letter-spacing:-.01em}body[data-calm="1"] #ar{color:#ffffffd1!important;font-weight:500}
 body[data-calm="1"] #pp{background:#fff!important;color:#111!important;box-shadow:none!important}
 body[data-calm="1"] .chip{background:none!important;color:#ffffffb8}body[data-calm="1"] .chip[aria-pressed=true]{background:#ffffff24!important;color:#fff!important}
 body[data-calm="1"] #sgo span{display:none}body[data-calm="1"] #app:not(.lm) #sgo{display:none!important}
 body[data-calm="1"] input[type=range]::-webkit-slider-runnable-track{height:4px}body[data-calm="1"] input[type=range]::-webkit-slider-thumb{width:14px;height:14px;margin-top:-5px}
 /* the slider: the song before peeks out on the left, the next one on the right; tap one, or swipe */
 body[data-calm="1"] #fan i{height:calc(var(--cs)*.8);aspect-ratio:1;border-radius:14px;box-shadow:none;transform:translate(-50%,-50%) translateX(calc(var(--x)*(var(--cs)*.1 + var(--pk))))}body[data-calm="1"] #fan i:not(.no){filter:brightness(.62)}
-body[data-calm="1"] #tc,body[data-calm="1"] #td{color:#ffffff99}
+body[data-calm="1"] #tc,body[data-calm="1"] #td{color:#ffffffc2}
 @media (orientation:portrait){
  body[data-calm="1"] #txt{display:block!important;flex:none;width:100%;margin-top:22px;text-align:left}body[data-calm="1"] #ti{font-size:24px;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}body[data-calm="1"] #ar{font-size:16px;margin-top:4px}
  body[data-calm="1"] #meta{margin:20px 0 22px}body[data-calm="1"]{--cs:min(100vw - 132px,40vh);--pk:44px}body[data-calm="1"] #meta{justify-content:flex-start}body[data-calm="1"] #cover{height:var(--cs)!important;width:var(--cs)!important}body[data-calm="1"] #app:not(.lm) #fan{position:relative;inset:auto;flex:none;height:0;width:100%}body[data-calm="1"] #fan i{top:calc(var(--cs)/2)}body[data-calm="1"] .lm #fan{display:none}
@@ -1015,7 +1015,7 @@ $("#bk10").innerHTML=IC('<path d="M5.5 7.5A8.5 8.5 0 1 1 3.5 13M5.5 3v4.5H10"/>'
 const nowPos=()=>est+(playing?(performance.now()-tEst)/1000:0);
 $("#bk10").onclick=()=>{if(st.active)seekTo(nowPos()-10)};$("#fw10").onclick=()=>{if(st.active)seekTo(nowPos()+10)};
 $("#back").onclick=()=>go("/");$("#vd").onclick=()=>ctl("vol_down");$("#mu").onclick=()=>ctl("mute");$("#vu").onclick=()=>ctl("vol_up");
-$("#pv").onclick=()=>ctl("prev");$("#nx").onclick=()=>ctl("next");$("#pp").onclick=()=>ctl("toggle");
+$("#pv").onclick=()=>ctl("prev");$("#nx").onclick=()=>slideTo(1);$("#pp").onclick=()=>ctl("toggle");
 $("#sbars").innerHTML="<i></i>".repeat(20);const bars=[...$("#sbars").children];
 // volume: slider or knob (tap the small ⇄ to switch); the three old buttons stay if the Volume feature isn't installed
 if(window.PDVolume){const h=$("#vbtn");h.innerHTML="";let sty="slider";try{sty=localStorage.pdvStyle==="knob"?"knob":"slider"}catch(e){}
@@ -1045,14 +1045,43 @@ $("#tints").innerHTML=TINTS.map(x=>`<button data-t="${x[0]}" style="--t:${x[0]==
 document.querySelectorAll("#tints button").forEach(b=>b.onclick=()=>{lsS("pdTint",b.dataset.t);cineUI();if(!tintPal()){if(!artUrl||!PD.settings().artAccent)setAccent(PD.settings().accent||"#fb8e60",true);lastArt="";setCover(st)}});
 document.querySelectorAll("#oth button").forEach(b=>b.onclick=()=>{lsS("pdOth",b.dataset.o);cineUI()});$("#bdr").onclick=()=>{lsS("pdBd",lsG("pdBd","on")==="on"?"off":"on");cineUI()};
 const tickClk=()=>{const d=new Date();$("#clk small").textContent=d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"}).replace(",","").toUpperCase();$("#clk b").textContent=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}).replace(/\s*[AP]M$/i,"")};tickClk();setInterval(tickClk,5000);
-// the album slider: the song played before on the left, the one that follows on the right (theme.js keeps the order). Not known yet = a plain card, never a wrong cover.
-let fanS="",skey="";
-function fan(){const F=$("#fan"),n=window.pdSongs&&skey?pdSongs.around(skey):["",""],q=n.join("|");if(q===fanS&&F.firstChild)return;fanS=q;
-  F.innerHTML=[-1,1].map((x,i)=>`<i role="button" aria-label="${x<0?"Previous song":"Next song"}" class="${x>0?"r":""}${n[i]?"":" no"}" style="--x:${x};--d:1">${n[i]?"":ICON[x<0?"prev":"next"]}</i>`).join("");
-  [0,1].forEach(i=>{if(n[i])F.children[i].style.backgroundImage=`url(${n[i]})`})}
-let swAt=0;$("#fan").addEventListener("click",e=>{const i=e.target.closest("i");if(i&&Date.now()-swAt>400)ctl(i.classList.contains("r")?"next":"prev")});
-// a new song slides in from its own side
-document.addEventListener("pdsongs",e=>{fan();const d=e.detail,c=$("#cover");if(!d||curMode!=="flow"||body.dataset.flow!=="cine"||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+// ---- the album slider: the song before on the left, the next one on the right (theme.js knows them). Not known = a plain card, never a wrong cover.
+const NOC={img:"",t:"",a:""};let fanS="",skey="",slN=[NOC,NOC,NOC],slid={img:"",id:"",until:0},slBusy=0;
+function paintFan(n){const F=$("#fan"),q=n[0].img+"|"+n[1].img;slN=n;if(q===fanS&&F.firstChild)return;fanS=q;
+  F.innerHTML=[-1,1].map((x,i)=>`<i role="button" aria-label="${x<0?"Previous song":"Next song"}" class="${x>0?"r":""}${n[i].img?"":" no"}" style="--x:${x};--d:1">${n[i].img?"":ICON[x<0?"prev":"next"]}</i>`).join("");
+  [0,1].forEach(i=>{if(n[i].img)F.children[i].style.backgroundImage=`url("${n[i].img}")`});
+  n.forEach(x=>{if(x.img&&x.img[0]==="/")new Image().src=x.img})}      // the one after next too, so it is there when it slides in
+function fan(){if(slBusy||Date.now()<slid.until)return;paintFan(window.pdSongs&&skey?pdSongs.around(skey):[NOC,NOC,NOC])}
+const slides=()=>curMode==="flow"&&body.dataset.flow==="cine"&&!app.classList.contains("lm")&&$("#fan").children.length===2;
+let SG=null;   // sizes, measured once per drag
+function slGrab(){const c=$("#cover"),k=[...$("#fan").children].map(e=>{const m=new DOMMatrix(getComputedStyle(e).transform);return{e,s:m.m22,x:m.m41+e.offsetWidth/2}});const w=c.offsetWidth,h=c.offsetHeight;
+  if(c._c)c._c.transform="";SG={c,k,w,big:h/k[1].e.offsetHeight,sm:k[1].e.offsetHeight*k[1].s/h}}
+function slPut(q){const{c,k,big,sm}=SG,a=Math.abs(q),into=q<0?1:0;     // q: -1 = the next song is in the middle, 1 = the one before
+  c.style.transform=`translateX(${(q*Math.abs(k[1].x)).toFixed(1)}px) scale(${(1-(1-sm)*a).toFixed(4)})`;
+  k.forEach((n,i)=>{const s=n.e.style;if(i===into){s.transform=`translate(-50%,-50%) translateX(${(n.x*(1-a)).toFixed(1)}px) scale(${(n.s+(big-n.s)*a).toFixed(4)})`;s.zIndex=a>.5?3:1;s.filter=`brightness(${(.62+.38*a).toFixed(2)})`}
+    else{s.transform=`translate(-50%,-50%) translateX(${(n.x*(1-.5*a)).toFixed(1)}px) scale(${n.s})`;s.zIndex=0;s.filter=""}s.opacity=i===into?1:(1-a).toFixed(2)})}
+function let_go(){if(!SG)return;SG.c.style.transform="";SG.c.style.transition="";SG.k.forEach(n=>n.e.removeAttribute("data-m"));fanS="";SG=null}
+function slGlide(from,to,ms,done){slBusy=1;const t0=performance.now();(function f(t){const p=Math.min(1,Math.max(0,(t-t0)/ms)),e=1-Math.pow(1-p,3);slPut(from+(to-from)*e);if(p<1)requestAnimationFrame(f);else{slBusy=0;done()}})(t0)}
+const goSong=d=>{if(d>0)return ctl("next");const id=st.id,was=est;ctl("prev");setTimeout(()=>{if(st.id===id&&est<3.5&&was>3)ctl("prev")},1100)};   // players first jump to the start of the song: the slider really goes back
+function slideTo(d,from=0){if(slBusy)return;if(!slides())return goSong(d);if(!SG)slGrab();const n=slN[d>0?1:0],old=$("#cover").style.backgroundImage,id=st.id,mine=/url\("?(.*?)"?\)/.exec(old),me={img:mine&&!$("#cover").classList.contains("empty")?mine[1]:"",t:st.title,a:st.artist};goSong(d);
+  slid={img:n.img,id:"",until:Date.now()+4500};if(n.t){$("#ti").textContent=n.t;$("#ar").textContent=n.a}
+  slGlide(from,-d,matchMedia("(prefers-reduced-motion:reduce)").matches?1:Math.max(140,300*(1-Math.abs(from))),()=>{const c=$("#cover"),same=st.id===id;
+    if(same||!artUrl){if(n.img){c.style.backgroundImage=`url("${n.img}")`;c.classList.remove("empty","pop")}else{c.style.backgroundImage="none";c.classList.add("empty")}}
+    let_go();paintFan(d>0?[me,slN[2],NOC]:[NOC,me,slN[1]]);if(!same){slid.until=0;fan()}
+    setTimeout(()=>{if(st.id!==id)return;slid={img:"",id:"",until:0};$("#ti").textContent=st.title||"";$("#ar").textContent=st.artist||"";if(artUrl){c.style.backgroundImage=`url(${artUrl})`;c.classList.remove("empty")}fanS="";fan()},4600)})}   // the player did not change song: show the truth again
+$("#fan").addEventListener("click",e=>{const i=e.target.closest("i");if(i&&Date.now()-swAt>400)slideTo(i.classList.contains("r")?1:-1)});
+// swipe left = next song, right = the one before. Only the covers follow the finger; the rest of the screen stays where it is.
+let swAt=0;(()=>{let x0=null,y0,dx,on,id,t0;const free=e=>!e.target.closest("button,input,.seg,.pdv,#bar,#sheet,[data-noswipe]");
+addEventListener("pointerdown",e=>{if(slBusy||e.pointerType==="mouse"&&e.button||!free(e))return;x0=e.clientX;y0=e.clientY;dx=0;on=0;id=e.pointerId;t0=performance.now()});
+addEventListener("pointermove",e=>{if(id!==e.pointerId||x0==null)return;const mx=e.clientX-x0,my=e.clientY-y0;
+ if(!on){if(Math.abs(mx)>10&&Math.abs(mx)>Math.abs(my)*1.4){on=1;x0+=Math.sign(mx)*10;if(slides())slGrab()}else return}
+ dx=e.clientX-x0;if(SG)slPut(Math.max(-1,Math.min(1,dx/(SG.w*.8))))});
+const end=e=>{if(x0==null||e.pointerId!==id)return;x0=null;if(!on)return;swAt=Date.now();const v=Math.abs(dx)/(performance.now()-t0),go=e.type==="pointerup"&&(Math.abs(dx)>70||Math.abs(dx)>24&&v>.45),d=dx<0?1:-1;
+ if(!SG){if(go){goSong(d);const m=curMode==="stage"?$("#stage"):$("#cover");m.animate([{opacity:1},{opacity:.35},{opacity:1}],{duration:420})}return}
+ const q=Math.max(-1,Math.min(1,dx/(SG.w*.8)));if(go)slideTo(d,q);else slGlide(q,0,220,()=>{let_go();fan()})};
+addEventListener("pointerup",end);addEventListener("pointercancel",end)})();
+// the song changed by itself: the cover comes in from its side
+document.addEventListener("pdsongs",e=>{fan();const d=e.detail,c=$("#cover");if(!d||slBusy||slid.id&&slid.id===st.id||!slides()||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
   c.animate([{transform:`translateX(${d*56}px) scale(.84)`,opacity:.5},{transform:"none",opacity:1}],{duration:380,easing:"cubic-bezier(.16,1,.3,1)"});$("#fan").animate([{opacity:0},{opacity:1}],{duration:380})});
 new MutationObserver(()=>{$("#cvt b").textContent=$("#ti").textContent;$("#cvt small").textContent=$("#ar").textContent}).observe($("#txt"),{childList:true,characterData:true,subtree:true});
 // measured once per lyric line: a long line gets smaller until it fits between the cover and the buttons
@@ -1183,7 +1212,7 @@ function setCover(s){const ak=s.art?s.id+":"+s.artv:"";if(ak===lastArt)return;la
   if(!ak){["--a1","--a2","--a3","--artc","--artf"].forEach(n=>body.style.removeProperty(n));artUrl="";c.style.backgroundImage="none";c.classList.add("empty");$("#glow").style.backgroundImage="none";return}
   const u=`${api}art?k=${s.id}&v=${s.artv}`,im=new Image();
   im.onload=()=>{if(tok!==artTok)return;artUrl=u;const sf=soft(im)||u;body.style.setProperty("--art",`url(${sf})`);body.style.setProperty("--artf",`url(${u})`);c.style.backgroundImage=`url(${u})`;$("#glow").style.backgroundImage=`url(${photo(im)||sf})`;
-    c.classList.remove("empty","pop");void c.offsetWidth;c.classList.add("pop");accent()};im.src=u}
+    c.classList.remove("empty","pop");if(slid.id!==s.id){void c.offsetWidth;c.classList.add("pop")}accent()};im.src=u}
 // ---- lyrics model
 const norm=t=>t.toLowerCase().replace(/[^a-z0-9 ]+/g,"").replace(/\s+/g," ").trim();
 const wordsHTML=t=>{const w=t.trim().split(/\s+/).filter(Boolean);return(w.length?w:["♪"]).map((x,i)=>`<span class="w" style="--n:${i}">${esc(x)}</span>`).join(" ")};
@@ -1575,7 +1604,7 @@ function frame(){requestAnimationFrame(frame);if(!st.active||st.error)return;fN+
   // music-reactive visuals (real loudness from the PC when available, a soft pulse otherwise)
   const live=now-lvSeen<3000;beat*=.92;if(/^(hh|opm)/.test(body.dataset.look)){let f=$("#hhf");if(!f){f=document.createElement("div");f.id="hhf";$("#stage").prepend(f)}put(f,"opacity",(Math.min(1,beat)*.22).toFixed(2));if(!lite)hhTick(te,beat)}else if(hhK){hhK="";$("#sin").style.transform=""}lvS+=((live?Math.min(1,lvRaw*3.2):.22+.14*Math.sin(te*3.1))-lvS)*.3;
   if(fN%(lite?4:2)===0){   // visuals at 30fps, written straight to the few layers that use them (no page-wide CSS variable changes)
-    if(curMode==="flow"){put(E.glow,"opacity",(.32+lvS*.45).toFixed(2));if(!lite)put(E.cover,"transform","scale("+(1+beat*.018).toFixed(3)+")")}
+    if(curMode==="flow"){put(E.glow,"opacity",(.32+lvS*.45).toFixed(2));if(!lite&&!SG)put(E.cover,"transform","scale("+(1+beat*.018).toFixed(3)+")")}
     else{const on=onScreen();if(on.glow)put(E.sglow,"opacity",(.16+lvS*.7+beat*.18).toFixed(2));if(on.sg)put(E.sg,"opacity",(.3+lvS*.55).toFixed(2));if(on.grp)put(E.sgrp,"transform","scale("+(1+beat*.05).toFixed(3)+")");
       if(!lite&&on.bars){const m=curMode==="amb"?1.6:1;bars.forEach((b,i)=>b.style.transform="scaleY("+(.06+lvS*(.55+.45*Math.sin(te*5+i*.9))*m).toFixed(3)+")")}}}}
 // one request of each kind at a time: when the PC or the USB link is slow, polls no longer queue up in front of button presses (gives up after 4 s, so a dead link never blocks it)
@@ -1606,7 +1635,7 @@ const poll=one({},async()=>{
         est=cur+Math.max(-.2,Math.min(.2,(g[g.length>>1]+now/1000-cur)*.35))}}                              // otherwise glide toward the best estimate (max 20 ms per 100 ms: no visible jump)
     tEst=now;playing=s.playing;body.classList.toggle("np",!playing);const newTrack=s.id!==tid;st=s;if(!newTrack)cv=s.curve&&s.curve.length?s.curve:null;if(newTrack)lyv=s.lyv;else if(s.lyv!==lyv){lyv=s.lyv;loadLyrics()}     // the Lyric doctor switched to a better version: reload;     // the PC just worked out the real timing by listening to the song
     if($("#pp")._p!==playing){$("#pp")._p=playing;$("#pp").innerHTML=playing?ICON.pause:ICON.play}$("#pp").setAttribute("aria-label",playing?"Pause":"Play");
-    if(newTrack){tid=s.id;key=s.key;lastArt="";artTok++;artUrl="";const c=$("#cover");c.style.backgroundImage="none";c.classList.add("empty");$("#glow").style.backgroundImage="none";
+    if(newTrack){tid=s.id;key=s.key;lastArt="";artTok++;artUrl="";const c=$("#cover");const kept=slid.img&&Date.now()<slid.until;slid.until=0;if(kept)slid.id=s.id;else{c.style.backgroundImage="none";c.classList.add("empty");$("#glow").style.backgroundImage="none"}
       $("#ti").textContent=s.title;$("#ar").textContent=s.artist;$("#sti").textContent=s.title;$("#sar").textContent=s.artist;lastSec=-1;xlk=1;syncUI();xlk=0;loadLyrics()}
     setCover(s);if(window.pdSongs){skey=s.key||s.id;pdSongs.see(s);if(newTrack)fan()}
   }catch(e){$("#ti").textContent="PC offline";$("#ar").textContent=""}});
@@ -1620,20 +1649,5 @@ $("#lyr").onclick=e=>{const p=e.target.closest("p[data-i]");if(p)seekLine(+p.dat
 $("#scn").addEventListener("click",e=>{const p=e.target.closest(".lst p");if(!p)return;e.stopPropagation();seekLine([...p.parentNode.children].indexOf(p),Math.max(0,[...p.children].indexOf(e.target.closest(".w"))))},true);   // Stage scrolling lyrics: tap a line to jump there
 syncUI();poll();setInterval(poll,700);requestAnimationFrame(frame);
 
-// swipe left = next song, swipe right = previous (all views). The screen follows the finger, flies off, and the new song slides in.
-(()=>{const R=document.documentElement;let x0,y0,dx,on,id;
-const free=e=>!e.target.closest("button,input,.seg,.pdv,#bar,[data-noswipe]");   // not from the volume control, the top bar or the style buttons
-addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"&&e.button||!free(e))return;x0=e.clientX;y0=e.clientY;dx=0;on=0;id=e.pointerId});
-addEventListener("pointermove",e=>{if(id!==e.pointerId||x0==null)return;const mx=e.clientX-x0,my=e.clientY-y0;
- if(!on){if(Math.abs(mx)>14&&Math.abs(mx)>Math.abs(my)*1.4)on=1;else return}
- dx=mx;R.style.transition="none";R.style.transform=`translateX(${dx*.55}px) rotate(${dx/900}deg)`;R.style.opacity=1-Math.min(Math.abs(dx)/700,.35)});
-const end=()=>{if(x0==null)return;const d=dx,was=on;x0=null;if(!was)return;
- R.style.transition="";R.style.transform="";R.style.opacity="";
- const W=innerWidth,go=Math.abs(d)>70;
- if(!go){R.animate([{transform:`translateX(${d*.55}px)`},{transform:"none"}],{duration:260,easing:"cubic-bezier(.2,1.4,.4,1)"});return}
- const dir=d<0?-1:1;swAt=Date.now();ctl(dir<0?"next":"prev");
- R.animate([{transform:`translateX(${d*.55}px)`,opacity:.9},{transform:`translateX(${dir*W*.6}px) rotate(${dir*4}deg)`,opacity:0}],{duration:170,easing:"ease-in"}).onfinish=()=>
-  R.animate([{transform:`translateX(${-dir*W*.45}px)`,opacity:0},{transform:"none",opacity:1}],{duration:320,easing:"cubic-bezier(.16,1,.3,1)"})};
-addEventListener("pointerup",end);addEventListener("pointercancel",end)})();
 try{navigator.wakeLock.request("screen")}catch(e){}
 </script></body></html>
