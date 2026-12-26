@@ -238,7 +238,24 @@ function show(on){if(!on){if(el){el.remove();el=null}return}
  document.body.appendChild(el)}
 var lT=0;function tick(){if(off||document.hidden||!window.PD||lT&&Date.now()-lT<6000)return;lT=Date.now();fetch("/api/x/lockpc?act=state",{cache:"no-store"}).then(function(r){if(r.status==404){off=1;return}return r.json()}).then(function(j){if(j)show(!!j.locked)}).catch(function(){}).then(function(){lT=0})}
 setInterval(tick,2500)})();
- 
+// The songs that were played, in order, for the cover slider of the music player: the one before, and the one that follows.
+// Windows and the browser do not say what comes next, so "next" is what followed this song last time (or the song you just went back from). Unknown = nothing is claimed.
+window.pdSongs=(function(){var G=function(k,d){try{return JSON.parse(localStorage[k])||d}catch(e){return d}},P=function(k,v){try{localStorage[k]=JSON.stringify(v)}catch(e){}};
+var D=G("pdSeq",0),C=G("pdCov",0),seen=0,got="",backAt=0;if(!D||!Array.isArray(D.h)||!Array.isArray(D.n))D={h:[],n:[],t:0};if(!Array.isArray(C))C=[];
+var next=function(k){var x=D.n.find(function(p){return p[0]===k});return x?x[1]:""},learn=function(a,b){if(a!==b)D.n=[[a,b]].concat(D.n.filter(function(p){return p[0]!==a})).slice(0,300)};
+var tell=function(dir){document.dispatchEvent(new CustomEvent("pdsongs",{detail:dir}))};
+function cover(s,k){var id=k+":"+s.artv;if(!s.art||got===id)return;got=id;var im=new Image();im.onload=function(){try{var c=document.createElement("canvas"),z=Math.min(im.width,im.height);c.width=c.height=200;c.getContext("2d").drawImage(im,(im.width-z)/2,(im.height-z)/2,z,z,0,0,200,200);
+  C=[{k:k,i:c.toDataURL("image/jpeg",.76)}].concat(G("pdCov",[]).filter(function(x){return x.k!==k})).slice(0,40);P("pdCov",C);tell(0)}catch(e){}};im.src="/api/music/art?k="+s.id+"&v="+s.artv}
+return{see:function(s){if(!s||!s.active)return;var k=s.key||s.id,now=Date.now(),a=D.h[D.h.length-1],dir=0;if(!k)return;
+  if(k!==a){var p=D.h[D.h.length-2],pressed=now-backAt<8000;
+    if(a&&now-D.t>20000)D.h.push(k);                         // nobody was watching for a while: other songs may have played in between, so learn nothing
+    else if(a&&(pressed||k===p&&next(k)===a)){learn(k,a);D.h.pop();if(k!==p)D.h=[k];dir=-1}
+    else{if(a){learn(a,k);dir=1}D.h.push(k)}
+    D.h=D.h.slice(-30);D.t=now;seen=now;backAt=0;P("pdSeq",D);tell(dir)}
+  else{D.t=now;if(now-seen>5000){seen=now;P("pdSeq",D)}}
+  cover(s,k)},
+ back:function(){backAt=Date.now()},
+ around:function(k){var i=D.h.lastIndexOf(k),f=function(x){var c=x&&C.find(function(y){return y.k===x});return c?c.i:""};return[f(i>0?D.h[i-1]:""),f(next(k))]}}})();
 // Hand control (pages/handcontrol.js): loaded on every page while it is switched on in Hand control. Its own page loads it by itself.
 (function(){try{if(location.pathname!=="/x/handcontrol"&&JSON.parse(localStorage.pdHand||"{}").on){var s=document.createElement("script");s.src="/x/handcontrol.js";document.head.append(s)}}catch(e){}})();
  

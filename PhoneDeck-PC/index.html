@@ -65,6 +65,18 @@ html[data-ui=glass]:not([data-skin]) #ti{display:block;position:absolute;left:0;
 @keyframes tk{0%{opacity:0;transform:scale(.6)}18%,70%{opacity:1;transform:none}to{opacity:0;transform:none}}
 #tabs button:focus-visible,.key:focus-visible,#mini button:focus-visible,#fab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 @media (prefers-reduced-motion:reduce){.key,#mini.on,.key .tk{animation-duration:.01s;animation-delay:0s}.key .tk{animation:none}}
+/* ---- calm: the tiles are plain and equal, colour comes only from the apps' own logos and the open page. More room between things, fewer lines */
+@media (orientation:landscape){#grid{gap:16px!important}}
+html[data-ui=glass]:not([data-skin]) body::before{opacity:.45}
+html[data-ui=glass]:not([data-skin]) .key{background:color-mix(in srgb,var(--s1) 88%,var(--s2));box-shadow:none;border-radius:22px;gap:10px}
+html[data-ui=glass]:not([data-skin]) .pl{background:none;--z:clamp(34px,calc(var(--rh,82px)*.36),50px)}
+html[data-ui=glass]:not([data-skin]) .pl .ic{font-size:calc(var(--z)*.8);color:color-mix(in srgb,var(--text) 88%,var(--s1))}
+html[data-ui=glass]:not([data-skin]) .pl .ic-img{width:88%}
+html[data-ui=glass]:not([data-skin]) .lb{color:color-mix(in srgb,var(--text) 78%,var(--s1));font-weight:500}
+html[data-ui=glass]:not([data-skin]) .key:not(.kn):active::after{background:var(--text);opacity:.08}html[data-ui=glass]:not([data-skin]) .key.lk:before{opacity:.35}
+html[data-ui=glass]:not([data-skin]) #ti{background:var(--s1)}html[data-ui=glass]:not([data-skin]) #sb i{background:color-mix(in srgb,var(--text) 40%,transparent)}html[data-ui=glass]:not([data-skin]) #sb{background:none}
+@media (orientation:landscape){html[data-ui=glass]:not([data-skin]) #top #mini{background:none}html[data-ui=glass]:not([data-skin]) #top #mtx small{display:none}html[data-ui=glass]:not([data-skin]) #top #mini.on{max-width:min(280px,36vw)}html[data-ui=glass]:not([data-skin]) #top #mtx b{font-weight:500}}
+html[data-ui=glass]:not([data-skin]) body #fab{background:none}
 </style></head><body>
 <div id="top"><div id="tabs"></div><div id="clock"></div></div>
 <div id="volbar"></div><div id="sb"><i></i></div>
@@ -82,7 +94,7 @@ const FMAP={"/music":"music","/files":"files","/tv":"tv","/idle":"idle"};
 function visible(b){const a=b.action||{};if(b.feature&&!featureOn(b.feature))return false;
   if(a.type==="open"&&FMAP[a.target]&&!featureOn(FMAP[a.target]))return false;
   return !(a.type==="audio"&&!featureOn("audio"))}
-function rows2(){const g=$("#grid");if(innerWidth<innerHeight){g.style.removeProperty("--rh");return barL()};g.style.setProperty("--rh",Math.max(84,Math.floor((g.clientHeight-12)/2))+"px");barL()}
+function rows2(){const g=$("#grid");if(innerWidth<innerHeight){g.style.removeProperty("--rh");return barL()};g.style.setProperty("--rh",Math.max(84,Math.floor((g.clientHeight-16)/2))+"px");barL()}
 addEventListener("resize",rows2);new ResizeObserver(rows2).observe($("#grid"));
 // the pill under the open page slides from the old name to the new one
 function pill(){const ti=$("#ti"),on=$("#tabs button.on");if(!ti||!on)return;const l=on.offsetLeft,w=on.offsetWidth,o=ti._r;if(o&&o[0]===l&&o[1]===w||!w)return;ti._r=[l,w];ti.style.width=w+"px";ti.style.transform=`translateX(${l}px)`;
@@ -129,11 +141,11 @@ addEventListener("resize",()=>cfg&&render());document.addEventListener("phoneaud
 const tickClock=()=>$("#clock").textContent=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
 tickClock();setInterval(tickClock,1000);
 // mini player (portrait)
-const mc=c=>fetch("/api/music/ctl",{method:"POST",body:JSON.stringify({cmd:c})}).then(()=>setTimeout(mpoll,350));
+const mc=c=>(c==="prev"&&window.pdSongs&&pdSongs.back(),fetch("/api/music/ctl",{method:"POST",body:JSON.stringify({cmd:c})}).then(()=>setTimeout(mpoll,350)));
 document.querySelectorAll("[data-c]").forEach(b=>{b.innerHTML=ICON[b.dataset.c==="toggle"?"play":b.dataset.c];b.onclick=e=>{e.stopPropagation();mc(b.dataset.c)}});
 $("#mini").onclick=()=>go("/music");
 place();let mid="";
-async function mpoll(){try{const s=await(await fetch("/api/music/now")).json(),m=$("#mini");
+async function mpoll(){try{const s=await(await fetch("/api/music/now")).json(),m=$("#mini");window.pdSongs&&pdSongs.see(s);
   if(!s.active||s.error||!featureOn("music")){m.classList.remove("on");return}m.classList.add("on");
   $("#mti").textContent=s.title;$("#mar").textContent=s.artist;
   const tg=document.querySelector('[data-c=toggle]');if(tg._p!==s.playing){tg._p=s.playing;tg.innerHTML=s.playing?ICON.pause:ICON.play}
