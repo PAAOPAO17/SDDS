@@ -24,7 +24,7 @@ function save(patch){Object.assign(S,patch);for(const k in patch)if(patch[k]===n
   fetch("/api/settings",{method:"POST",body:JSON.stringify(patch)}).catch(()=>{})}
 window.setAccent=(h,temp)=>{paint(h);if(!temp){save({accent:h});native()}};
 window.PD={settings:()=>S,save};
-
+ 
 const SDCSS="html.sd body{background:#000!important}html.sd #pd-wall,html.sd #glow,html.sd #shade{display:none!important}html.sd *{text-shadow:none!important}html.sd .key,html.sd .wd{opacity:.78}html.sd body[data-m=stage] #stage,html.sd body[data-m=amb] #stage{opacity:.78}";
 function applySd(){root.classList.toggle("sd",SD);let e=document.getElementById("pd-sd");if(SD&&!e){e=document.createElement("style");e.id="pd-sd";e.textContent=SDCSS;document.head.append(e)}if(!SD&&e)e.remove()}
 window.superDark=()=>SD;
@@ -48,7 +48,7 @@ ${M} .ok{box-shadow:none}`;
 let UI=["minimal","classic"].includes(ls("uiMode"))?ls("uiMode"):"glass";   // glass (default), classic = the original colourful tiles, minimal
 function applyUi(){if(UI==="minimal"){root.dataset.ui="minimal";if(!document.getElementById("pd-min")){const s=document.createElement("style");s.id="pd-min";s.textContent=MINCSS;document.head.append(s)}}
   else{root.dataset.ui=UI;const s=document.getElementById("pd-min");s&&s.remove()}skin()}
-
+ 
 // ---- themed skins: some palettes also change the SHAPE of the interface (original angular / tech styling, no logos or characters)
 const CH=n=>`polygon(${n}px 0,100% 0,100% calc(100% - ${n}px),calc(100% - ${n}px) 100%,0 100%,0 ${n}px)`,OC=n=>`polygon(${n}px 0,calc(100% - ${n}px) 0,100% ${n}px,100% calc(100% - ${n}px),calc(100% - ${n}px) 100%,${n}px 100%,0 calc(100% - ${n}px),0 ${n}px)`;
 const HEX="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0l28 16v32L28 64 0 48V16zM28 64v33M0 48v32M56 48v32' fill='none' stroke='%236dff3a' stroke-opacity='.08'/%3E%3C/svg%3E\")";
@@ -227,7 +227,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.addEventListener("click",e=>{if(open&&!fm.contains(e.target)&&e.target!==fab)fab.click()});
 });
 })();
-
+ 
 // PC lock screen (Lock PC button): while the PC is locked the phone shows an Unlock button that asks for fingerprint / face.
 (function(){var off=0,el=null,busy=0;
 function show(on){if(!on){if(el){el.remove();el=null}return}
@@ -238,3 +238,24 @@ function show(on){if(!on){if(el){el.remove();el=null}return}
  document.body.appendChild(el)}
 var lT=0;function tick(){if(off||document.hidden||!window.PD||lT&&Date.now()-lT<6000)return;lT=Date.now();fetch("/api/x/lockpc?act=state",{cache:"no-store"}).then(function(r){if(r.status==404){off=1;return}return r.json()}).then(function(j){if(j)show(!!j.locked)}).catch(function(){}).then(function(){lT=0})}
 setInterval(tick,2500)})();
+// The songs that were played, in order, for the cover slider of the music player: the one before, and the one that follows.
+// Windows and the browser do not say what comes next, so "next" is what followed this song last time (or the song you just went back from). Unknown = nothing is claimed.
+window.pdSongs=(function(){var G=function(k,d){try{return JSON.parse(localStorage[k])||d}catch(e){return d}},P=function(k,v){try{localStorage[k]=JSON.stringify(v)}catch(e){}};
+var D=G("pdSeq",0),C=G("pdCov",0),seen=0,got="",backAt=0;if(!D||!Array.isArray(D.h)||!Array.isArray(D.n))D={h:[],n:[],t:0};if(!Array.isArray(C))C=[];
+var next=function(k){var x=D.n.find(function(p){return p[0]===k});return x?x[1]:""},learn=function(a,b){if(a!==b)D.n=[[a,b]].concat(D.n.filter(function(p){return p[0]!==a})).slice(0,300)};
+var tell=function(dir){document.dispatchEvent(new CustomEvent("pdsongs",{detail:dir}))};
+function cover(s,k){var id=k+":"+s.artv;if(!s.art||got===id)return;got=id;var im=new Image();im.onload=function(){try{var c=document.createElement("canvas"),z=Math.min(im.width,im.height);c.width=c.height=200;c.getContext("2d").drawImage(im,(im.width-z)/2,(im.height-z)/2,z,z,0,0,200,200);
+  C=[{k:k,i:c.toDataURL("image/jpeg",.76)}].concat(G("pdCov",[]).filter(function(x){return x.k!==k})).slice(0,40);P("pdCov",C);tell(0)}catch(e){}};im.src="/api/music/art?k="+s.id+"&v="+s.artv}
+return{see:function(s){if(!s||!s.active)return;var k=s.key||s.id,now=Date.now(),a=D.h[D.h.length-1],dir=0;if(!k)return;
+  if(k!==a){var p=D.h[D.h.length-2],pressed=now-backAt<8000;
+    if(a&&now-D.t>20000)D.h.push(k);                         // nobody was watching for a while: other songs may have played in between, so learn nothing
+    else if(a&&(pressed||k===p&&next(k)===a)){learn(k,a);D.h.pop();if(k!==p)D.h=[k];dir=-1}
+    else{if(a){learn(a,k);dir=1}D.h.push(k)}
+    D.h=D.h.slice(-30);D.t=now;seen=now;backAt=0;P("pdSeq",D);tell(dir)}
+  else{D.t=now;if(now-seen>5000){seen=now;P("pdSeq",D)}}
+  cover(s,k)},
+ back:function(){backAt=Date.now()},
+ around:function(k){var i=D.h.lastIndexOf(k),f=function(x){var c=x&&C.find(function(y){return y.k===x});return c?c.i:""};return[f(i>0?D.h[i-1]:""),f(next(k))]}}})();
+// Hand control (pages/handcontrol.js): loaded on every page while it is switched on in Hand control. Its own page loads it by itself.
+(function(){try{if(location.pathname!=="/x/handcontrol"&&JSON.parse(localStorage.pdHand||"{}").on){var s=document.createElement("script");s.src="/x/handcontrol.js";document.head.append(s)}}catch(e){}})();
+ 
