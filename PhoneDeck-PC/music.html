@@ -1010,7 +1010,8 @@ const devKey=()=>window.phoneAudioOn&&phoneAudioOn()?"phone":(st&&st.dev)||"";
 const BT=/bluetooth|hands-free|airpods|buds|headset|wh-|wf-|tws|soundcore|jbl/i;
 const ADV={hh:.09,hhdrill:.09};   // seconds: the pop / shrink animation of those looks takes a moment to be seen, so words start a little early
 const lead=()=>(PD.settings().lyricLead??0.1)+(BT.test(devKey())?0.2:0);
-const ctl=(cmd,value)=>(cmd==="prev"&&window.pdSongs&&pdSongs.back(),fetch(api+"ctl",{method:"POST",body:JSON.stringify({cmd,value})}).then(()=>setTimeout(poll,300)));
+let covT=0;const covHold=()=>{if(curMode==="flow")covT=performance.now()+12000};   // you are picking a song on the covers: stay there 12 s after the last slide
+const ctl=(cmd,value)=>((cmd==="next"||cmd==="prev")&&covHold(),cmd==="prev"&&window.pdSongs&&pdSongs.back(),fetch(api+"ctl",{method:"POST",body:JSON.stringify({cmd,value})}).then(()=>setTimeout(poll,300)));
 [["#back","back"],["#vd","volDown"],["#mu","mute"],["#vu","volUp"],["#pv","prev"],["#nx","next"],["#pp","play"]].forEach(([s,i])=>$(s).innerHTML=ICON[i]);
 const IC=p=>`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`,T10='<text x="12" y="16" text-anchor="middle" font-size="8" font-weight="800" fill="currentColor" stroke="none" font-family="system-ui">10</text>';
 $("#tog").innerHTML=ICON.lyrics+"Lyrics";$("#styb").innerHTML=IC('<path d="M5 19L14.5 9.5M17 3l.9 2.6L20.5 6.5l-2.6.9L17 10l-.9-2.6L13.5 6.5l2.6-.9zM7 4v4M5 6h4M19 14v4M17 16h4"/>')+"Style";$("#sgo").innerHTML=IC('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')+"<span>Full screen</span>";$("#shx").innerHTML=IC('<path d="M6 6l12 12M18 6L6 18"/>');
@@ -1057,7 +1058,7 @@ function paintFan(n){const F=$("#fan"),q=n[0].img+"|"+n[1].img;slN=n;if(q===fanS
 function fan(){if(slBusy||Date.now()<slid.until)return;paintFan(window.pdSongs&&skey?pdSongs.around(skey):[NOC,NOC,NOC])}
 const slides=()=>curMode==="flow"&&body.dataset.flow==="cine"&&!app.classList.contains("lm")&&$("#fan").children.length===2;
 let SG=null;   // sizes, measured once per drag
-function slGrab(){const c=$("#cover"),k=[...$("#fan").children].map(e=>{const m=new DOMMatrix(getComputedStyle(e).transform);return{e,s:m.m22,x:m.m41+e.offsetWidth/2}});const w=c.offsetWidth,h=c.offsetHeight;
+function slGrab(){covHold();const c=$("#cover"),k=[...$("#fan").children].map(e=>{const m=new DOMMatrix(getComputedStyle(e).transform);return{e,s:m.m22,x:m.m41+e.offsetWidth/2}});const w=c.offsetWidth,h=c.offsetHeight;
   if(c._c)c._c.transform="";SG={c,k,w,big:h/k[1].e.offsetHeight,sm:k[1].e.offsetHeight*k[1].s/h}}
 function slPut(q){const{c,k,big,sm}=SG,a=Math.abs(q),into=q<0?1:0;     // q: -1 = the next song is in the middle, 1 = the one before
   c.style.transform=`translateX(${(q*Math.abs(k[1].x)).toFixed(1)}px) scale(${(1-(1-sm)*a).toFixed(4)})`;
@@ -1246,7 +1247,7 @@ async function loadLyrics(){const box=$("#lyr");L=[];act=-2;suppress=-2;force=fa
     sgoUpd();vibeApply(my)}
   catch(e){box.innerHTML='<p class="nl">Lyrics unavailable</p>'}}
 // ---- the "director": decides how each part of the song is shown
-function modeFor(k,te){const s=PD.settings().lyricStyle||"auto";if(!L.length)return noLy&&!vizOff&&(force||s!=="flow")?"viz":"flow";if(force&&k>=0)return"stage";if(s==="flow"||k<=suppress)return"flow";const gap=k>=0&&(!L[k][1].trim()||te-L[k][0]>8&&(!L[k+1]||L[k+1][0]-te>3));   // intro, instrumental break or the outro: the visualizer, never an empty screen
+function modeFor(k,te){if(!force&&curMode==="flow"&&performance.now()<covT)return"flow";const s=PD.settings().lyricStyle||"auto";if(!L.length)return noLy&&!vizOff&&(force||s!=="flow")?"viz":"flow";if(force&&k>=0)return"stage";if(s==="flow"||k<=suppress)return"flow";const gap=k>=0&&(!L[k][1].trim()||te-L[k][0]>8&&(!L[k+1]||L[k+1][0]-te>3));   // intro, instrumental break or the outro: the visualizer, never an empty screen
   if(s==="stage")return k<0||gap?"viz":"stage";
   if(body.dataset.flow==="cine"&&(k<0||gap))return"flow";   // the Cinematic view is never empty: no visualizer in between
   if(k<0)return te<L[0][0]-1.5?"viz":"flow";if(gap)return"viz";return run[k]?"stage":"flow"}
@@ -1652,13 +1653,15 @@ $("#lyr").onclick=e=>{const p=e.target.closest("p[data-i]");if(p)seekLine(+p.dat
 $("#scn").addEventListener("click",e=>{const p=e.target.closest(".lst p");if(!p)return;e.stopPropagation();seekLine([...p.parentNode.children].indexOf(p),Math.max(0,[...p.children].indexOf(e.target.closest(".w"))))},true);   // Stage scrolling lyrics: tap a line to jump there
 syncUI();poll();setInterval(poll,700);requestAnimationFrame(frame);
 
-// ---- the meter: how smooth this phone really is, told to the PC every 4 s (ext/perflog.py, in memory only). Costs one subtraction per frame.
-(()=>{if(!/Android/.test(navigator.userAgent)&&!window.pdMeter)return;let d=[],w=[],l=0,t0=0,k="";const ch=new MessageChannel();let a=0;ch.port1.onmessage=()=>{w.push(performance.now()-a)};
+// ---- the meter: how smooth this phone really is, told to the PC every 4 s (ext/perflog.py, in memory only)
+(()=>{if(!/Android/.test(navigator.userAgent)&&!window.pdMeter)return;let d=[],w=[],l=0,t0=0,k="",a=0,lo=[0,0,0,0,0],sc={},tr="",ts=null;const ch=new MessageChannel();ch.port1.onmessage=()=>{w.push(performance.now()-a)};
 const id=()=>[curMode,curMode==="flow"?(body.dataset.calm?"clean":body.dataset.flow)+(app.classList.contains("lm")?"+lyrics":""):body.dataset.look].join(":");
-let gpu="";try{const g=document.createElement("canvas").getContext("webgl"),x=g.getExtension("WEBGL_debug_renderer_info");gpu=g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER);g.getExtension("WEBGL_lose_context").loseContext()}catch(e){}
-(function f(t){requestAnimationFrame(f);if(document.hidden){l=0;return}if(l)d.push(t-l);l=t;a=t;ch.port2.postMessage(0);const n=id();if(!t0||n!==k){k=n;t0=t;d=[];w=[];return}
- if(t-t0<4000)return;const s=[...d].sort((x,y)=>x-y),v=[...w].sort((x,y)=>x-y),q=(z,p)=>Math.round((z[Math.min(z.length-1,z.length*p|0)]||0)*10)/10;let hc=0;try{const c=JSON.parse(localStorage.pdHand||"{}");hc=c.on?(c.active===false?1:2):0}catch(e){}
- const o={v:k,fps:Math.round(1000*d.length/(t-t0)),p50:q(s,.5),p95:q(s,.95),max:q(s,1),main50:q(v,.5),main95:q(v,.95),eye:hc,lite:+lite,play:+playing,wh:innerWidth+"x"+innerHeight+"@"+devicePixelRatio.toFixed(2),cores:navigator.hardwareConcurrency,gpu,ua:(/Chrome\/\d+/.exec(navigator.userAgent)||[""])[0]};
- t0=t;d=[];w=[];fetch("/api/x/perflog",{method:"POST",body:JSON.stringify(o)}).catch(()=>{})})(0)})();
+try{new PerformanceObserver(x=>{for(const e of x.getEntries()){const end=e.startTime+e.duration;lo[0]++;lo[1]+=e.duration;lo[2]+=e.renderStart?e.renderStart-e.startTime:e.duration;if(e.renderStart){lo[3]+=(e.styleAndLayoutStart||end)-e.renderStart;if(e.styleAndLayoutStart)lo[4]+=end-e.styleAndLayoutStart}
+  for(const s of e.scripts){const n=(s.sourceURL||"").split("/").pop().slice(0,20)+":"+(s.sourceFunctionName||s.invoker||"").slice(0,24);sc[n]=(sc[n]||0)+s.duration}}}).observe({type:"long-animation-frame",buffered:false})}catch(e){}
+const zero=()=>{d=[];w=[];lo=[0,0,0,0,0];sc={}};
+(function f(t){requestAnimationFrame(f);if(document.hidden){l=0;return}if(l)d.push(t-l);l=t;a=performance.now();ch.port2.postMessage(0);const n=id();if(!t0||n!==k){k=n;t0=t;zero();return}
+ if(t-t0<4000)return;const s=[...d].sort((x,y)=>x-y),v=[...w].sort((x,y)=>x-y),q=(z,p)=>Math.round((z[Math.min(z.length-1,z.length*p|0)]||0)*10)/10;let hc="";try{const c=PDHand.status();hc=c.state+(c.active?"+active":"")+(c.byEye?"+eye":"")}catch(e){}
+ const o={v:k,fps:Math.round(1000*d.length/(t-t0)),p50:q(s,.5),p95:q(s,.95),max:q(s,1),main50:q(v,.5),main95:q(v,.95),long:lo.map(Math.round).join("/"),top:Object.entries(sc).sort((x,y)=>y[1]-x[1]).slice(0,5).map(e=>e[0]+" "+Math.round(e[1])).join(", "),eye:hc,lite:+lite,play:+playing,tr};
+ t0=t;zero();fetch("/api/x/perflog",{method:"POST",body:JSON.stringify(o)}).then(r=>r.json()).then(j=>{if((j.id||"")===tr)return;tr=j.id||"";if(!ts)document.head.append(ts=document.createElement("style"));ts.textContent=j.css||"";if(j.look)pickLook(j.look);t0=0}).catch(()=>{})})(0)})();
 try{navigator.wakeLock.request("screen")}catch(e){}
 </script></body></html>
