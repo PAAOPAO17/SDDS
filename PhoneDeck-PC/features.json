@@ -214,5 +214,15 @@
    "pages/handcontrol.js",
    "pages/gesture.js"
   ]
+ },
+ {
+  "id": "page:music-cinematic-fast",
+  "kind": "page",
+  "label": "Music",
+  "icon": "🧩",
+  "path": "/x/music-cinematic-fast",
+  "files": [
+   "pages/music-cinematic-fast.html"
+  ]
  }
 ]

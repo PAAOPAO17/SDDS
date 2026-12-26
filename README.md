@@ -132,4 +132,5 @@ Drop one of these into Studio > Features:
 | 🔊 | Volume control | package | On |
 | 🎛️ | Gesture volume | package | On |
 | 👁️ | Eye + hand control | package | On |
+| 🧩 | Music | page | On |
 <!-- FEATURES:END -->

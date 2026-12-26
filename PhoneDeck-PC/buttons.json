@@ -342,6 +342,18 @@
         "target": "/x/handcontrol"
       },
       "img": "/icons/pkghandcontrol_1798184546.png"
+    },
+    {
+      "id": "page-music-cinematic-fast",
+      "page": "Apps",
+      "label": "Music",
+      "icon": "🧩",
+      "color": "#0ea5e9",
+      "feature": "page:music-cinematic-fast",
+      "action": {
+        "type": "open",
+        "target": "/x/music-cinematic-fast"
+      }
     }
   ]
 }
