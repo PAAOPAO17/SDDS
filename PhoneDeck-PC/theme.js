@@ -241,13 +241,13 @@ setInterval(tick,2500)})();
 // The songs that were played, in order, for the cover slider of the music player: the one before, and the one that follows.
 // Windows and the browser do not say what comes next, so "next" is what followed this song last time (or the song you just went back from). Unknown = nothing is claimed.
 window.pdSongs=(function(){var G=function(k,d){try{return JSON.parse(localStorage[k])||d}catch(e){return d}},P=function(k,v){try{localStorage[k]=JSON.stringify(v)}catch(e){}};
-var D=G("pdSeq",0),C=G("pdCov",0),seen=0,got="",backAt=0;if(!D||!Array.isArray(D.h)||!Array.isArray(D.n))D={h:[],n:[],t:0};if(!Array.isArray(C))C=[];
+var D=G("pdSeq",0),C=G("pdCovs",0),seen=0,got="",backAt=0;if(!D||!Array.isArray(D.h)||!Array.isArray(D.n))D={h:[],n:[],t:0};if(!Array.isArray(C))C=[];try{localStorage.removeItem("pdCov");localStorage.removeItem("pdRec")}catch(e){}
 var next=function(k){var x=D.n.find(function(p){return p[0]===k});return x?x[1]:""},learn=function(a,b){if(a!==b)D.n=[[a,b]].concat(D.n.filter(function(p){return p[0]!==a})).slice(0,300)};
 var tell=function(dir){document.dispatchEvent(new CustomEvent("pdsongs",{detail:dir}))};
 var U={key:""},qK="",qT=0;      // the player's real queue, when the browser extension sends it (ext/upnext.py)
 function queue(k,now){if(k!==qK){qK=k;qT=0}if(now-qT<(U.key===k?2500:600))return;qT=now;fetch("/api/x/upnext",{cache:"no-store"}).then(function(r){return r.ok?r.json():{key:""}}).then(function(j){var o=JSON.stringify(U);U=j&&j.key?j:{key:""};if(JSON.stringify(U)!==o)tell(0)}).catch(function(){})}
-function cover(s,k){var id=k+":"+s.artv;if(!s.art||got===id)return;got=id;var im=new Image();im.onload=function(){try{var c=document.createElement("canvas"),z=Math.min(im.width,im.height);c.width=c.height=200;c.getContext("2d").drawImage(im,(im.width-z)/2,(im.height-z)/2,z,z,0,0,200,200);
-  C=[{k:k,i:c.toDataURL("image/jpeg",.76)}].concat(G("pdCov",[]).filter(function(x){return x.k!==k})).slice(0,40);P("pdCov",C);tell(0)}catch(e){}};im.src="/api/music/art?k="+s.id+"&v="+s.artv}
+function cover(s,k){var id=k+":"+s.artv;if(!s.art||got===id)return;got=id;var im=new Image();im.onload=function(){(window.requestIdleCallback||setTimeout)(function(){try{var c=document.createElement("canvas"),z=Math.min(im.width,im.height);c.width=c.height=200;c.getContext("2d").drawImage(im,(im.width-z)/2,(im.height-z)/2,z,z,0,0,200,200);
+  localStorage["pdC:"+k]=c.toDataURL("image/jpeg",.76);C=[k].concat(G("pdCovs",[]).filter(function(x){return x!==k}));while(C.length>40)localStorage.removeItem("pdC:"+C.pop());P("pdCovs",C);tell(0)}catch(e){}},window.requestIdleCallback?{timeout:2500}:900)};im.src="/api/music/art?k="+s.id+"&v="+s.artv}
 return{see:function(s){if(!s||!s.active)return;var k=s.key||s.id,now=Date.now(),a=D.h[D.h.length-1],dir=0;if(!k)return;
   if(k!==a){var p=D.h[D.h.length-2],pressed=now-backAt<8000;
     if(a&&now-D.t>20000)D.h.push(k);                         // nobody was watching for a while: other songs may have played in between, so learn nothing
@@ -258,7 +258,7 @@ return{see:function(s){if(!s||!s.active)return;var k=s.key||s.id,now=Date.now(),
   cover(s,k);queue(k,now)},
  back:function(){backAt=Date.now()},
  // [before, next, the one after that]: picture (or "") and names
- around:function(k){var i=D.h.lastIndexOf(k),f=function(x){var c=x&&C.find(function(y){return y.k===x});return{img:c?c.i:"",t:"",a:""}},g=function(x){return x?{img:x.img?"/api/x/upnext?art="+x.id:"",t:x.t,a:x.a}:{img:"",t:"",a:""}};
+ around:function(k){var i=D.h.lastIndexOf(k),f=function(x){var c="";try{c=x&&localStorage["pdC:"+x]||""}catch(e){}return{img:c,t:"",a:""}},g=function(x){return x?{img:x.img?"/api/x/upnext?art="+x.id:"",t:x.t,a:x.a}:{img:"",t:"",a:""}};
   if(U.key===k){var p=g(U.prev);return[p.img?p:f(i>0?D.h[i-1]:""),g(U.next[0]),g(U.next[1])]}
   return[f(i>0?D.h[i-1]:""),f(next(k)),f(next(next(k)))]}}})();
 // Hand control (pages/handcontrol.js): loaded on every page while it is switched on in Hand control. Its own page loads it by itself.
