@@ -269,6 +269,20 @@
   }
   if (flag()) start();
 
+  // ---- lyrics: how many seconds after the PC the sound is heard, so the music page can show the words with it. If this phone is quiet, the other
+  // phone's sound counts; 0 when only the PC itself plays.
+  let heard = 0;
+  const hear = async () => {
+    if (S.on) heard = held + BASE;
+    else if (WIRED && N.audioOn()) heard = BASE;
+    else if (!document.hidden) try {
+      const r = await fetch("/api/audio/clock", {cache: "no-store"}), j = r.ok ? await r.json() : {};
+      if (!S.on) heard = j.air || j.web ? j.hold + BASE : j.usb ? BASE : 0;
+    } catch {}
+  };
+  if (/^\/music/.test(location.pathname)) { hear(); setInterval(hear, 3000); document.addEventListener("pcspeaker", hear); }
+  window.pcHear = () => heard / 1000;
+
   // ---- on the USB phone: switch between the app's own player (alone) and this one (together with Master Control)
   if (WIRED) {
     const orig = window.togglePhoneAudio; let alone = 0, stuck = 0, notBefore = 0, busy = false;
