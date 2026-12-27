@@ -51,12 +51,16 @@ One fingerprint opens it for 12 hours. It is made for a phone held upright, and 
 
 | Page | What it does |
 |---|---|
-| Control | Volume, the song that is playing, lock, message, restart and shut down. Restart and Shut down: hold, then fingerprint |
+| Control | Volume, the song that is playing, lock and unlock, message, restart and shut down. Restart and Shut down: hold, then fingerprint |
 | Deck | Your PhoneDeck buttons. Ones with a padlock ask for your fingerprint each time |
 | Screen | Live picture with a trackpad, and typing on the PC. Pick **Data saver** on mobile data. Turn the phone for a larger picture |
-| Settings | Activity alerts, notifications, add a fingerprint, lock the app |
+| Settings | Activity alerts, notifications, which lock **Lock PC** uses, lock the app |
 
 **PhoneDeck** must be running on the same PC for Deck, the song and the trackpad. Without it, everything else still works and Screen is view only.
+**Lock PC** uses PhoneDeck's lock, and the same button then opens it with your fingerprint. Windows' own lock is stronger but only opens at the PC. Choose in Settings.
+
+**Another phone:** open your link on it, tap **Register this phone** and type the setup PIN. To see the PIN, open `localhost:8765/setup` on your computer and click **Show PIN / add a phone**.
+
 PhoneDeck has no login of its own, so `files/deck.py` passes nothing on until a fingerprint was given, and checks the padlock buttons again on the PC.
 "Phone audio" and the buttons that use a phone over USB still belong to the phone on the cable.
 
