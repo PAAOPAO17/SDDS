@@ -1015,7 +1015,8 @@ const devKey=()=>window.phoneAudioOn&&phoneAudioOn()?"phone":(st&&st.dev)||"";
 // automatic timing: base trim + the extra delay Bluetooth outputs have (the PC reports which output is active); nothing to tap or adjust
 const BT=/bluetooth|hands-free|airpods|buds|headset|wh-|wf-|tws|soundcore|jbl/i;
 const ADV={hh:.09,hhdrill:.09};   // seconds: the pop / shrink animation of those looks takes a moment to be seen, so words start a little early
-const lead=()=>(PD.settings().lyricLead??0.1)+(BT.test(devKey())?0.2:0);
+const lead=()=>(PD.settings().lyricLead??0.1)+(BT.test(devKey())?0.2:0)-late();
+const late=()=>window.pcHear?pcHear():0;   // the phones play the PC's sound a moment after the PC: the words wait for it (speaker.js)
 let covT=0;const covHold=()=>{if(curMode==="flow")covT=performance.now()+12000};   // you are picking a song on the covers: stay there 12 s after the last slide
 const ctl=(cmd,value)=>((cmd==="next"||cmd==="prev")&&covHold(),cmd==="prev"&&window.pdSongs&&pdSongs.back(),fetch(api+"ctl",{method:"POST",body:JSON.stringify({cmd,value})}).then(()=>setTimeout(poll,300)));
 [["#back","back"],["#vd","volDown"],["#mu","mute"],["#vu","volUp"],["#pv","prev"],["#nx","next"],["#pp","play"]].forEach(([s,i])=>$(s).innerHTML=ICON[i]);
@@ -1671,7 +1672,7 @@ $("#sk").oninput=()=>{drag=true;E.sk._q="";$("#sk").style.setProperty("--p",$("#
 // seeking: the lyrics jump at once (no waiting for the PC's answer); the PC then confirms and the clock settles
 function seekTo(t){t=Math.max(0,Math.min(t,st.dur||t));est=t;tEst=performance.now();smp=[];settle=tEst;lastSec=-1;
   fetch(api+"ctl",{method:"POST",body:JSON.stringify({cmd:"seek",value:t})}).then(()=>{setTimeout(poll,150);setTimeout(poll,800)}).catch(()=>{})}
-const seekLine=(i,j)=>{const l=L[i],a=l[0]+(l[2]&&l[2][j]?l[2][j][0]:0);seekTo(a-lead()-offAt(a))};   // tap a word = that word (when the source has word timing), else the line
+const seekLine=(i,j)=>{const l=L[i],a=l[0]+(l[2]&&l[2][j]?l[2][j][0]:0);seekTo(a-lead()-late()-offAt(a))};   // tap a word = that word (when the source has word timing), else the line
 $("#sk").onchange=()=>{drag=false;seekTo($("#sk").value/1000*st.dur)};
 $("#lyr").onclick=e=>{const p=e.target.closest("p[data-i]");if(p)seekLine(+p.dataset.i,Math.max(0,[...p.children].indexOf(e.target.closest(".w"))))};
 $("#scn").addEventListener("click",e=>{const p=e.target.closest(".lst p");if(!p)return;e.stopPropagation();seekLine([...p.parentNode.children].indexOf(p),Math.max(0,[...p.children].indexOf(e.target.closest(".w"))))},true);   // Stage scrolling lyrics: tap a line to jump there
