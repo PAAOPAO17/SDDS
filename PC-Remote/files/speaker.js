@@ -59,7 +59,8 @@
   });`;
 
   const S = window.Speaker = {
-    on: false, state: "off", usb: 0, stat: null, trim: +get("pcr_trim", 0) || 0, hold: +get("pcr_hold", 250) || 250,
+    on: false, state: "off", usb: 0, stat: null, trim: +get("pcr_trim", 60) || 0,      // 60: measured on the Infinix (225 ms in all)
+    hold: +get("pcr_hold", 250) || 250,
     start, stop, toggle: () => S.on ? stop() : start(),
     autoSync, syncing: false,
     setTrim(ms) { S.trim = Math.max(-300, Math.min(900, Math.round(ms))); put("pcr_trim", S.trim); aim(); },
