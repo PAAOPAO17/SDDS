@@ -35,6 +35,14 @@
     try { await biometric(); last = Date.now(); return true; } catch (e) { toast(why(e)); return false; }
   };
 
+  // ---- "Phone speaker" on these pages means this phone, not the one on USB
+  const SP = window.Speaker;
+  if (SP && window.togglePhoneAudio) {
+    window.phoneAudioOn = () => SP.on;
+    window.togglePhoneAudio = async () => { SP.toggle(); };
+    document.addEventListener("pcspeaker", e => { document.dispatchEvent(new Event("phoneaudio")); if (e.detail.error) toast(e.detail.error); else if (e.detail.state === "on") toast("PC sound is on this phone"); });
+  }
+
   // ---- when the session ends: back to the app, which asks for the fingerprint
   window.fetch = async (u, opt) => {
     const r = await real(u, opt);

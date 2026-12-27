@@ -84,6 +84,11 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 #stats{display:flex;gap:18px;padding:2px 6px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 #stats b{color:var(--text);font-weight:600;margin-left:5px}
 
+#spk{padding:0;overflow:hidden}#spk .li{min-height:68px}#spk[data-on="1"] #spkb svg.i{color:var(--red)}
+#sync{padding:0 18px 16px;display:grid;grid-template-columns:48px 1fr 48px;gap:4px 12px;align-items:center;text-align:center}
+#sync p{grid-column:1/-1;font-size:13px;color:var(--muted);text-align:left}
+#sync .rb{width:48px;height:48px;font-size:22px}#trim{font-variant-numeric:tabular-nums;font-weight:500}
+
 /* deck */
 #pages{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
 #pages button{height:44px;padding:0 18px;border-radius:22px;background:var(--s1);white-space:nowrap;color:var(--muted);font-weight:500}
@@ -178,6 +183,10 @@ select option{background:#141414}
         <button class="c" data-c="toggle" aria-label="Play or pause"><svg class="i"><use id="pp" href="#i-play"/></svg></button>
         <button class="c" data-c="next" aria-label="Next song"><svg class="i"><use href="#i-next"/></svg></button>
       </div>
+      <div class="card" id="spk" hidden>
+        <button class="li" id="spkb" role="switch" aria-checked="false"><svg class="i"><use href="#i-spk"/></svg><div>PC sound on this phone<small id="spkt">Use this phone as a speaker</small></div><span class="sw"></span></button>
+        <div id="sync" hidden><p>Hear an echo between the two phones? Tap until it's gone.</p><button class="rb" data-t="-10" aria-label="This phone earlier">−</button><span id="trim" role="status"></span><button class="rb" data-t="10" aria-label="This phone later">+</button></div>
+      </div>
       <div class="two">
         <button class="act" id="lock"><svg class="i"><use id="lki" href="#i-lock"/></svg><span id="lkt">Lock PC</span></button>
         <button class="act" id="message"><svg class="i"><use href="#i-msg"/></svg>Message</button>
@@ -240,7 +249,7 @@ select option{background:#141414}
 <symbol id="i-msg" viewBox="0 0 24 24"><path d="M4 5.5h16v11H10l-4 3.5v-3.5H4z"/></symbol>
 <symbol id="i-restart" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-5"/><path d="M19.5 3.5V8H15"/></symbol>
 <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></symbol>
-<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
+<symbol id="i-spk" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="3.2"/><path d="M12 6.8h.01"/></symbol><symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
 <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 6v12l-9-6z" fill="currentColor"/><path d="M6 6v12"/></symbol>
 <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 6v12l9-6z" fill="currentColor"/><path d="M18 6v12"/></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></symbol>
@@ -251,6 +260,7 @@ select option{background:#141414}
 <symbol id="i-finger" viewBox="0 0 24 24"><path d="M6 8a7 7 0 0 1 12.5 4.5c0 2 0 3.5-.5 5M5 12c0 2 0 3-.8 4.5M8.5 19c1-2 1.2-4 1.2-6.5a2.3 2.3 0 0 1 4.6 0c0 3-.3 5.5-1.3 8"/></symbol>
 </defs></svg>
 
+<script src="/speaker.js"></script>
 <script>
 const $ = id => document.getElementById(id), all = (s, r = document) => [...r.querySelectorAll(s)];
 const enc = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -338,6 +348,7 @@ async function ping() {
   paint();
 }
 function paint() {
+  paintSpk();
   const bad = !S.online || !S.helper; $("head").classList.toggle("bad", bad);
   $("state").textContent = !S.online ? "Offline" : !S.helper ? "Helper not running" : S.deck ? "Connected" : "PhoneDeck closed";
   $("clear").hidden = !S.msg; $("alerts").setAttribute("aria-checked", S.alerts);
@@ -352,7 +363,7 @@ $("enroll").onsubmit = e => { e.preventDefault(); attempt(enroll)(); };
 let manual = false;
 $("reg").onclick = () => { manual = true; gate("enroll"); $("pin").focus(); };
 $("ecancel").onclick = () => { manual = false; gate(S.unlocked ? "" : "locked"); };
-$("leave").onclick = attempt(async () => { check(await post("/api/deck/lock"), "Couldn't lock"); S.unlocked = false; stopPic(); gate("locked"); });
+$("leave").onclick = attempt(async () => { check(await post("/api/deck/lock"), "Couldn't lock"); S.unlocked = false; stopPic(); window.Speaker && Speaker.stop(); gate("locked"); });
 $("ts").onclick = () => {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), shop = "https://play.google.com/store/apps/details?id=com.tailscale.ipn";
   location.href = ios ? "tailscale://" : "intent://#Intent;scheme=tailscale;package=com.tailscale.ipn;S.browser_fallback_url=" + encodeURIComponent(shop) + ";end";
@@ -384,6 +395,17 @@ const sendVol = attempt(async body => {
 });
 $("vol").oninput = () => { S.vol = +$("vol").value; const b = {level: S.vol}; if (S.muted) { S.muted = false; b.mute = false; } paintVol(); sendVol(b); };
 $("mute").onclick = () => { buzz(10); S.muted = !S.muted; paintVol(); sendVol({mute: S.muted}); };
+
+// ---- this phone as a speaker for the PC (speaker.js)
+function paintSpk() {
+  const P = window.Speaker; $("spk").hidden = !P || !secure || !(S.deck || P.on); if (!P) return;
+  $("spkb").setAttribute("aria-checked", P.on); $("spk").dataset.on = P.on ? 1 : 0;
+  $("spkt").textContent = !P.on ? "Use this phone as a speaker" : P.state === "on" ? (P.usb ? "Playing here and on the PhoneDeck phone" : "Playing. Turn on Phone speaker on the PhoneDeck phone for two") : P.state === "tap" ? "Tap anywhere to carry on" : "Connecting…";
+  $("sync").hidden = !(P.on && P.state === "on" && P.usb); $("trim").textContent = P.trim ? Math.abs(P.trim) + " ms " + (P.trim < 0 ? "earlier" : "later") : "In time";
+}
+$("spkb").onclick = () => { buzz(10); Speaker.toggle(); paintSpk(); };
+all("[data-t]").forEach(b => b.onclick = () => { buzz(8); Speaker.setTrim(Speaker.trim + +b.dataset.t); paintSpk(); });
+document.addEventListener("pcspeaker", e => { paintSpk(); if (e.detail.error) toast(e.detail.error, true); });
 
 // ---- full screen: the installed app starts that way (manifest); in a browser tab, or an app installed earlier, the first plain tap does it.
 // Not on buttons that open a phone prompt (fingerprint, install, notifications): those need the tap for themselves.
@@ -470,7 +492,7 @@ async function loadDeck() {
   } catch { if (!deckSig) say("Couldn't load your buttons", "Trying again…"); }
 }
 const PATHF = {"/music": "music", "/files": "files", "/tv": "tv", "/idle": "idle"};
-const visible = b => { const a = b.action || {}; return !(b.feature && off[b.feature]) && !(a.type === "open" && off[PATHF[a.target]]) && a.type !== "audio"; };   // "audio" plays through the PhoneDeck phone app only
+const visible = b => { const a = b.action || {}; return !(b.feature && off[b.feature]) && !(a.type === "open" && off[PATHF[a.target]]) && (a.type !== "audio" || (window.Speaker && secure)); };
 function drawDeck() {
   const list = cfg.buttons.filter(visible), pages = [...new Set(list.map(b => b.page || "Main"))]; if (!pages.includes(page)) page = pages[0];
   $("dempty").hidden = !!list.length; if (!list.length) $("dempty").textContent = "No buttons yet. Add some in PhoneDeck Studio.";
@@ -487,6 +509,7 @@ let lastFp = 0;
 async function press(k, b) {
   buzz(12); const a = b.action || {};
   if (b.lock && Date.now() - lastFp > 15000) { await biometric(); lastFp = Date.now(); }   // the PC checks this too
+  if (a.type === "audio") { Speaker.toggle(); return; }
   if (a.type === "pc" || (a.type === "open" && a.target.startsWith("/x/monitor"))) return show("screen");
   if (a.type === "open") { if (a.target.startsWith("/") && !a.target.startsWith("//")) location.href = a.target; return; }
   let bad = ""; try { const r = await post("/api/press", {id: b.id}); if (r.status === 401) check(r); if (!r.ok) bad = "Didn't work on your PC"; } catch (e) { bad = why(e); }

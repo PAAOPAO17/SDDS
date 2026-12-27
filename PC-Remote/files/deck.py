@@ -12,7 +12,7 @@ HOST, PORT = URL.hostname, URL.port or 80
 SESSION = float(os.environ.get("DECK_HOURS", "12")) * 3600   # one fingerprint opens the deck for this long
 FRESH = 30              # seconds a fingerprint counts for padlock buttons
 COOKIE = "pcr_deck"
-SHIM = b'<script src="/deck-remote.js"></script>'
+SHIM = b'<script src="/speaker.js"></script><script src="/deck-remote.js"></script>'
 # PhoneDeck POSTs that are not a button press (the same list as do_POST in PhoneDeck's server.py)
 NOT_PRESS = ("/api/restart", "/api/x/", "/api/files", "/api/music", "/api/settings", "/api/widgets", "/api/tv")
 # picture limits for the PC screen: width, JPEG quality, frames per second
@@ -172,7 +172,9 @@ def proxy(h, method, origin):
         for k in ("Content-Length", "Content-Range", "Accept-Ranges", "Content-Disposition"):
             if r.getheader(k): h.send_header(k, r.getheader(k))
         h.end_headers()
-        while True:
+        sound = p == "/api/audio/stream"
+        if sound: h.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        while not sound or unlocked(h):     # the PC's sound stops when the app is locked
             part = r.read1(65536)
             if not part: break
             h.wfile.write(part)

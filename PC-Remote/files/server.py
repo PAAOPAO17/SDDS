@@ -18,6 +18,8 @@ DELAY = float(os.environ.get("DELAY_SECONDS", "2"))
 RP_ID, ORIGIN = os.environ.get("RP_ID", ""), os.environ.get("ORIGIN", "")
 DB = "/data/creds.json"
 HTML = open(os.path.join(os.path.dirname(__file__), "index.html"), "rb").read()
+# written into the page, so the copy the phone keeps for when the PC is off is complete
+HTML = HTML.replace(b'<script src="/speaker.js"></script>', b"<script>\n" + open(os.path.join(os.path.dirname(__file__), "speaker.js"), "rb").read() + b"</script>")
 SETUP_HTML = open(os.path.join(os.path.dirname(__file__), "setup.html"), "rb").read()
 UV = UserVerificationRequirement.REQUIRED
 
@@ -28,7 +30,7 @@ save = lambda: json.dump(creds, open(DB, "w"))
 desc = lambda: [PublicKeyCredentialDescriptor(id=d(c["id"])) for c in creds]
 
 # ---- app files (installable web app) ----
-_files = {"/deck-remote.js": ("deck-remote.js", "application/javascript"), "/sw.js": ("sw.js", "application/javascript"),
+_files = {"/deck-remote.js": ("deck-remote.js", "application/javascript"), "/speaker.js": ("speaker.js", "application/javascript"), "/sw.js": ("sw.js", "application/javascript"),
           "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
           "/icon-192.png": ("icon-192.png", "image/png"), "/icon-512.png": ("icon-512.png", "image/png"),
           "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
