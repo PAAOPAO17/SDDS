@@ -59,7 +59,7 @@ One fingerprint opens it for 12 hours. It is made for a phone held upright, and 
 **PhoneDeck** must be running on the same PC for Deck, the song and the trackpad. Without it, everything else still works and Screen is view only.
 **Lock PC** uses PhoneDeck's lock, and the same button then opens it with your fingerprint. Windows' own lock is stronger but only opens at the PC. Choose in Settings.
 
-**PC sound on this phone** (Control tab) plays your PC's sound on the phone. If Phone speaker is also on in the PhoneDeck app on USB, both phones play in time; **Sync automatically** listens through the microphone for about 10 seconds and lines them up (it also does so by itself the first time). You can fine-tune with − and +. Both phones follow the PC's volume and mute. The sound is about half a second behind the PC. It uses about 11 MB a minute, so prefer Wi-Fi.
+**PC sound on this phone** (Control tab) plays your PC's sound on the phone. If Phone speaker is also on in the PhoneDeck app on USB, both phones play in time; **Sync automatically** listens through the microphone for about 10 seconds and lines them up (it also does so by itself the first time). Or line them up by ear: Settings, **Sync the speakers by ear**, plays a beat on both and has a slider. Both phones follow the PC's volume and mute. The sound is about half a second behind the PC. It uses about 11 MB a minute, so prefer Wi-Fi.
 
 **Another phone:** open your link on it, tap **Register this phone** and type the setup PIN. To see the PIN, open `localhost:8765/setup` on your computer and click **Show PIN / add a phone**.
 

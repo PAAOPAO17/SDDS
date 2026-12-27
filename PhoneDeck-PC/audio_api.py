@@ -1,5 +1,5 @@
 """Stream the PC's audio (WASAPI loopback) to the phones' speakers. pip install pyaudiowpatch"""
-import array, collections, json, socket, struct, threading, time, urllib.parse
+import array, collections, json, math, socket, struct, threading, time, urllib.parse
 
 S = {"tok": 0}
 
@@ -92,13 +92,22 @@ def _gain():
 FRAME = 1024
 now = lambda: time.perf_counter() * 1000      # ms, the clock both phones are timed against
 
+def _beat(rate, ch):
+    """One "tug" and the silence after it, 0.7 s: played on both phones in place of the PC's sound, to line them up by ear."""
+    out, ph = array.array("h", bytes(int(rate * .7) * ch * 2)), 0.0
+    for i in range(int(rate * .16)):
+        t = i / rate; ph += (55 + 260 * math.exp(-t * 45)) / rate
+        v = int(26000 * min(1, t * 1500) * math.exp(-t * 22) * math.sin(2 * math.pi * ph))
+        for c in range(ch): out[i * ch + c] = v
+    return out.tobytes()
+
 class Hub:
     def __init__(self):
         self.cv = threading.Condition()
         self.blocks = collections.deque(maxlen=200)      # (number, first sample, capture time in ms, sound), about 4 s
         self.users, self.synced, self.usb, self.web, self.gen = 0, 0, 0, 0, 0
         self.rate, self.ch, self.err, self.running = 0, 2, None, False
-        self.hold, self.left = 250.0, -1e9
+        self.hold, self.left, self.beat = 250.0, -1e9, -1e9
 
     def held(self):
         """The delay the USB phone really gets: whole pieces."""
@@ -142,11 +151,14 @@ class Hub:
             except Exception: quiet = None
             st = p.open(format=pa.paInt16, channels=ch, rate=rate, frames_per_buffer=FRAME, input=True, input_device_index=d["index"])
             with self.cv: self.rate, self.ch = rate, 1 if ch == 1 else 2; self.cv.notify_all()
-            k, n, base, low, idle, g, tg = 0, 0, None, None, None, 1.0, -1e9
+            k, n, base, low, idle, g, tg, tug = 0, 0, None, None, None, 1.0, -1e9, None
             while True:
                 data = st.read(FRAME, exception_on_overflow=False); t = now()
                 if t - tg > 250: g, tg = _gain(), t
                 if ch > 2: data = downmix(data, ch)
+                if t < self.beat:
+                    if tug is None: tug = _beat(rate, self.ch)
+                    o = (n - FRAME) * self.ch * 2 % len(tug); data = (tug + tug)[o:o + FRAME * self.ch * 2]
                 data = scaled(data, g)
                 k += 1; n += FRAME
                 e = t - (base + n * 1000 / rate) if base is not None else 1e9      # how late this piece is, compared to a steady clock
@@ -223,6 +235,7 @@ def clock(h):
     q = urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query)
     try: HUB.hold = max(100.0, min(1500.0, float(q["hold"][0])))
     except (KeyError, ValueError): pass
+    if "beat" in q: HUB.beat = now() + 5000 if q["beat"][0] == "1" else -1e9      # asked for again every 2 s while it should go on
     h.send(json.dumps({"t": now(), "hold": HUB.held(), "usb": HUB.usb + HUB.web, "web": HUB.web, "air": HUB.synced}))
 
 def handle(h, method):

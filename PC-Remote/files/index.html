@@ -90,6 +90,9 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 #sync p{grid-column:1/-1;font-size:13px;color:var(--muted);text-align:left}
 #sync .rb{width:48px;height:48px;font-size:22px}#trim{font-variant-numeric:tabular-nums;font-weight:500}
 
+#ear{padding:4px 18px 18px;display:grid;gap:12px}#ear p{font-size:14px;color:var(--muted)}#ear .er{display:flex;align-items:center;justify-content:space-between}#ear .big{max-width:none;min-height:52px}
+#earv{font-variant-numeric:tabular-nums;font-weight:500}#ear input{margin:0}
+
 /* deck */
 #pages{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
 #pages button{height:44px;padding:0 18px;border-radius:22px;background:var(--s1);white-space:nowrap;color:var(--muted);font-weight:500}
@@ -217,6 +220,8 @@ select option{background:#141414}
         <button class="li" id="install" hidden><div>Install the app<small>Puts Master Control on your home screen</small></div><svg class="i"><use href="#i-go"/></svg></button>
         <div class="li"><div>This phone is registered<small>Any fingerprint saved in the phone's own settings works here. To add another phone, open your link on it and tap Register this phone.</small></div></div>
         <label class="li" id="lkrow" hidden><div>Lock PC uses<small id="lkhelp"></small></div><select id="lkkind" aria-label="Lock PC uses"><option value="deck">PhoneDeck lock</option><option value="win">Windows lock</option></select></label>
+        <button class="li" id="beat" hidden><div>Sync the speakers by ear<small id="beatt">Plays a beat on both phones</small></div><svg class="i"><use href="#i-spk"/></svg></button>
+        <div id="ear" hidden><p>You hear each beat twice when the phones are apart. Slide until it sounds like one beat.</p><input type="range" id="earr" min="-300" max="300" step="5" aria-label="Timing of this phone"><div class="er"><button class="rb" data-t="-5" aria-label="A little earlier">−</button><span id="earv" role="status"></span><button class="rb" data-t="5" aria-label="A little later">+</button></div><button class="big" id="eard">Done</button></div>
         <button class="li" id="leave"><div>Lock the app<small>It locks by itself after 12 hours</small></div><svg class="i"><use href="#i-lock"/></svg></button>
       </div>
     </section>
@@ -379,6 +384,7 @@ $("ts").onclick = () => {
 let tab = "home";
 function show(v) {
   if (!["home", "deck", "screen", "set"].includes(v)) v = "home";
+  if (v !== "set" && window.Speaker) Speaker.beat(false);
   tab = v; try { sessionStorage.setItem("tab", v); } catch {}
   ["home", "deck", "screen", "set"].forEach(x => $("v" + x).hidden = x !== v);
   all("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === v));
@@ -408,7 +414,16 @@ function paintSpk() {
   $("spkb").setAttribute("aria-checked", P.on); $("spk").dataset.on = P.on ? 1 : 0;
   $("spkt").textContent = !P.on ? "Use this phone as a speaker" : P.state === "on" ? (P.usb ? "Playing here and on the PhoneDeck phone" : "Playing here only. Turn on Phone speaker on the PhoneDeck phone too") : P.state === "tap" ? "Tap anywhere to carry on" : "Connecting…";
   $("sync").hidden = !(P.on && P.state === "on"); $("auto").disabled = P.syncing; $("auto").textContent = P.syncing ? "Listening to both phones…" : "Sync automatically"; $("syncp").textContent = P.syncing ? P.step : lastSync || "Uses the microphone for about 10 seconds. Or tap until the echo is gone:"; $("trim").textContent = P.trim ? Math.abs(P.trim) + " ms " + (P.trim < 0 ? "earlier" : "later") : "In time";
+  $("beat").hidden = $("spk").hidden; $("ear").hidden = !P.beating; $("beat").setAttribute("aria-expanded", P.beating); $("beatt").textContent = P.beating ? (P.usb ? "Playing on both phones" : "Turn on Phone speaker on the PhoneDeck phone") : "Plays a beat on both phones";
+  if (+$("earr").value !== P.trim) $("earr").value = P.trim; $("earr").style.setProperty("--v", `calc(24px + (100% - 48px) * ${(Math.max(-300, Math.min(300, P.trim)) + 300) / 600})`); $("earv").textContent = $("trim").textContent;
 }
+$("beat").onclick = async () => {
+  buzz(10); const P = window.Speaker; if (P.beating) return P.beat(false);
+  if (!P.on) P.start(); for (let i = 0; i < 40 && P.on && P.state !== "on"; i++) await new Promise(r => setTimeout(r, 200));
+  if (P.state === "on" && tab === "set") P.beat(true);
+};
+$("eard").onclick = () => { buzz(10); Speaker.beat(false); toast("Timing saved"); };
+$("earr").oninput = () => { Speaker.setTrim(+$("earr").value); paintSpk(); };
 $("spkb").onclick = () => { buzz(10); Speaker.toggle(); paintSpk(); };
 let lastSync = "";
 const syncNow = async () => {

@@ -64,7 +64,7 @@
     on: false, state: "off", usb: 0, stat: null, trim: WIRED ? 0 : +get("pcr_trim2", 0) || 0, web: 0,
     hold: +get("pcr_hold", 250) || 250,
     start, stop, toggle: () => S.on ? stop() : start(),
-    autoSync, syncing: false, step: "",
+    beat, beating: false, autoSync, syncing: false, step: "",
     setTrim(ms) { S.trim = Math.max(-300, Math.min(900, Math.round(ms))); put("pcr_trim2", S.trim); aim(); },
   };
   const tell = (state, error) => { S.state = state; document.dispatchEvent(new CustomEvent("pcspeaker", {detail: {state, error}})); };
@@ -133,6 +133,7 @@
   const stampLag = () => { try { const o = ctx.getOutputTimestamp(); return (ctx.currentTime - o.contextTime) * 1000; } catch { return -1; } };
   async function autoSync() {
     if (S.syncing || !node) return;
+    beat(false);
     if (!S.usb) throw new Error("Turn on Phone speaker on the PhoneDeck phone first");
     let mic, src, tap; const hush = v => node && node.port.postMessage({mute: v});
     S.syncing = true; tell(S.state); const seen = [], before = {ol0: (ctx.outputLatency || 0) * 1000, st0: stampLag()}; let by, why = 0; const step = t => { S.step = t; tell(S.state); };
@@ -164,6 +165,15 @@
       hush(false); if (src) src.disconnect(); if (tap) tap.port.onmessage = null; if (mic) mic.getTracks().forEach(t => t.stop()); S.syncing = false; tell(S.state);
       const o = {...before, by: by ?? 9999, why}; seen.slice(0, 6).forEach((r, i) => { o["ms" + i] = r.ms; o["sure" + i] = r.sure; }); report(o); setTimeout(() => S.on && report({after: 1}), 6000);
     }
+  }
+
+  // ---- a steady beat on both phones instead of the PC's sound, to line them up by ear
+  let beatT;
+  const askBeat = v => fetch("/api/audio/clock?beat=" + v, {cache: "no-store"}).catch(() => {});
+  function beat(v) {
+    if (v === S.beating) return; clearInterval(beatT); S.beating = v; askBeat(v ? 1 : 0);
+    if (v) { const end = Date.now() + 180000; beatT = setInterval(() => S.on && Date.now() < end ? askBeat(1) : beat(false), 2000); }
+    tell(S.state);
   }
 
   // A silent track: Android then treats this as a player, keeps it alive with the screen off and shows it in the notification shade
@@ -218,7 +228,7 @@
     };
     aim(); line(); tell("on");
     const both = setInterval(() => {       // both phones play: line them up once by itself, then not again for 12 hours
-      if (!S.web || S.syncing || !ctx || document.hidden || !document.querySelector("[data-spk]") || Date.now() - get("pcr_synced2", 0) < 432e5) return;
+      if (!S.web || S.syncing || !ctx || document.hidden || S.beating || !document.querySelector("[data-spk]") || Date.now() - get("pcr_synced2", 0) < 432e5) return;
       clearInterval(both); put("pcr_synced2", Date.now()); S.onauto && S.onauto();
     }, 3000);
     const tick = setInterval(line, 400), ask = setInterval(() => askClock(2, my).catch(() => {}), 5000);
@@ -252,6 +262,7 @@
     }
   }
   function stop() {
+    beat(false);
     run++; S.on = false; S.usb = 0; flag(false); if (abort) abort.abort();
     if (node) { node.disconnect(); node = null; } if (ctx) { ctx.close().catch(() => {}); ctx = null; } if (keep) { keep.pause(); keep = null; }
     tell("off");
