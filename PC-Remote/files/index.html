@@ -86,6 +86,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 
 #spk{padding:0;overflow:hidden}#spk .li{min-height:68px}#spk[data-on="1"] #spkb svg.i{color:var(--red)}
 #sync{padding:0 18px 16px;display:grid;grid-template-columns:48px 1fr 48px;gap:4px 12px;align-items:center;text-align:center}
+#auto{grid-column:1/-1;background:var(--s2)}#auto:disabled{opacity:1;color:var(--red)}
 #sync p{grid-column:1/-1;font-size:13px;color:var(--muted);text-align:left}
 #sync .rb{width:48px;height:48px;font-size:22px}#trim{font-variant-numeric:tabular-nums;font-weight:500}
 
@@ -185,7 +186,7 @@ select option{background:#141414}
       </div>
       <div class="card" id="spk" hidden>
         <button class="li" id="spkb" role="switch" aria-checked="false"><svg class="i"><use href="#i-spk"/></svg><div>PC sound on this phone<small id="spkt">Use this phone as a speaker</small></div><span class="sw"></span></button>
-        <div id="sync" hidden><p>Hear an echo between the two phones? Tap until it's gone.</p><button class="rb" data-t="-10" aria-label="This phone earlier">−</button><span id="trim" role="status"></span><button class="rb" data-t="10" aria-label="This phone later">+</button></div>
+        <div id="sync" hidden><button class="chip" id="auto" data-spk>Sync automatically</button><p id="syncp"></p><button class="rb" data-t="-10" aria-label="This phone earlier">−</button><span id="trim" role="status"></span><button class="rb" data-t="10" aria-label="This phone later">+</button></div>
       </div>
       <div class="two">
         <button class="act" id="lock"><svg class="i"><use id="lki" href="#i-lock"/></svg><span id="lkt">Lock PC</span></button>
@@ -401,9 +402,12 @@ function paintSpk() {
   const P = window.Speaker; $("spk").hidden = !P || !secure || !(S.deck || P.on); if (!P) return;
   $("spkb").setAttribute("aria-checked", P.on); $("spk").dataset.on = P.on ? 1 : 0;
   $("spkt").textContent = !P.on ? "Use this phone as a speaker" : P.state === "on" ? (P.usb ? "Playing here and on the PhoneDeck phone" : "Playing. Turn on Phone speaker on the PhoneDeck phone for two") : P.state === "tap" ? "Tap anywhere to carry on" : "Connecting…";
-  $("sync").hidden = !(P.on && P.state === "on" && P.usb); $("trim").textContent = P.trim ? Math.abs(P.trim) + " ms " + (P.trim < 0 ? "earlier" : "later") : "In time";
+  $("sync").hidden = !(P.on && P.state === "on" && P.usb); $("auto").disabled = P.syncing; $("auto").textContent = P.syncing ? "Listening to both phones…" : "Sync automatically"; $("syncp").textContent = P.syncing ? "Keep the music playing and the phones close together. This phone goes quiet for a moment." : "Uses the microphone for about 10 seconds. Or tap until the echo is gone:"; $("trim").textContent = P.trim ? Math.abs(P.trim) + " ms " + (P.trim < 0 ? "earlier" : "later") : "In time";
 }
 $("spkb").onclick = () => { buzz(10); Speaker.toggle(); paintSpk(); };
+const syncNow = attempt(async () => { await Speaker.autoSync(); paintSpk(); toast("Both phones are in time"); });
+$("auto").onclick = () => { buzz(10); syncNow(); };
+if (window.Speaker) Speaker.onauto = syncNow;
 all("[data-t]").forEach(b => b.onclick = () => { buzz(8); Speaker.setTrim(Speaker.trim + +b.dataset.t); paintSpk(); });
 document.addEventListener("pcspeaker", e => { paintSpk(); if (e.detail.error) toast(e.detail.error, true); });
 
