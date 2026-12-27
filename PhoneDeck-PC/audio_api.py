@@ -86,9 +86,9 @@ def _gain():
     except Exception: return 1.0
 
 # ---- one capture for every phone, so two phones can be speakers together.
-# The PhoneDeck app (USB) plays whatever arrives, as before. Master Control asks for "?sync=1": it gets the capture time with every
-# piece and plays each one at a set moment. While it listens, the USB phone's sound is held back by HOLD ms, which gives the
-# wireless phone time to receive the same piece.
+# The PhoneDeck app's own player plays whatever arrives, as before. speaker.js asks for "?sync=1": it gets the capture time with every
+# piece and plays each one at a set moment, HOLD ms and a bit later, so a phone on Wi-Fi has it in time. Master Control uses it, and the
+# deck's pages on the USB phone switch to it while Master Control plays too ("from=usb"), so both follow the same clock.
 FRAME = 1024
 now = lambda: time.perf_counter() * 1000      # ms, the clock both phones are timed against
 
@@ -96,7 +96,7 @@ class Hub:
     def __init__(self):
         self.cv = threading.Condition()
         self.blocks = collections.deque(maxlen=200)      # (number, first sample, capture time in ms, sound), about 4 s
-        self.users, self.synced, self.usb, self.gen = 0, 0, 0, 0
+        self.users, self.synced, self.usb, self.web, self.gen = 0, 0, 0, 0, 0
         self.rate, self.ch, self.err, self.running = 0, 2, None, False
         self.hold, self.left = 250.0, -1e9
 
@@ -172,22 +172,11 @@ class Hub:
 
 HUB = Hub()
 
-def _silent(data):
-    a = array.array("h", data)
-    return not a or (max(a) < 40 and min(a) > -40)
-
-def _usb_blocks(q, want, st, reset):
-    """What the USB phone gets for one piece of time. q: held pieces, newest last. Its own buffer slowly fills or empties because its
-    clock differs a little from the PC's, so during a silence it is emptied and filled again to the usual 1/8 s."""
-    if len(q) - 1 < want: return [bytes(len(q[-1]))]
+def _usb_piece(q, want):
+    """The next piece for the PhoneDeck app's own player, `want` pieces behind. q: held pieces, newest last."""
+    if len(q) - 1 < want: return bytes(len(q[-1]))
     while len(q) - 1 > want: q.popleft()
-    data = q.popleft()
-    if st["skip"]:
-        st["skip"] -= 1
-        return [] if st["skip"] else [bytes(st["fill"])]
-    if reset and time.time() - st["at"] > 180 and want >= 8 and _silent(data) and all(map(_silent, q)):
-        st.update(skip=min(want, 14), at=time.time()); return []
-    return [data]
+    return q.popleft()
 
 def stream(h):
     sync = "sync=1" in h.path
@@ -205,9 +194,9 @@ def stream(h):
         h.end_headers()
         sent = True
         h.wfile.write(struct.pack(">ii", HUB.rate, HUB.ch))   # header: sample rate, channels
-        counted = "synced" if sync else "usb"
+        counted = "usb" if not sync else "web" if "from=usb" in h.path else "synced"
         with HUB.cv: setattr(HUB, counted, getattr(HUB, counted) + 1)
-        q, st = collections.deque(), {"skip": 0, "at": time.time(), "fill": HUB.rate // 8 * HUB.ch * 2}
+        q = collections.deque()
         while sync or S["tok"] == tok:
             new = HUB.after(gen, last)
             if new is None: break
@@ -216,8 +205,7 @@ def stream(h):
                 if sync: h.wfile.write(struct.pack(">ddI", n, t, len(data)) + data); continue
                 q.append(data)
                 on = HUB.synced > 0 or now() - HUB.left < 6000      # not at once: the wireless phone may only be changing pages
-                for part in _usb_blocks(q, round(HUB.held() * HUB.rate / 1000 / FRAME) if on else 0, st, on):
-                    h.wfile.write(part)
+                h.wfile.write(_usb_piece(q, round(HUB.held() * HUB.rate / 1000 / FRAME) if on else 0))
     except (BrokenPipeError, ConnectionError, TimeoutError):
         pass
     except Exception as e:
@@ -227,7 +215,7 @@ def stream(h):
         if counted:
             with HUB.cv:
                 setattr(HUB, counted, getattr(HUB, counted) - 1)
-                if sync: HUB.left = now()
+                if counted == "synced": HUB.left = now()
         if joined: HUB.leave()
         h.close_connection = True
 
@@ -235,8 +223,7 @@ def clock(h):
     q = urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query)
     try: HUB.hold = max(100.0, min(1500.0, float(q["hold"][0])))
     except (KeyError, ValueError): pass
-    held, usb = HUB.held(), HUB.usb
-    h.send(json.dumps({"t": now(), "hold": held, "usb": usb}))
+    h.send(json.dumps({"t": now(), "hold": HUB.held(), "usb": HUB.usb + HUB.web, "web": HUB.web, "air": HUB.synced}))
 
 def handle(h, method):
     r = urllib.parse.urlparse(h.path).path.rsplit("/", 1)[-1]

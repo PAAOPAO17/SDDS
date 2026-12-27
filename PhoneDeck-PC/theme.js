@@ -171,6 +171,7 @@ window.togglePhoneAudio=async()=>{const N=window.PhoneDeckNative;
   else{let s;try{s=await(await fetch("/api/audio/status")).json()}catch(e){return toast("PC not reachable")}
     if(!s.ok)return toast(s.error||"Audio capture unavailable");N.audioStart();toast("🔊 PC audio is playing on the phone")}
   document.dispatchEvent(new Event("phoneaudio"))};
+if(window.PhoneDeckNative){const s=document.createElement("script");s.src="/x/speaker.js";document.head.append(s)}   // two phones as speakers, in time
 // ---- PC <-> phone sync: settings, layout and even updated pages show up live
 let ver=null;
 async function pull(){try{const s=await(await fetch("/api/settings")).json();if(s.error)return;

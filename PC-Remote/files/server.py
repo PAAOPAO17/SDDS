@@ -1,4 +1,4 @@
-import hmac, json, os, secrets, shlex, socket, subprocess, threading, time
+import hmac, json, os, secrets, shlex, socket, subprocess, threading, time, hashlib
 from urllib.parse import parse_qs, urlsplit
 from pywebpush import webpush, WebPushException
 from py_vapid import Vapid
@@ -20,6 +20,8 @@ DB = "/data/creds.json"
 HTML = open(os.path.join(os.path.dirname(__file__), "index.html"), "rb").read()
 # written into the page, so the copy the phone keeps for when the PC is off is complete
 HTML = HTML.replace(b'<script src="/speaker.js"></script>', b"<script>\n" + open(os.path.join(os.path.dirname(__file__), "speaker.js"), "rb").read() + b"</script>")
+BUILD = hashlib.sha256(HTML).hexdigest()[:10]       # an app left open on the phone sees that there is a newer one and reloads itself
+HTML = HTML.replace(b"__BUILD__", BUILD.encode())
 SETUP_HTML = open(os.path.join(os.path.dirname(__file__), "setup.html"), "rb").read()
 UV = UserVerificationRequirement.REQUIRED
 
@@ -220,7 +222,7 @@ class H(BaseHTTPRequestHandler):
             except Exception as ex: print("qr error:", ex, flush=True); self.out(501)
         elif page in STATIC: self.out(200, *STATIC[page])
         elif self.path == "/api/push/key": self.out(200, json.dumps({"key": VAPID_PUB}).encode())
-        elif self.path == "/api/ping": self.out(200, json.dumps({"enrolled": bool(creds), "watcher": watcher_alive(), "alerts": settings["activity_alerts"], "idle": settings["idle_minutes"], "deck": deck.alive(), "unlocked": deck.unlocked(self), "pc": _info().get("pc", "") if deck.unlocked(self) else "", "typing": _info().get("platform") != "mac", **(_locks() if deck.unlocked(self) else {}), "message": os.path.exists("/trigger/message.on"), **_audio()}).encode())
+        elif self.path == "/api/ping": self.out(200, json.dumps({"v": BUILD, "enrolled": bool(creds), "watcher": watcher_alive(), "alerts": settings["activity_alerts"], "idle": settings["idle_minutes"], "deck": deck.alive(), "unlocked": deck.unlocked(self), "pc": _info().get("pc", "") if deck.unlocked(self) else "", "typing": _info().get("platform") != "mac", **(_locks() if deck.unlocked(self) else {}), "message": os.path.exists("/trigger/message.on"), **_audio()}).encode())
         elif self.path.startswith("/api/stream?"):
             qs = parse_qs(urlsplit(self.path).query)
             exp = vtokens.get(qs.get("t", [""])[0], 0)
@@ -317,6 +319,10 @@ class H(BaseHTTPRequestHandler):
             elif p == "/api/setup/reset":   # forget all registered phones
                 if not self.local(): return self.out(403)
                 creds.clear(); save(); deck.close_all(); self.out()
+            elif p == "/api/speaker":   # how the last speaker sync went, for the log: numbers only
+                if not self.allowed(): return self.out(401)
+                j = json.loads(self.body())
+                print("speaker:", " ".join(f"{k[:10]}={round(float(v), 2)}" for k, v in list(j.items())[:24] if isinstance(v, (int, float))), flush=True); self.out()
             elif p == "/api/idle":
                 if not self.allowed(): return self.out(401)
                 m = int(json.loads(self.body()).get("minutes", 0))

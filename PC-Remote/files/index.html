@@ -268,6 +268,7 @@ const enc = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, 
 const dec = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)).buffer;
 const post = (p, body, h = {}) => fetch(p, {method: "POST", headers: {"Content-Type": "application/json", ...h}, body: body ? JSON.stringify(body) : undefined});
 const store = {get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }};
+const BUILD = "__BUILD__";
 const secure = window.isSecureContext && window.PublicKeyCredential;
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
 const setUse = (el, id) => el.setAttribute("href", "#i-" + id);
@@ -340,6 +341,10 @@ async function ping() {
   try {
     const j = await (await fetch("/api/ping", {cache: "no-store", signal: AbortSignal.timeout(5000)})).json();
     fails = 0; const back = !S.online || S.unlocked !== j.unlocked, d = S.deck;
+    if (j.v && j.v !== BUILD && BUILD[0] !== "_" && !document.activeElement.matches("input,textarea") && !(window.Speaker && Speaker.syncing)) {      // a newer app is on the PC
+      let tried; try { tried = sessionStorage.getItem("pcr_v"); sessionStorage.setItem("pcr_v", j.v); } catch { tried = j.v; }
+      if (tried !== j.v) return location.reload();
+    }
     Object.assign(S, {online: true, enrolled: j.enrolled, unlocked: j.unlocked, deck: j.deck, helper: j.watcher, msg: j.message, alerts: j.alerts, idle: j.idle, typing: j.typing, lock: j.lock ?? null, winlock: !!j.winlock});
     if (j.pc) $("pc").textContent = j.pc;
     if (!volBusy && typeof j.volume === "number") { S.vol = j.volume; S.muted = !!j.muted; }
@@ -401,11 +406,17 @@ $("mute").onclick = () => { buzz(10); S.muted = !S.muted; paintVol(); sendVol({m
 function paintSpk() {
   const P = window.Speaker; $("spk").hidden = !P || !secure || !(S.deck || P.on); if (!P) return;
   $("spkb").setAttribute("aria-checked", P.on); $("spk").dataset.on = P.on ? 1 : 0;
-  $("spkt").textContent = !P.on ? "Use this phone as a speaker" : P.state === "on" ? (P.usb ? "Playing here and on the PhoneDeck phone" : "Playing. Turn on Phone speaker on the PhoneDeck phone for two") : P.state === "tap" ? "Tap anywhere to carry on" : "Connecting…";
-  $("sync").hidden = !(P.on && P.state === "on" && P.usb); $("auto").disabled = P.syncing; $("auto").textContent = P.syncing ? "Listening to both phones…" : "Sync automatically"; $("syncp").textContent = P.syncing ? "Keep the music playing and the phones close together. This phone goes quiet for a moment." : "Uses the microphone for about 10 seconds. Or tap until the echo is gone:"; $("trim").textContent = P.trim ? Math.abs(P.trim) + " ms " + (P.trim < 0 ? "earlier" : "later") : "In time";
+  $("spkt").textContent = !P.on ? "Use this phone as a speaker" : P.state === "on" ? (P.usb ? "Playing here and on the PhoneDeck phone" : "Playing here only. Turn on Phone speaker on the PhoneDeck phone too") : P.state === "tap" ? "Tap anywhere to carry on" : "Connecting…";
+  $("sync").hidden = !(P.on && P.state === "on"); $("auto").disabled = P.syncing; $("auto").textContent = P.syncing ? "Listening to both phones…" : "Sync automatically"; $("syncp").textContent = P.syncing ? P.step : lastSync || "Uses the microphone for about 10 seconds. Or tap until the echo is gone:"; $("trim").textContent = P.trim ? Math.abs(P.trim) + " ms " + (P.trim < 0 ? "earlier" : "later") : "In time";
 }
 $("spkb").onclick = () => { buzz(10); Speaker.toggle(); paintSpk(); };
-const syncNow = attempt(async () => { await Speaker.autoSync(); paintSpk(); toast("Both phones are in time"); });
+let lastSync = "";
+const syncNow = async () => {
+  lastSync = ""; let bad = false;
+  try { const by = await Speaker.autoSync(); lastSync = (Math.abs(by) < 8 ? "Both phones are in time" : "Synced: moved this phone " + Math.abs(by) + " ms " + (by < 0 ? "earlier" : "later")) + ". Still off? Sync again, or tap:"; }
+  catch (e) { lastSync = "Not synced. " + why(e) + "."; bad = true; }
+  paintSpk(); toast(bad ? lastSync : "Synced", bad);
+};
 $("auto").onclick = () => { buzz(10); syncNow(); };
 if (window.Speaker) Speaker.onauto = syncNow;
 all("[data-t]").forEach(b => b.onclick = () => { buzz(8); Speaker.setTrim(Speaker.trim + +b.dataset.t); paintSpk(); });
