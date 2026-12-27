@@ -27,6 +27,64 @@ def status():
     finally:
         p.terminate()
 
+def scaled(data, g):
+    """16-bit samples * gain. WASAPI loopback hears the sound BEFORE Windows' volume slider, so without this the phone ignores the PC volume."""
+    if g >= .995: return data
+    if g <= .004: return bytes(len(data))
+    return array.array("h", [int(x * g) for x in array.array("h", data)]).tobytes()
+
+# Games play surround (5.1/7.1): voices in the centre, ambience and positional sound in the rear/side speakers. Keeping only front left/right (what this did before) lost most of a game;
+# videos and music are stereo, so they were fine. Index of each speaker in the interleaved frame (Windows order: FL FR C LFE BL BR SL SR) -> (left gain, right gain)
+_MIX = {3: {2: (.5, .5)}, 4: {2: (.45, 0), 3: (0, .45)},
+        5: {2: (.5, .5), 3: (.45, 0), 4: (0, .45)},
+        6: {2: (.5, .5), 3: (.25, .25), 4: (.45, 0), 5: (0, .45)},
+        7: {2: (.5, .5), 3: (.25, .25), 4: (.3, .3), 5: (.45, 0), 6: (0, .45)},
+        8: {2: (.5, .5), 3: (.25, .25), 4: (.4, 0), 5: (0, .4), 6: (.4, 0), 7: (0, .4)}}
+
+def downmix(data, ch):
+    """Interleaved 16-bit n-channel -> interleaved stereo, all speakers kept (C-speed: slicing + audioop, no per-sample Python)."""
+    try: import audioop
+    except ImportError:   # Python 3.13+: no audioop; fall back to the front pair
+        return b"".join(data[i:i + 4] for i in range(0, len(data), ch * 2))
+    a = array.array("h", data); L = a[0::ch].tobytes(); R = a[1::ch].tobytes()
+    for i, (gl, gr) in _MIX.get(min(ch, 8), _MIX[8]).items():
+        if i >= ch: continue
+        c = a[i::ch].tobytes()
+        if gl: L = audioop.add(L, audioop.mul(c, 2, gl), 2)
+        if gr: R = audioop.add(R, audioop.mul(c, 2, gr), 2)
+    out = array.array("h", bytes(len(L) * 2)); out[0::2] = array.array("h", L); out[1::2] = array.array("h", R)
+    return out.tobytes()
+
+def probe(secs=2.0):
+    """Listen on EVERY playback device for a moment and report how loud each is: shows which device the game is really playing on."""
+    import pyaudiowpatch as pa
+    p = pa.PyAudio(); res = []
+    try:
+        w = p.get_host_api_info_by_type(pa.paWASAPI); dflt = p.get_device_info_by_index(w["defaultOutputDevice"])["name"]
+        devs, streams = list(p.get_loopback_device_info_generator()), []
+        for d in devs:
+            r = {"name": d["name"], "ch": int(d["maxInputChannels"]), "rate": int(d["defaultSampleRate"]), "peak": 0, "default": dflt in d["name"], "err": ""}
+            def cb(data, n, t, status, r=r):
+                m = max((abs(x) for x in array.array("h", data)), default=0); r["peak"] = max(r["peak"], m); return (None, pa.paContinue)
+            try: streams.append(p.open(format=pa.paInt16, channels=r["ch"], rate=r["rate"], frames_per_buffer=1024, input=True, input_device_index=d["index"], stream_callback=cb))
+            except Exception as e: r["err"] = str(e)[:80]
+            res.append(r)
+        time.sleep(secs)
+        for st in streams:
+            try: st.close()
+            except Exception: pass
+        for r in res: r["peak"] = round(r["peak"] * 100 / 32767)
+    finally:
+        p.terminate()
+    return res
+
+def _gain():
+    """The Windows volume slider and mute, so the phones follow them."""
+    try:
+        import winvol
+        v, m = winvol.level(); return 0.0 if m else v
+    except Exception: return 1.0
+
 # ---- one capture for every phone, so two phones can be speakers together.
 # The PhoneDeck app (USB) plays whatever arrives, as before. Master Control asks for "?sync=1": it gets the capture time with every
 # piece and plays each one at a set moment. While it listens, the USB phone's sound is held back by HOLD ms, which gives the
@@ -84,11 +142,12 @@ class Hub:
             except Exception: quiet = None
             st = p.open(format=pa.paInt16, channels=ch, rate=rate, frames_per_buffer=FRAME, input=True, input_device_index=d["index"])
             with self.cv: self.rate, self.ch = rate, 1 if ch == 1 else 2; self.cv.notify_all()
-            k, n, base, low, idle = 0, 0, None, None, None
+            k, n, base, low, idle, g, tg = 0, 0, None, None, None, 1.0, -1e9
             while True:
                 data = st.read(FRAME, exception_on_overflow=False); t = now()
-                if ch > 2:   # 5.1 etc: keep front left/right
-                    data = b"".join(data[i:i + 4] for i in range(0, len(data), ch * 2))
+                if t - tg > 250: g, tg = _gain(), t
+                if ch > 2: data = downmix(data, ch)
+                data = scaled(data, g)
                 k += 1; n += FRAME
                 e = t - (base + n * 1000 / rate) if base is not None else 1e9      # how late this piece is, compared to a steady clock
                 if abs(e) > 200: base, low = t - n * 1000 / rate, None             # first piece, or a gap
