@@ -109,6 +109,11 @@ def _audio():
     except Exception: return {}
     return {"volume": a.get("level"), "muted": a.get("mute")}
 
+def _locks():   # which lock screen is up: PhoneDeck's (this app can open it) or Windows' own (only the PC can)
+    try: win = open("/trigger/winlock").read().strip() == "1"
+    except OSError: win = False
+    return {"lock": deck.lock_state() if deck.alive() else None, "winlock": win}
+
 def _info_mac():
     try: st = json.load(open("/trigger/ts-status.json"))
     except Exception: return {}
@@ -211,9 +216,9 @@ class H(BaseHTTPRequestHandler):
             if not link: return self.out(404)
             try: self.out(200, qr_svg(link), "image/svg+xml")
             except Exception as ex: print("qr error:", ex, flush=True); self.out(501)
-        elif self.path in STATIC: self.out(200, *STATIC[self.path])
+        elif page in STATIC: self.out(200, *STATIC[page])
         elif self.path == "/api/push/key": self.out(200, json.dumps({"key": VAPID_PUB}).encode())
-        elif self.path == "/api/ping": self.out(200, json.dumps({"enrolled": bool(creds), "watcher": watcher_alive(), "alerts": settings["activity_alerts"], "idle": settings["idle_minutes"], "deck": deck.alive(), "unlocked": deck.unlocked(self), "pc": _info().get("pc", "") if deck.unlocked(self) else "", "typing": _info().get("platform") != "mac", "message": os.path.exists("/trigger/message.on"), **_audio()}).encode())
+        elif self.path == "/api/ping": self.out(200, json.dumps({"enrolled": bool(creds), "watcher": watcher_alive(), "alerts": settings["activity_alerts"], "idle": settings["idle_minutes"], "deck": deck.alive(), "unlocked": deck.unlocked(self), "pc": _info().get("pc", "") if deck.unlocked(self) else "", "typing": _info().get("platform") != "mac", **(_locks() if deck.unlocked(self) else {}), "message": os.path.exists("/trigger/message.on"), **_audio()}).encode())
         elif self.path.startswith("/api/stream?"):
             qs = parse_qs(urlsplit(self.path).query)
             exp = vtokens.get(qs.get("t", [""])[0], 0)
@@ -350,8 +355,9 @@ class H(BaseHTTPRequestHandler):
                 os.replace(name + ".tmp", name + ".json"); self.out()
             elif p == "/api/power":   # restart or lock the PC (the Windows helper carries it out)
                 if tokens.pop(self.headers.get("X-Token", ""), 0) < time.time(): return self.out(401)
-                if not watcher_alive(): return self.out(503)
                 act = str(json.loads(self.body()).get("action", ""))
+                if act == "decklock": return self.out(200 if deck.lock() else 502)
+                if not watcher_alive(): return self.out(503)
                 if act not in ("restart", "lock"): return self.out(400)
                 with open("/trigger/action.tmp", "w") as fh: fh.write(act)
                 os.replace("/trigger/action.tmp", "/trigger/action.txt")

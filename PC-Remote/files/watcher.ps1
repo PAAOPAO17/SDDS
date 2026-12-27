@@ -1,6 +1,7 @@
 # Runs on Windows: shuts down on request, and streams the screen while someone is viewing.
 # Writes C:\pc-remote-trigger\watcher.log so problems are visible.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+# Windows PowerShell only knows C# 5: no "out float x" inside a call, or the whole block fails and the volume does nothing
 Add-Type @"
 using System.Runtime.InteropServices;
 [Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -21,15 +22,16 @@ interface IMMDeviceEnumerator { int f1(); int GetDefaultAudioEndpoint(int dataFl
 public class Vol {
     static IAudioEndpointVolume Ep() {
         var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
-        en.GetDefaultAudioEndpoint(0, 1, out IMMDevice dev);
+        IMMDevice dev; IAudioEndpointVolume ep;
+        Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(0, 1, out dev));
         var g = typeof(IAudioEndpointVolume).GUID;
-        dev.Activate(ref g, 1, System.IntPtr.Zero, out IAudioEndpointVolume ep);
+        Marshal.ThrowExceptionForHR(dev.Activate(ref g, 23, System.IntPtr.Zero, out ep));
         return ep;
     }
-    public static int GetLevel() { Ep().GetMasterVolumeLevelScalar(out float l); return (int)System.Math.Round(l * 100); }
-    public static bool GetMute() { Ep().GetMute(out bool m); return m; }
-    public static void SetLevel(int pct) { Ep().SetMasterVolumeLevelScalar(pct / 100f, System.Guid.Empty); }
-    public static void SetMute(bool m) { Ep().SetMute(m, System.Guid.Empty); }
+    public static int GetLevel() { float l; Marshal.ThrowExceptionForHR(Ep().GetMasterVolumeLevelScalar(out l)); return (int)System.Math.Round(l * 100); }
+    public static bool GetMute() { bool m; Marshal.ThrowExceptionForHR(Ep().GetMute(out m)); return m; }
+    public static void SetLevel(int pct) { Marshal.ThrowExceptionForHR(Ep().SetMasterVolumeLevelScalar(pct / 100f, System.Guid.Empty)); }
+    public static void SetMute(bool m) { Marshal.ThrowExceptionForHR(Ep().SetMute(m, System.Guid.Empty)); }
 }
 "@
 Add-Type @"
@@ -142,6 +144,7 @@ function ConvertTo-SendKeys($text) {
     return $t.Replace("`n", "{ENTER}").Replace("`t", "{TAB}")
 }
 $lastType = [datetime]::MinValue
+$lastLock = [datetime]::MinValue; $winLock = ""; $mySession = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
 $form = $null; $formEnd = [datetime]::MinValue
 
 # Tells the setup page which Tailscale link this PC has (refreshed every 20 seconds)
@@ -210,12 +213,13 @@ while ($true) {
             $c = [System.IO.File]::ReadAllText($volf) | ConvertFrom-Json; Remove-Item $volf -Force
             if ($null -ne $c.level) { [Vol]::SetLevel([int]$c.level) }
             if ($null -ne $c.mute)  { [Vol]::SetMute([bool]$c.mute) }
+            $lastType = Get-Date   # stay quick while the slider moves
             Log ("volume: level=" + $c.level + " mute=" + $c.mute)
         } catch { Log "volume error: $($_.Exception.Message)" }
     }
     if (((Get-Date) - $lastAudio).TotalSeconds -ge 1) {   # report current level so sliders on other phones stay in sync
         $lastAudio = Get-Date
-        try { Set-Content $audiof (@{ level = [Vol]::GetLevel(); mute = [Vol]::GetMute() } | ConvertTo-Json -Compress) } catch { }
+        try { Set-Content $audiof (@{ level = [Vol]::GetLevel(); mute = [Vol]::GetMute() } | ConvertTo-Json -Compress) } catch { if (-not $audioErr) { $audioErr = $true; Log "volume can't be read: $($_.Exception.Message)" } }
     }
     foreach ($tf in @(Get-ChildItem "$dir\type-*.json" -ErrorAction SilentlyContinue | Sort-Object Name)) {   # typing from the phone, oldest first
         try {
@@ -225,6 +229,11 @@ while ($true) {
         } catch { Log "typing error: $($_.Exception.Message)" }   # what was typed is never written to the log
         Remove-Item $tf.FullName -Force -ErrorAction SilentlyContinue
         $lastType = Get-Date
+    }
+    if (((Get-Date) - $lastLock).TotalSeconds -ge 3) {   # is Windows' own lock screen up? The phone shows it, but only the PC can open it
+        $lastLock = Get-Date
+        $now = if (Get-Process LogonUI -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $mySession }) { "1" } else { "0" }
+        if ($now -ne $winLock) { try { [System.IO.File]::WriteAllText("$dir\winlock", $now); $winLock = $now } catch { } }
     }
     if (Test-Path $pwrf) {   # restart / lock from the phone
         try {

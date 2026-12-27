@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png?v=2">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Master Control">
@@ -48,6 +49,7 @@ nav button[aria-selected=true] span{background:var(--text);color:#000}
 .act:active{background:var(--s2)}
 .act>*{position:relative}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.act.up{background:var(--text);color:#000}
 .hold::before{content:"";position:absolute;inset:0;background:var(--red);transform:scaleX(0);transform-origin:0 50%;transition:transform .2s}
 .hold.on::before{transform:scaleX(1);transition:transform 1.4s linear}
 .hold.on{color:#000}
@@ -118,7 +120,7 @@ input.t:focus,textarea:focus{border-color:var(--text)}
 .list{background:var(--s1);border-radius:var(--r);overflow:hidden}
 .li{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 18px;text-align:left}
 .li+.li{border-top:1px solid var(--bg)}
-.li:active{background:var(--s2)}
+button.li:active{background:var(--s2)}
 .li div{flex:1;min-width:0}.li small{display:block;color:var(--muted);font-size:13px;line-height:1.35}
 .sw{width:50px;height:30px;border-radius:15px;background:var(--s3);position:relative;flex:none;transition:background .2s}
 .sw::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--text);transition:transform .2s}
@@ -131,6 +133,7 @@ select option{background:#141414}
 #gate .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
 #gate h1{font-size:26px;font-weight:600;line-height:1.2}
 #gate p{color:var(--muted);max-width:320px}
+#logo{width:min(44vw,176px);margin-bottom:10px}.off #logo{display:none}#gate:not(.off) #gdots{display:none}
 #gdots{width:min(58vw,240px)}#gdots circle{fill:var(--s2)}#gdots circle.on{fill:var(--text)}.off #gdots circle.on{fill:var(--red)}
 .big{width:100%;max-width:380px;min-height:60px;border-radius:30px;background:var(--text);color:#000;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px}
 .big:active{background:#cfcfcb}
@@ -144,7 +147,8 @@ select option{background:#141414}
 #sheet textarea{height:120px;border-radius:18px;padding:14px 16px;resize:none;background:var(--bg)}
 #sheet .big{max-width:none}#sheet .alt{background:var(--s2)}
 @keyframes up{from{transform:translateY(40%);opacity:0}}
-#toast{position:fixed;left:50%;bottom:calc(var(--bot) + 84px);transform:translateX(-50%);z-index:50;background:var(--text);color:#000;border-radius:22px;padding:11px 20px;font-weight:500;font-size:15px;max-width:calc(100vw - 32px);text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(var(--bot) + 84px);transform:translateX(-50%);z-index:50;background:var(--text);color:#000;border-radius:22px;padding:11px 20px;font-weight:500;font-size:15px;width:max-content;max-width:min(calc(100vw - 32px),420px);text-align:center}
+#gate:not([hidden])~#toast{bottom:auto;top:calc(var(--top) + 20px)}
 #toast.err{background:var(--red)}
 
 /* phone on its side: the PC screen gets everything */
@@ -175,7 +179,7 @@ select option{background:#141414}
         <button class="c" data-c="next" aria-label="Next song"><svg class="i"><use href="#i-next"/></svg></button>
       </div>
       <div class="two">
-        <button class="act" id="lock"><svg class="i"><use href="#i-lock"/></svg>Lock PC</button>
+        <button class="act" id="lock"><svg class="i"><use id="lki" href="#i-lock"/></svg><span id="lkt">Lock PC</span></button>
         <button class="act" id="message"><svg class="i"><use href="#i-msg"/></svg>Message</button>
         <button class="act hold" id="restart"><svg class="i"><use href="#i-restart"/></svg><span>Restart<small>Hold</small></span></button>
         <button class="act hold" id="shutdown"><svg class="i"><use href="#i-power"/></svg><span>Shut down<small>Hold</small></span></button>
@@ -201,7 +205,8 @@ select option{background:#141414}
       </div>
       <div class="list">
         <button class="li" id="install" hidden><div>Install the app<small>Puts Master Control on your home screen</small></div><svg class="i"><use href="#i-go"/></svg></button>
-        <button class="li" id="addfp"><div>Add a fingerprint<small>Registers this phone with your setup PIN</small></div><svg class="i"><use href="#i-go"/></svg></button>
+        <div class="li"><div>This phone is registered<small>Any fingerprint saved in the phone's own settings works here. To add another phone, open your link on it and tap Register this phone.</small></div></div>
+        <label class="li" id="lkrow" hidden><div>Lock PC uses<small id="lkhelp"></small></div><select id="lkkind" aria-label="Lock PC uses"><option value="deck">PhoneDeck lock</option><option value="win">Windows lock</option></select></label>
         <button class="li" id="leave"><div>Lock the app<small>It locks by itself after 12 hours</small></div><svg class="i"><use href="#i-lock"/></svg></button>
       </div>
     </section>
@@ -215,9 +220,10 @@ select option{background:#141414}
 </div>
 
 <div id="gate">
-  <div class="mid"><svg id="gdots" aria-hidden="true"></svg><h1 id="gh">Connecting…</h1><p id="gp"></p></div>
+  <div class="mid"><svg id="logo" viewBox="18 22 64 58" aria-hidden="true"><path d="M25.5 70V31L50 57 74.5 31V70" fill="none" stroke="#f4f4f2" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="60" r="12" fill="#ff4b4b" stroke="#000" stroke-width="5"/></svg><svg id="gdots" aria-hidden="true"></svg><h1 id="gh">Connecting…</h1><p id="gp"></p></div>
   <form id="enroll" hidden><input class="t" id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" aria-label="Setup PIN" maxlength="12"><button class="big">Register fingerprint</button><button type="button" class="big alt" id="ecancel">Cancel</button></form>
   <button class="big" id="unlock" hidden><svg class="i"><use href="#i-finger"/></svg>Unlock</button>
+  <button class="big alt" id="reg" hidden>Register this phone</button>
   <button class="big alt" id="ts" hidden>Open Tailscale</button>
 </div>
 
@@ -230,6 +236,7 @@ select option{background:#141414}
 <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6"/></symbol>
 <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-open" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7"/></symbol>
 <symbol id="i-msg" viewBox="0 0 24 24"><path d="M4 5.5h16v11H10l-4 3.5v-3.5H4z"/></symbol>
 <symbol id="i-restart" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-5"/><path d="M19.5 3.5V8H15"/></symbol>
 <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></symbol>
@@ -271,9 +278,7 @@ function drawDots(svg, rows) {   // rows = strings of 0 and 1. Dots are reused, 
   [...bits].forEach((b, i) => svg.children[i].classList.toggle("on", b === "1"));
 }
 const number = n => { const g = [...String(n).padStart(3, " ")].map(c => FONT[c]); return Array.from({length: 7}, (_, y) => g.map(x => parseInt(x.substr(y * 2, 2), 16).toString(2).padStart(5, "0")).join("0")); };
-const PIC = {
-  locked: ["00011111000", "00110001100", "00100000100", "00100000100", "01111111110", "01111111110", "01111011110", "01110001110", "01111011110", "01111111110", "01111111110"],
-  offline: ["01111111110", "01000000010", "01010001010", "01001010010", "01000100010", "01001010010", "01010001010", "01000000010", "01111111110", "00000100000", "00011111000"]};
+const OFFLINE = ["01111111110", "01000000010", "01010001010", "01001010010", "01000100010", "01001010010", "01010001010", "01000000010", "01111111110", "00000100000", "00011111000"];
 
 // ---- fingerprint
 async function biometric() {
@@ -289,10 +294,10 @@ async function biometric() {
   return (await v.json()).token;
 }
 async function enroll() {
-  const pin = $("pin").value;
+  const pin = $("pin").value.trim();
   if (!secure) throw new Error("Open the https:// link from your PC's setup page");
   const r = await post("/api/reg/options", null, {"X-Pin": pin});
-  if (r.status === 401) throw new Error("That PIN is wrong");
+  if (r.status === 401) throw new Error("That isn't the setup PIN. On your PC, open localhost:8765/setup and click Show PIN");
   if (!r.ok) throw new Error("Your PC didn't accept it");
   const o = await r.json();
   o.challenge = dec(o.challenge); o.user.id = dec(o.user.id); (o.excludeCredentials || []).forEach(c => c.id = dec(c.id));
@@ -312,11 +317,11 @@ let shown = null;
 function gate(k) {   // "" = the app itself; locked | enroll | offline = a full-screen cover
   shown = k; const G = $("gate"); G.hidden = !k; if (!k) return;
   G.classList.toggle("off", k === "offline");
-  drawDots($("gdots"), PIC[k === "offline" ? "offline" : "locked"]);
+  if (k === "offline") drawDots($("gdots"), OFFLINE);
   $("gh").textContent = {locked: "Master Control", enroll: "Register this phone", offline: "PC offline"}[k];
-  $("gp").textContent = {locked: secure ? "Your fingerprint opens it." : "Fingerprints only work on the https:// link. Find it on your PC at localhost:8765/setup.", enroll: "Enter the setup PIN. It's on your PC at localhost:8765/setup.",
+  $("gp").textContent = {locked: secure ? "Your fingerprint opens it." : "Fingerprints only work on the https:// link. Find it on your PC at localhost:8765/setup.", enroll: "Enter the setup PIN, not your phone's PIN. On your PC, open localhost:8765/setup and click Show PIN.",
     offline: "Check that your PC is on and signed in, and that Tailscale is on, on this phone."}[k];
-  $("enroll").hidden = k !== "enroll"; $("ecancel").hidden = !S.enrolled; $("unlock").hidden = k !== "locked"; $("ts").hidden = k !== "offline";
+  $("enroll").hidden = k !== "enroll"; $("ecancel").hidden = !S.enrolled; $("unlock").hidden = $("reg").hidden = k !== "locked"; $("ts").hidden = k !== "offline";
 }
 let fails = 0;
 async function ping() {
@@ -324,7 +329,7 @@ async function ping() {
   try {
     const j = await (await fetch("/api/ping", {cache: "no-store", signal: AbortSignal.timeout(5000)})).json();
     fails = 0; const back = !S.online || S.unlocked !== j.unlocked, d = S.deck;
-    Object.assign(S, {online: true, enrolled: j.enrolled, unlocked: j.unlocked, deck: j.deck, helper: j.watcher, msg: j.message, alerts: j.alerts, idle: j.idle, typing: j.typing});
+    Object.assign(S, {online: true, enrolled: j.enrolled, unlocked: j.unlocked, deck: j.deck, helper: j.watcher, msg: j.message, alerts: j.alerts, idle: j.idle, typing: j.typing, lock: j.lock ?? null, winlock: !!j.winlock});
     if (j.pc) $("pc").textContent = j.pc;
     if (!volBusy && typeof j.volume === "number") { S.vol = j.volume; S.muted = !!j.muted; }
     if (back || shown === null || (shown === "enroll" && !document.activeElement.matches("#pin") && !manual)) gate(!j.unlocked ? (j.enrolled ? "locked" : "enroll") : "");
@@ -337,13 +342,15 @@ function paint() {
   $("state").textContent = !S.online ? "Offline" : !S.helper ? "Helper not running" : S.deck ? "Connected" : "PhoneDeck closed";
   $("clear").hidden = !S.msg; $("alerts").setAttribute("aria-checked", S.alerts);
   if (document.activeElement !== $("idle")) $("idle").value = S.idle;
+  const open = S.lock === true; $("lkt").textContent = open ? "Unlock PC" : S.winlock ? "Windows locked" : "Lock PC"; setUse($("lki"), open ? "open" : "lock"); $("lock").classList.toggle("up", open);
+  $("lkrow").hidden = S.lock === null; $("lkkind").value = lockKind(); $("lkhelp").textContent = lockKind() === "deck" ? "This phone can unlock it" : "Stronger, but only opens at the PC";
   $("typer").hidden = $("keys").hidden = S.typing === false;
   paintVol();
 }
 $("unlock").onclick = attempt(async () => { await biometric(); S.unlocked = true; gate(""); enter(); ping(); });
 $("enroll").onsubmit = e => { e.preventDefault(); attempt(enroll)(); };
 let manual = false;
-$("addfp").onclick = () => { manual = true; gate("enroll"); $("pin").focus(); };
+$("reg").onclick = () => { manual = true; gate("enroll"); $("pin").focus(); };
 $("ecancel").onclick = () => { manual = false; gate(S.unlocked ? "" : "locked"); };
 $("leave").onclick = attempt(async () => { check(await post("/api/deck/lock"), "Couldn't lock"); S.unlocked = false; stopPic(); gate("locked"); });
 $("ts").onclick = () => {
@@ -401,7 +408,20 @@ const power = (url, body, done) => attempt(async () => {
   if (r.status === 503) throw new Error("The helper on your PC isn't running, so nothing happened");
   if (!r.ok) throw new Error("Your PC didn't accept it"); toast(done);
 });
-$("lock").onclick = power("/api/power", {action: "lock"}, "PC locked");
+// two locks: PhoneDeck's screen cover, which this phone opens again, and Windows' own, which only opens at the PC
+const lockKind = () => S.lock === null ? "win" : store.get("lockKind", "deck");
+$("lkkind").onchange = () => { store.set("lockKind", $("lkkind").value); paint(); };
+$("lock").onclick = attempt(async () => {
+  if (S.lock) {
+    await biometric(); const r = await fetch("/api/x/lockpc?act=unlock", {method: "POST", headers: {"X-PhoneDeck": "1"}});
+    if (!r.ok || (await r.json()).locked) throw new Error("Your PC didn't unlock"); S.lock = false; paint();
+    return toast(S.winlock ? "Opened, but Windows itself is still locked" : "PC unlocked");
+  }
+  if (S.winlock) throw new Error("Windows is locked. Unlock it at the PC with your Windows PIN or password");
+  if (lockKind() === "win") return power("/api/power", {action: "lock"}, "PC locked")();
+  const r = await post("/api/power", {action: "decklock"}, {"X-Token": await biometric()});
+  if (!r.ok) throw new Error("PhoneDeck didn't lock the PC. Try the Windows lock in Settings"); S.lock = true; paint(); toast("PC locked. Unlock it from here");
+});
 function hold(id, run) {
   const b = $(id); let t;
   const start = e => { if (t || (e.type === "keydown" && !["Enter", " "].includes(e.key))) return; e.preventDefault(); b.classList.add("on"); t = setTimeout(() => { buzz(60); end(); run(); }, 1400); };

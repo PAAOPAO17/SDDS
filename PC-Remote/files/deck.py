@@ -69,6 +69,32 @@ def alive():
         _seen["t"] = time.monotonic()
     return _seen["ok"]
 
+_lk = {"t": 0.0, "v": None}
+def lock_state(now=False):
+    """PhoneDeck's own lock screen on the PC: True, False, or None when this PhoneDeck has none."""
+    if now or time.monotonic() - _lk["t"] > 2 or not _lk["t"]:
+        try:
+            st, raw = _fetch("/api/x/lockpc?act=state", 2); v = json.loads(raw).get("locked") if st == 200 else None
+            _lk["v"] = v if isinstance(v, bool) else None
+        except Exception: _lk["v"] = None
+        _lk["t"] = time.monotonic()
+    return _lk["v"]
+
+def lock():
+    """Press PhoneDeck's own Lock PC button. True once the lock screen is really up."""
+    cfg = json.loads(_fetch("/api/config")[1])
+    b = next((b for b in cfg.get("buttons", []) if (b.get("action") or {}).get("type") == "plugin" and b["action"].get("name") == "lockpc"), None)
+    if not b: return False
+    c = http.client.HTTPConnection(HOST, PORT, timeout=8)
+    try:
+        c.request("POST", "/api/press", json.dumps({"id": b["id"]}), {"Host": f"localhost:{PORT}", "Content-Type": "application/json"})
+        if c.getresponse().status != 200: return False
+    finally: c.close()
+    for _ in range(12):
+        if lock_state(True): return True
+        time.sleep(0.25)
+    return False
+
 def _is_locked_button(raw):
     bid = json.loads(raw).get("id")
     cfg = json.loads(_fetch("/api/config")[1])
