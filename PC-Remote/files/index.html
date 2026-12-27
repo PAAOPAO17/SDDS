@@ -385,14 +385,34 @@ const sendVol = attempt(async body => {
 $("vol").oninput = () => { S.vol = +$("vol").value; const b = {level: S.vol}; if (S.muted) { S.muted = false; b.mute = false; } paintVol(); sendVol(b); };
 $("mute").onclick = () => { buzz(10); S.muted = !S.muted; paintVol(); sendVol({mute: S.muted}); };
 
+// ---- full screen: the installed app starts that way (manifest); in a browser tab, or an app installed earlier, the first plain tap does it.
+// Not on buttons that open a phone prompt (fingerprint, install, notifications): those need the tap for themselves.
+addEventListener("click", e => {
+  if (!e.target.closest("nav button, [data-c], #mute") || matchMedia("(display-mode:fullscreen)").matches || document.fullscreenElement) return;
+  document.documentElement.requestFullscreen?.({navigationUI: "hide"}).catch(() => {});
+});
+
 // ---- song and PC load (from PhoneDeck)
-let artKey = "";
+// Players report "nothing playing" for a moment between two songs, so the card waits before it goes away.
+let artKey = "", songAt = 0, songN = 0, artWait = 0;
+const songGone = () => { if (Date.now() - songAt > 8000) $("song").hidden = true; };
+function cover(url, id) {   // the old cover stays until the new one has loaded
+  if (id === artKey) return;
+  clearTimeout(artWait); artKey = id;
+  const set = () => { if (artKey === id) $("cover").style.backgroundImage = url ? `url("${url}")` : "none"; };
+  if (!url) return void (artWait = setTimeout(set, 4500));
+  const i = new Image(); i.onload = i.onerror = set; i.src = url;
+}
 async function song() {
-  if (tab !== "home" || document.hidden || !S.unlocked || !S.deck) return void ($("song").hidden = !S.deck || $("song").hidden);
+  if (tab !== "home" || document.hidden || !S.unlocked) return;
+  if (!S.deck) return songGone();
+  const n = ++songN;
   try {
-    const s = await (await fetch("/api/music/now")).json(); $("song").hidden = !s.active; if (!s.active) return;
+    const s = await (await fetch("/api/music/now")).json(); if (n !== songN) return;
+    if (!s.active || !s.title) { songGone(); if (!$("song").hidden) setTimeout(() => n === songN && song(), 700); return; }
+    songAt = Date.now(); $("song").hidden = false;
     $("ti").textContent = s.title; $("ar").textContent = s.artist; setUse($("pp"), s.playing ? "pause" : "play");
-    const k = s.art ? s.id + ":" + s.artv : ""; if (k !== artKey) { artKey = k; $("cover").style.backgroundImage = k ? `url("/api/music/art?k=${encodeURIComponent(s.id)}&v=${s.artv}")` : "none"; }
+    cover(s.art ? `/api/music/art?k=${encodeURIComponent(s.id)}&v=${s.artv}` : "", s.art ? s.id + ":" + s.artv : "none:" + s.id);
   } catch {}
 }
 all("[data-c]").forEach(b => b.onclick = attempt(async () => { buzz(10); check(await post("/api/music/ctl", {cmd: b.dataset.c}), "The player didn't answer"); setTimeout(song, 400); }));
