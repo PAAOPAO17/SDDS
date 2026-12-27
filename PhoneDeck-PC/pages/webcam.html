@@ -54,7 +54,7 @@ const api=async(q,b)=>{try{const r=await fetch(A+q,b?{method:"POST",body:JSON.st
 function draw(){document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===String(P[g.dataset.k]))));
  $("#mic").classList.toggle("on",!!P.mic);$("#cmp").classList.toggle("on",!!P.compat);$("#mir").classList.toggle("on",!!P.mirror);
  [["1","scrcpy"],["2","obs"]].forEach(([n,k])=>{const t=$("#t"+n),i=$("#i"+n);t.textContent=S[k]?"Installed":S[k]===false?"Missing":"…";t.classList.toggle("g",!!S[k]);i.hidden=S[k]!==false});
- const pb=$("#pvb");if(S.running&&pvS)pvClose();pb.textContent=S.running?"Stop the camera to use the preview":pvS?"Stop preview":"Show camera preview";pb.classList.toggle("on",!!pvS);pb.disabled=!!S.running||pvBusy;fitPv();
+ const pb=$("#pvb");if((S.running||S.hold)&&pvS)pvClose();pb.textContent=S.running?"Stop the camera to use the preview":pvS?"Stop preview":"Show camera preview";pb.classList.toggle("on",!!pvS);pb.disabled=!!S.running||pvBusy;fitPv();
  $("#lg").textContent=!S.running&&S.log?"Last scrcpy message: "+S.log:"";const g=$("#go");g.textContent=S.running?"Stop camera":"Start camera";g.classList.toggle("stop",!!S.running)}
 async function load(){const s=await api("");if(s.error)return;S=s;draw();
  if(S.running){tries=0;want=true}else if(want&&!busy&&tries<3){tries++;say("Camera stopped, starting it again…");restart()}else if(want&&tries>=3){want=false;say("Camera keeps stopping. See the message below.",true)}}

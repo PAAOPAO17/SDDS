@@ -479,6 +479,10 @@ const ask=(w,m,t)=>new Promise((ok,no)=>{const to=setTimeout(()=>no(new Error("h
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function closeCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;if(vid)vid.srcObject=null}
 function stop(){run++;eye.ok="";eye.at=null;eye.fix.reset();closeCam();if(worker)worker.terminate();worker=null;hand=false;pos=null;pose="";scrollEnd();eng.reset();state="off";if(up)paint();tell()}
+// "Start camera" was tapped (maybe on the PC, while this page stays open): let go of the camera, the phone can't share it
+async function camLoop(live){
+ while(live()){await wait(1500);if(!live())return;
+  try{if((await(await fetch("/api/x/webcam?act=cam")).json()).hold&&live())return fail(Object.assign(new Error("The PC is using the phone camera (Phone webcam). Hand control comes back when that stops."),{again:15000}))}catch(e){}}}
 async function start(){
  stop();if(!C.on||document.hidden||PATH==="/x/webcam")return;   // that page needs the camera for itself
  mount();const me=run,live=()=>me===run;state="load";err="";tell();
@@ -487,7 +491,7 @@ async function start(){
   if(!s.ready||PATH==="/x/handcontrol")s=await post("?act=setup");
   while(!s.ready){if(!live())return;if(s.error)throw new Error(s.error);err="Getting the hand tracking files, once only: "+s.pct+"%";tell();await wait(1000);s=await(await fetch(API)).json()}
   err="";
-  try{const c=await(await fetch("/api/x/webcam")).json();if(c.running)throw Object.assign(new Error("The PC is using the phone camera (Phone webcam). Hand control comes back when that stops."),{again:15000})}catch(e){if(e.again)throw e}
+  try{const c=await(await fetch("/api/x/webcam")).json();if(c.running||c.hold)throw Object.assign(new Error("The PC is using the phone camera (Phone webcam). Hand control comes back when that stops."),{again:15000})}catch(e){if(e.again)throw e}
   if(!live())return;
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))throw new Error("This phone app can't open the camera. Install the newest PhoneDeck app.");
   const cam=navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:C.cam},width:{ideal:byEye()?1280:640},height:{ideal:byEye()?720:480},frameRate:{ideal:30}}});
@@ -497,7 +501,7 @@ async function start(){
   st.getVideoTracks()[0].onended=()=>{if(live())fail(Object.assign(new Error("Another app took the camera."),{again:5000}))};
   if(!vid){vid=document.createElement("video");vid.muted=true;vid.playsInline=true;vid.style.cssText="position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;left:0;bottom:0";root.append(vid)}
   vid.srcObject=st;await vid.play();await rdy;if(!live())return;
-  state="run";tell();webLoop(live);if(toPc())redo();const mir=C.cam==="user";let last=0,seenT=0,turn=0;
+  state="run";tell();webLoop(live);camLoop(live);if(toPc())redo();const mir=C.cam==="user";let last=0,seenT=0,turn=0;
   while(live()){
    const t0=performance.now();
    if(vid.videoWidth&&t0>last){last=t0;const W=vid.videoWidth,H=vid.videoHeight,face=byEye()&&(C.active||eye.busy),look=!face||performance.now()-seenT<1500||turn++%3===0,k=Math.min(1,(face?1280:384)/Math.max(W,H));
