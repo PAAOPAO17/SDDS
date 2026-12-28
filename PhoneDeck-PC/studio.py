@@ -85,6 +85,7 @@ def anim(w, key, ms, step, done=None):
 ICONS = {"deck": "B4,4,10.5,10.5,2 B13.5,4,20,10.5,2 B4,13.5,10.5,20,2 B13.5,13.5,20,20,2", "idle": "A4,4,20,20,24,246 A9.2,.6,21.2,12.6,62,208", "live": "B7,3,17,21,2.6 L10.8,18,13.2,18",
          "files": "L3.5,18.5,3.5,5.5,9.3,5.5,11.6,8,20.5,8,20.5,18.5,3.5,18.5", "conv": "L4,8.5,19.5,8.5 L15.5,4.5,19.5,8.5,15.5,12.5 L20,15.5,4.5,15.5 L8.5,11.5,4.5,15.5,8.5,19.5", "feat": "B4,4,10.5,10.5,2 B4,13.5,10.5,20,2 B13.5,13.5,20,20,2 L16.8,3.8,16.8,10.8 L13.3,7.3,20.3,7.3",
          "logos": "B3.5,4.5,20.5,19.5,2.6 O7.2,7.8,10.4,11 L4.4,18,10,13,13,15.6,16.4,11.6,20,15.4", "backup": "L12,3.8,12,14.5 L7.6,10.2,12,14.6,16.4,10.2 L4,15.5,4,20,20,20,20,15.5", "look": "O4,4,20,20 A4,4,20,20,270,90 F12,4.6,19.4,19.4,270,90",
+         "upd": "O3.6,3.6,20.4,20.4 L12,16.2,12,8 L8.6,11.2,12,7.8,15.4,11.2",
          "git": "O4.6,3.6,9.2,8.2 O4.6,15.8,9.2,20.4 O14.8,5.6,19.4,10.2 L6.9,8.2,6.9,15.8 L17.1,10.2,17.1,11.4,16.2,13,14.6,13.6,9.6,13.6,7.8,14.4,6.9,15.8", "guard": "L12,3.6,19,6.2,19,11.6,17.6,15.4,15.2,18.2,12,20.4,8.8,18.2,6.4,15.4,5,11.6,5,6.2,12,3.6 L8.9,11.8,11.2,14.1,15.3,9.6", "diag": "L3,12.5,7.4,12.5,10,5.5,14,18.8,16.4,12.5,21,12.5",
          "folder": "L3.5,18.5,3.5,5.5,9.3,5.5,11.6,8,20.5,8,20.5,18.5,3.5,18.5", "file": "L13.5,3.5,6,3.5,6,20.5,18,20.5,18,8,13.5,3.5,13.5,8,18,8", "up": "L12,19.5,12,5 L6,11,12,5,18,11"}
 _icons = {}
@@ -892,10 +893,13 @@ class FilesTab(ttk.Frame):
 
     def refresh(self, note=""):
         def work():
-            if "\tdevice" not in F.adb("devices"):
-                raise RuntimeError("No phone found. Plug it in, unlock it and allow USB debugging.\n(Set the ADB variable if adb is not on PATH.)")
+            try: on = "\tdevice" in F.adb("devices")
+            except FileNotFoundError: on = False      # adb is not set up yet
+            if not on:
+                return None
             return F.listing(self.path)
         def done(d):
+            if d is None: return self.status.set("No phone found. Plug it in, unlock it and allow USB debugging, then refresh.")
             self.items, self.path = d["items"], d["path"]
             self.where.config(text="/ " + self.path.replace("/", " / ") + f"      ·  {d['free']} free")
             self.fill(); self.status.set(f"{len(self.items)} items{note}")
@@ -1271,41 +1275,6 @@ class FeaturesTab(ttk.Frame):
         if messagebox.askyesno("Remove", f"Remove “{f['label']}” and its deck button?", parent=self):
             self.say(self.fa.remove(f["id"])); self.refresh()
 
-# ------------------------------------------------------------------ GitHub auto-update
-class GitHubTab(ttk.Frame):
-    def __init__(self, parent):
-        super().__init__(parent)
-        import git_sync, sync_api
-        self.g, self.sa = git_sync, sync_api
-        s = sync_api.read()
-        self.repo = tk.StringVar(value=s.get("githubRepo") or git_sync.guess()); self.auto = tk.BooleanVar(value=bool(s.get("githubAuto")))
-        self.msg = tk.StringVar(value=s.get("githubLast", ""))
-        o, box = card(self, "Update your repository by itself", "New features, your deck layout and the feature list in README.md are committed and pushed about a minute after you stop changing things. "
-                      "Needs Git installed and the repository cloned on this PC."); o.pack(fill="x", padx=18, pady=16)
-        ttk.Label(box, text="Repository folder on this PC (the one that contains .git)", style="CardMuted.TLabel").pack(anchor="w", pady=(4, 3))
-        row = ttk.Frame(box, style="Card.TFrame"); row.pack(fill="x")
-        Btn(row, text="Browse…", command=self.browse).pack(side="right", padx=(8, 0)); Ent(row, textvariable=self.repo).pack(side="left", fill="x", expand=True)
-        Chk(box, text="Push automatically after changes", variable=self.auto, command=self.save).pack(anchor="w", pady=14)
-        bf = ttk.Frame(box, style="Card.TFrame"); bf.pack(anchor="w")
-        Btn(bf, text="Push now", style="Accent.TButton", command=self.push).pack(side="left"); Btn(bf, text="Save", command=self.save).pack(side="left", padx=8)
-        wrap(ttk.Label(box, textvariable=self.msg, style="CardMuted.TLabel", justify="left")).pack(fill="x", pady=(14, 0))
-        self.after(3000, self.tick)
-
-    def browse(self):
-        d = filedialog.askdirectory(parent=self, title="Choose your local repo folder")
-        if d: self.repo.set(d); self.save()
-
-    def save(self):
-        self.sa.update({"githubRepo": self.repo.get().strip(), "githubAuto": bool(self.auto.get())})
-
-    def push(self):
-        self.save(); self.msg.set("Pushing…")
-        threading.Thread(target=lambda: self.after(0, lambda m=self.g.sync("Update from DECK"): self.msg.set(m)), daemon=True).start()
-
-    def tick(self):
-        s = self.sa.read().get("githubLast", "")
-        if s and self.msg.get() != "Pushing…": self.msg.set(s)
-        self.after(3000, self.tick)
 
 class LogosTab(ttk.Frame):
     """Logos: auto app logos, the built-in icon pack, and repair (a button picture is always restored from logos.json)."""
@@ -1538,7 +1507,7 @@ class GuardTab(ttk.Frame):
             try:
                 url = f"http://127.0.0.1:{PORT}/api/x/" + (act if act.startswith("health") else "guard" + (f"?act={act}" if act else ""))
                 r = json.loads(urllib.request.urlopen(urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(), headers={"X-PhoneDeck": "1"}), timeout=30).read())
-            except Exception: r = {"error": "PhoneDeck is not running, so nothing is being watched. Start it with PhoneDeck.bat."}
+            except Exception: r = {"error": "PhoneDeck is not running, so nothing is being watched. Open DECK again to start it."}
             try: self.after(0, lambda: self.winfo_exists() and done(r))
             except (RuntimeError, tk.TclError): pass
         threading.Thread(target=work, daemon=True).start()
@@ -2449,7 +2418,7 @@ class Shell(tk.Frame):
               "conv": ("Convert", "Turn a file on this PC into another type. The original is kept"),
               "feat": ("Features", "Plugins and add-ons. Drag a file into this window to install it"), "logos": ("Logos", "The app logos used on your buttons"),
               "backup": ("Backup", "Save your whole setup or move it to another PC"), "look": ("Appearance", "Theme, accent and lyric style, shared with the phone"),
-              "git": ("GitHub", "Keep PhoneDeck up to date from your repository"), "guard": ("Guard", "Watches this PC for viruses, together with Windows Defender"), "diag": ("Diagnose", "Check that everything is connected and working")}
+              "git": ("GitHub", "Send your changes to your repository, and new versions to everyone"), "guard": ("Guard", "Watches this PC for viruses, together with Windows Defender"), "diag": ("Diagnose", "Check that everything is connected and working"), "upd": ("Updates", "The version you have, and what is new")}
     def __init__(self, root, items):
         super().__init__(root, bg=BG0)
         self.pages, self.rows, self.fac, self.cur, self.order, self.hov = {}, {}, {}, None, [], None
@@ -2470,10 +2439,24 @@ class Shell(tk.Frame):
             h = rrect(c, 12, y, 202, y + 40, 11, fill=BG0, state="hidden"); c.tag_lower(h); im = icon(key, 20, _mix(BG0, TX, .72))
             i = c.create_image(34, y + 20, image=im) if im else c.create_text(34, y + 20, text=ic, font=("Segoe UI Symbol", 11)); t = c.create_text(56, y + 20, text=label, anchor="w", font=("Segoe UI", 10))
             self.rows[key] = [y, h, i, t, 0.0, 0.0, bool(im)]; self.paint(key); y += 42      # top, hover plate, icon, text, how much it is chosen, how much the pointer is on it
+        import updater
+        self.ver = c.create_text(24, -40, anchor="sw", text="Version " + updater.VERSION, fill=_mix(BG0, TX, .5), font=("Segoe UI", 9)); self.low = y      # the version, bottom left: opens Updates
+        c.bind("<Configure>", lambda e: c.coords(self.ver, 24, e.height - 16 if e.height - 40 > self.low else -40)); c.tag_bind(self.ver, "<Button-1>", lambda e: self.go("upd"))
+        c.tag_bind(self.ver, "<Enter>", lambda e: c.configure(cursor="hand2")); c.tag_bind(self.ver, "<Leave>", lambda e: c.configure(cursor=""))
         c.bind("<Motion>", lambda e: self._hover(self.at(e))); c.bind("<Leave>", lambda e: self._hover(None)); c.bind("<Button-1>", lambda e: self.at(e) and self.go(self.at(e)))
         for i, k in enumerate(self.order[:9], 1): root.bind(f"<Control-Key-{i}>", lambda e, k=k: self.go(k))
         m = self.main; self.lights = self._lights(); self.li = [m.create_image(-900, 0, anchor="n", image=im) for im in self.lights]; self.lx = None; self.tx = [m.create_text(38, 22, anchor="nw", font=("Segoe UI Semibold", 19)), m.create_text(38, 60, anchor="nw", font=("Segoe UI", 10))]
         self.body = tk.Frame(self.inner, bg=BG); self.body.pack(fill="both", expand=True, padx=14, pady=(0, 6)); self.after(1500, self.drift)
+
+    def look_for_update(self):
+        """Ask once per window whether there is a newer version, and say so next to the version number. Nothing is downloaded."""
+        import updater
+        if not updater.installed(): return
+        def work():
+            try: d = updater.check()
+            except Exception: return      # no internet: the Updates page tells it when you press the button
+            if d["new"]: self.after(0, lambda: self.nv.itemconfigure(self.ver, text=f"Update to {d['version']}", fill=AC, font=FB))
+        threading.Thread(target=work, daemon=True).start()
 
     def _pill(self):
         """The plate behind the open page's name: a touch of the accent that fades out to the right."""
@@ -2693,7 +2676,7 @@ def app_icon(root, hw=None):
     ico = ROOT / "icon.ico"
     if not ico.is_file(): import make_icon; make_icon.save_ico(ico)
     root.iconbitmap(default=str(ico))
-    exe = ROOT / "DECK.exe"; cmd = f'"{exe}"' if exe.is_file() else subprocess.list2cmdline(paths.studio_cmd())
+    exe = paths.INSTALL / "DECK.exe"; cmd = f'"{exe}"' if exe.is_file() else subprocess.list2cmdline(paths.studio_cmd())
     class Key(ctypes.Structure): _fields_ = [("fmt", ctypes.c_byte * 16), ("pid", wt.DWORD)]
     class Var(ctypes.Structure): _fields_ = [("vt", ctypes.c_ushort), ("r", ctypes.c_ushort * 3), ("s", ctypes.c_wchar_p), ("x", ctypes.c_void_p)]
     def guid(g):
@@ -2758,8 +2741,9 @@ def main():
     shell = Shell(root, [("Phone", None, None, None),
         ("deck", "Deck layout", "▦", lambda p: LayoutTab(p, dnd)), ("idle", "Idle screen", "☾", IdleTab), ("live", "Live phone", "◉", LiveTab),
         ("files", "Phone files", "▤", lambda p: FilesTab(p, dnd)), ("conv", "Convert", "⇄", lambda p: ConvertTab(p, dnd)), ("System", None, None, None),
-        ("feat", "Features", "✦", lambda p: FeaturesTab(p, dnd)), ("logos", "Logos", "◧", LogosTab), ("backup", "Backup", "⤓", BackupTab), ("look", "Appearance", "◐", AppearanceTab), ("git", "GitHub", "⑂", GitHubTab), ("guard", "Guard", "⛨", GuardTab), ("diag", "Diagnose", "✚", DiagnoseTab)])
-    shell.pack(fill="both", expand=True); shell.go("deck"); shell.after(900, shell.ready)
+        ("feat", "Features", "✦", lambda p: FeaturesTab(p, dnd)), ("logos", "Logos", "◧", LogosTab), ("backup", "Backup", "⤓", BackupTab), ("look", "Appearance", "◐", AppearanceTab), *([("git", "GitHub", "⑂", lambda p: __import__("git_tab").GitHubTab(p))] if (ROOT / "git_tab.py").is_file() else []), ("guard", "Guard", "⛨", GuardTab), ("diag", "Diagnose", "✚", DiagnoseTab), ("upd", "Updates", "↑", lambda p: __import__("updates_tab").UpdatesTab(p, shell))])
+    shell.pack(fill="both", expand=True); shell.go("deck"); shell.after(900, shell.ready); shell.after(2500, shell.look_for_update)
+    if (DATA / "update-result.json").exists(): shell.go("upd")      # DECK was just updated: say how it went
     try: paths.studio_login_init()
     except Exception: pass
     if dnd:   # drop files anywhere: on the Phone files tab they upload to the phone, elsewhere they install as features
