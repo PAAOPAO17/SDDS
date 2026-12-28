@@ -20,26 +20,35 @@ h2{margin:16px 4px 8px;font:700 12px system-ui;letter-spacing:.08em;text-transfo
 .pv video{position:absolute;left:50%;top:50%;display:none;object-fit:contain;transform-origin:50% 50%}
 .pv span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;color:#aaa;font:13px/1.4 system-ui}
 .pvb{width:100%;border:0;border-radius:14px;padding:12px;font:600 14px system-ui;background:var(--s2);color:var(--text)}.pvb.on{background:var(--accent);color:var(--on)}.pvb:disabled{opacity:.5}
+[hidden]{display:none!important}
+.here .usb,body:not(.here) .hr{display:none!important}
 #msg{min-height:20px;margin:10px 4px 0;font-size:13.5px;color:var(--muted);text-align:center}#msg.e{color:#ff8a8a}
 details{margin-top:14px;color:var(--muted);font-size:13.5px;line-height:1.55}summary{font-weight:700;color:var(--text);padding:6px 4px}details ol{padding-left:22px;margin:6px 0}
 </style></head><body><div class="w">
 <div class="top"><h1>📷 Phone webcam</h1><button class="pill" id="back">Back</button></div>
+<div id="srcb" hidden><h2>Which phone</h2><div class="card"><div class="r"><b>Camera from<small id="srct"></small></b><div class="seg" data-k="src"><button data-v="here">This phone</button><button data-v="usb">Phone on USB</button></div></div></div></div>
 <h2>Setup (once)</h2><div class="card">
-<div class="r"><b>1. scrcpy<small>Sends the phone camera to the PC</small></b><span class="tag" id="t1">…</span><button class="pill" id="i1" hidden>Install</button></div>
-<div class="r"><b>2. OBS Studio<small>Turns the picture into a webcam for Zoom, Discord, Meet…</small></b><span class="tag" id="t2">…</span><button class="pill" id="i2" hidden>Install</button></div></div>
+<div class="r usb"><b>1. scrcpy<small>Sends the phone camera to the PC</small></b><span class="tag" id="t1">…</span><button class="pill" id="i1" hidden>Install</button></div>
+<div class="r"><b><span class="usb">2. </span>OBS Studio<small>Turns the picture into a webcam for Zoom, Discord, Meet…</small></b><span class="tag" id="t2">…</span><button class="pill" id="i2" hidden>Install</button></div></div>
 <h2>Camera</h2><div class="card">
 <div class="r"><b>Camera</b><div class="seg" data-k="facing"><button data-v="back">Back</button><button data-v="front">Front</button></div></div>
 <div class="r"><b>Quality</b><div class="seg" data-k="size"><button data-v="640x480">480p</button><button data-v="1280x720">720p</button><button data-v="1920x1080">1080p</button></div></div>
-<div class="r"><b>Frame rate</b><div class="seg" data-k="fps"><button data-v="15">15</button><button data-v="30">30</button><button data-v="60">60</button></div></div>
+<div class="r"><b>Frame rate</b><div class="seg" data-k="fps"><button data-v="15">15</button><button data-v="30">30</button><button data-v="60" class="usb">60</button></div></div>
 <div class="r pr"><div class="pv" id="pvbox"><video id="pv" muted playsinline autoplay></video><span id="pvt"></span></div><button class="pvb" id="pvb">Show camera preview</button></div>
 <div class="r"><b>Rotate<small>Upside down in the preview? Pick 180°</small></b><div class="seg" data-k="rot"><button data-v="0">0°</button><button data-v="90">90°</button><button data-v="180">180°</button><button data-v="270">270°</button></div></div>
 <div class="r"><b>Mirror<small>Flip left and right</small></b><button class="sw" id="mir"></button></div>
-<div class="r"><b>Capture-friendly mode<small>Turn on if OBS shows a black picture</small></b><button class="sw" id="cmp"></button></div>
-<div class="r"><b>Phone microphone<small>Also send the phone's mic to the PC</small></b><button class="sw" id="mic"></button></div></div>
+<div class="r usb"><b>Capture-friendly mode<small>Turn on if OBS shows a black picture</small></b><button class="sw" id="cmp"></button></div>
+<div class="r usb"><b>Phone microphone<small>Also send the phone's mic to the PC</small></b><button class="sw" id="mic"></button></div></div>
 <button class="go" id="go">Start camera</button>
 <button class="sec" id="obs">Open OBS + start virtual camera</button>
 <div id="msg"></div><div id="lg" style="font-size:12px;color:var(--muted);text-align:center;word-break:break-word"></div>
-<details><summary>How to finish setup in OBS (first time only)</summary><ol>
+<details class="hr"><summary>How to finish setup in OBS (first time only)</summary><ol>
+<li>Tap <b>Start camera</b>. A window called "PhoneDeck webcam (wireless)" opens on the PC.</li>
+<li>In OBS: Sources &gt; <b>+</b> &gt; <b>Browser</b>, and use this address: <b style="user-select:text;-webkit-user-select:text">http://localhost:38765/api/x/webcam?act=window</b> with width 1280 and height 720. This works even when the window is closed.</li>
+<li>In OBS click <b>Start Virtual Camera</b> (or use the button above).</li>
+<li>In Zoom / Discord / Meet choose the camera <b>OBS Virtual Camera</b>.</li></ol>
+Keep this page open and the screen on: the phone stops its camera when you leave.</details>
+<details class="usb"><summary>How to finish setup in OBS (first time only)</summary><ol>
 <li>Tap <b>Start camera</b>. A window called "PhoneDeck webcam" opens on the PC.</li>
 <li>Do this <b>after</b> the camera is on (OBS only lists windows that are open when you open the dialog; close and reopen it if "PhoneDeck webcam" is missing). In OBS: Sources &gt; <b>+</b> &gt; <b>Window Capture</b> (not Video Capture Device) &gt; pick "[scrcpy.exe] PhoneDeck webcam".</li>
 <li>Black picture in OBS? In the source's properties set <b>Capture Method</b> to "Windows 10 (1903 and up)", or turn on Capture-friendly mode here. Keep the scrcpy window open (not minimized).</li>
@@ -47,18 +56,22 @@ details{margin-top:14px;color:var(--muted);font-size:13.5px;line-height:1.55}sum
 <li>In Zoom / Discord / Meet choose the camera <b>OBS Virtual Camera</b>.</li></ol>
 Needs Android 12 or newer on the phone, USB cable plugged in, and USB debugging on. Close any app using the phone camera first.</details>
 </div><script>
-const A="/api/x/webcam",$=s=>document.querySelector(s);let want=false,tries=0,again=false,pvS=null,pvBusy=false;const HINT="Shows what the phone camera sees, on the phone only. The PC camera starts when you tap Start camera. Rotate and Mirror apply here right away.";let P={facing:"back",size:"1280x720",fps:"30",rot:"0",mirror:false,compat:false,mic:false},S={},busy=false;
+const A="/api/x/webcam",$=s=>document.querySelector(s);let want=false,tries=0,again=false,pvS=null,pvBusy=false;const HINT="Shows what the phone camera sees, on the phone only. The PC camera starts when you tap Start camera. Rotate and Mirror apply here right away.";// "This phone" = the phone that shows this page over the network (Master Control). On the USB phone itself the address is localhost and there is nothing to choose.
+const FAR=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&isSecureContext&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);let L=null,wl=null;
+let P={src:"here",facing:"back",size:"1280x720",fps:"30",rot:"0",mirror:false,compat:false,mic:false},S={},busy=false;
 try{Object.assign(P,JSON.parse(localStorage.pdCam||"{}"))}catch(e){}
+const here=()=>FAR&&P.src==="here",run=()=>here()?!!L:!!S.running;
 const say=(t,e)=>{$("#msg").textContent=t||"";$("#msg").className=e?"e":""};
 const api=async(q,b)=>{try{const r=await fetch(A+q,b?{method:"POST",body:JSON.stringify(b)}:{});return await r.json()}catch(e){return{error:"Can't reach the PC"}}};
 function draw(){document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===String(P[g.dataset.k]))));
  $("#mic").classList.toggle("on",!!P.mic);$("#cmp").classList.toggle("on",!!P.compat);$("#mir").classList.toggle("on",!!P.mirror);
  [["1","scrcpy"],["2","obs"]].forEach(([n,k])=>{const t=$("#t"+n),i=$("#i"+n);t.textContent=S[k]?"Installed":S[k]===false?"Missing":"…";t.classList.toggle("g",!!S[k]);i.hidden=S[k]!==false});
- const pb=$("#pvb");if(S.running&&pvS)pvClose();pb.textContent=S.running?"Stop the camera to use the preview":pvS?"Stop preview":"Show camera preview";pb.classList.toggle("on",!!pvS);pb.disabled=!!S.running||pvBusy;fitPv();
- $("#lg").textContent=!S.running&&S.log?"Last scrcpy message: "+S.log:"";const g=$("#go");g.textContent=S.running?"Stop camera":"Start camera";g.classList.toggle("stop",!!S.running)}
-async function load(){const s=await api("");if(s.error)return;S=s;draw();
+ $("#srcb").hidden=!FAR;document.body.classList.toggle("here",here());$("#srct").textContent=here()?"Over Wi-Fi or mobile data, no cable":"The phone on the cable, through scrcpy";
+ const pb=$("#pvb");if(!here()&&!FAR&&(S.running||S.hold)&&pvS)pvClose();pb.hidden=here()&&!!L;$("#pvb").parentNode.hidden=FAR&&!here();if(here())pb.textContent=pvS?"Stop preview":"Show camera preview";else pb.textContent=S.running?"Stop the camera to use the preview":pvS?"Stop preview":"Show camera preview";pb.classList.toggle("on",!!pvS);pb.disabled=!here()&&!!S.running||pvBusy;fitPv();
+ $("#lg").textContent=!here()&&!S.running&&S.log?"Last scrcpy message: "+S.log:"";const g=$("#go");g.textContent=run()?"Stop camera":"Start camera";g.classList.toggle("stop",run())}
+async function load(){const s=await api("");if(s.error)return;S=s;draw();if(here())return;
  if(S.running){tries=0;want=true}else if(want&&!busy&&tries<3){tries++;say("Camera stopped, starting it again…");restart()}else if(want&&tries>=3){want=false;say("Camera keeps stopping. See the message below.",true)}}
-let rt,pt;const chg=k=>{localStorage.pdCam=JSON.stringify(P);draw();if(pvS&&k==="facing"){clearTimeout(pt);pt=setTimeout(pvStart,500)}if(!S.running)return;clearTimeout(rt);rt=setTimeout(restart,900)};
+let rt,pt;const chg=k=>{if(k==="src"){if(L)liveStop();pvClose();want=false;say("")}localStorage.pdCam=JSON.stringify(P);draw();if(L){if(k==="facing"||k==="size"){clearTimeout(rt);rt=setTimeout(()=>{if(L)cam(L)},500)}return}if(pvS&&k==="facing"){clearTimeout(pt);pt=setTimeout(pvStart,500)}if(!S.running||here())return;clearTimeout(rt);rt=setTimeout(restart,900)};
 // preview: the phone's own camera, shown on the phone only (nothing is sent to the PC). Rotate/Mirror use scrcpy's rule: mirror first, then clockwise rotation
 function fitPv(){const b=$("#pvbox"),v=$("#pv"),w=b.clientWidth,h=b.clientHeight,q=P.rot==="90"||P.rot==="270";
  v.style.width=(q?h:w)+"px";v.style.height=(q?w:h)+"px";v.style.transform="translate(-50%,-50%) rotate("+P.rot+"deg) scaleX("+(P.mirror?-1:1)+")"}
@@ -69,14 +82,41 @@ async function pvStart(){if(pvBusy)return;pvBusy=true;pvClose();$("#pvt").textCo
   const v=$("#pv");v.srcObject=pvS;await v.play();if(document.hidden)pvClose();else{v.style.display="block";$("#pvt").style.display="none"}}
  catch(x){pvClose();e=x.name==="NotAllowedError"||x.name==="NoApi"?"The phone app can't open the camera yet. Install the updated phone app, then allow Camera when it asks.":x.name==="NotReadableError"?"The camera is busy. Stop the PC camera first.":(x.message||x.name||"Camera error")}
  pvBusy=false;say(e,!!e);draw()}
-$("#pvb").onclick=()=>{if(pvBusy||S.running)return;if(pvS){pvClose();say("");draw()}else pvStart()};
-document.addEventListener("visibilitychange",()=>{if(document.hidden){pvClose();draw()}});addEventListener("pagehide",pvClose);addEventListener("resize",fitPv);pvClose();   // a running camera restarts by itself
+$("#pvb").onclick=()=>{if(pvBusy||!here()&&S.running)return;if(pvS){pvClose();say("");draw()}else pvStart()};
+// ---- this phone sends its own camera: each picture is turned here, sent as a JPEG and shown in a window on the PC
+async function cam(l){const[w,h]=P.size.split("x").map(Number);pvClose();
+ const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:P.facing==="front"?"user":"environment"},width:{ideal:w},height:{ideal:h},frameRate:{ideal:30}},audio:false});
+ if(L!==l||document.hidden)return s.getTracks().forEach(t=>t.stop());
+ pvS=s;const v=$("#pv");v.srcObject=s;await v.play();v.style.display="block";$("#pvt").style.display="none";fitPv();
+ s.getVideoTracks()[0].onended=()=>{if(L===l&&pvS===s)liveStop("The camera was taken by another app.")}}
+async function lock(){try{wl=await navigator.wakeLock.request("screen")}catch(e){}}
+async function liveStart(){const l=L={n:0,out:0,q:.82,bad:0,id:""};draw();say("Starting…");
+ try{await cam(l);if(L!==l)return;if(document.hidden)throw new Error("Open this page and try again");
+  const r=await api("?act=here",{});if(!r.id)throw new Error(r.error||"The PC did not answer");l.id=r.id;if(L!==l)return api("?act=hereoff&id="+l.id,{});
+  lock();draw();say(r.window?"Camera is on. A window with the picture opens on the PC.":"Camera is on. On the PC open localhost:38765/api/x/webcam?act=window");pump(l)}
+ catch(x){if(L===l)liveStop(x.name==="NotAllowedError"?"Camera is blocked. Allow it for this site in the phone browser's settings.":x.name==="NotReadableError"?"Another app is using the camera.":x.message||x.name)}}
+function liveStop(e){const l=L;L=null;pvClose();if(wl){wl.release().catch(()=>{});wl=null}if(l&&l.id)api("?act=hereoff&id="+l.id,{});say(e||"Stopped",!!e);draw()}
+async function pump(l){const v=$("#pv"),c=document.createElement("canvas"),x=c.getContext("2d");let next=0;
+ while(L===l){const t=performance.now();
+  if(!document.hidden&&pvS&&v.videoWidth&&v.readyState>1&&l.out<3){
+   const k=Math.min(1,+P.size.split("x")[0]/Math.max(v.videoWidth,v.videoHeight)),W=Math.round(v.videoWidth*k),H=Math.round(v.videoHeight*k),q=P.rot==="90"||P.rot==="270",cw=q?H:W,ch=q?W:H;
+   if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch}
+   x.setTransform(1,0,0,1,cw/2,ch/2);x.rotate(P.rot*Math.PI/180);if(P.mirror)x.scale(-1,1);x.drawImage(v,-W/2,-H/2,W,H);
+   const b=await new Promise(r=>c.toBlob(r,"image/jpeg",l.q));if(b&&L===l)post(l,b)}
+  next=Math.max(next+1000/Math.min(30,+P.fps),performance.now()-40);await new Promise(r=>setTimeout(r,Math.max(1,next-performance.now())))}}
+async function post(l,b){l.out++;const t=performance.now(),a=new AbortController,to=setTimeout(()=>a.abort(),6000);let j=null;
+ try{j=await(await fetch(A+"?act=frame&id="+l.id+"&n="+ ++l.n,{method:"POST",headers:{"Content-Type":"image/jpeg"},body:b,signal:a.signal})).json()}catch(e){}
+ clearTimeout(to);l.out--;if(L!==l)return;
+ if(j&&j.gone)return liveStop("The camera was stopped, or another phone took over.");
+ if(j&&j.ok){if(l.bad>5)say("Camera is on.");l.bad=0}else if(++l.bad===6)say("Can't reach the PC, still trying…",true);
+ const ms=performance.now()-t;l.q=ms>250?Math.max(.45,l.q-.03):ms<120?Math.min(.82,l.q+.01):l.q}      // slow connection: smaller pictures
+document.addEventListener("visibilitychange",()=>{if(document.hidden){pvClose();draw()}else if(L){lock();cam(L).catch(e=>liveStop(e.message||e.name))}});addEventListener("pagehide",()=>{if(L&&L.id)navigator.sendBeacon(A+"?act=hereoff&id="+L.id);L=null;pvClose()});addEventListener("resize",fitPv);pvClose();   // a running camera restarts by itself
 async function restart(){if(busy){again=true;return}busy=true;say("Applying…");const r=await api("?act=restart",P);busy=false;want=!r.error;say(r.error||"Applied",!!r.error);await load();if(again){again=false;restart()}}
 document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{P[b.parentNode.dataset.k]=b.dataset.v;chg(b.parentNode.dataset.k)});
 $("#mir").onclick=()=>{P.mirror=!P.mirror;chg()};
 $("#cmp").onclick=()=>{P.compat=!P.compat;chg()};
 $("#mic").onclick=()=>{P.mic=!P.mic;chg()};
-$("#go").onclick=async()=>{if(busy||pvBusy)return;busy=true;want=!S.running;tries=0;if(pvS){pvClose();draw();say("Closing the preview…");await new Promise(r=>setTimeout(r,1500))}   // the phone camera can't be shared with the PC start
+$("#go").onclick=async()=>{if(busy||pvBusy)return;if(here())return L?liveStop():liveStart();busy=true;want=!S.running;tries=0;if(pvS){pvClose();draw();say("Closing the preview…");await new Promise(r=>setTimeout(r,1500))}   // the phone camera can't be shared with the PC start
  say(S.running?"Stopping…":"Starting…");const r=S.running?await api("?act=stop",{}):await api("?act=start",P);busy=false;if(r.error)want=false;say(r.error||(S.running?"Stopped":"Camera is on. Add it in OBS (see below)."),!!r.error);load()};
 $("#obs").onclick=async()=>{const r=await api("?act=obs",{});say(r.error||"OBS is starting. If it was already open, press Start Virtual Camera in OBS.",!!r.error)};
 [1,2].forEach(n=>$("#i"+n).onclick=async()=>{const r=await api("?act=install&id="+(n==1?"scrcpy":"obs"),{});say(r.error||"An install window opened on the PC. Accept it, then tap Refresh here after it finishes.",!!r.error)});
