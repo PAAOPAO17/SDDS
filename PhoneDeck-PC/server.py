@@ -2,9 +2,11 @@
 import mimetypes, re, sys, atexit, hashlib, importlib.util, json, os, subprocess, threading, time, webbrowser, urllib.request
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
-import files_api, music_api, widgets_api, tv_api, audio_api, sync_api, features_api, git_sync, btn_trash
+import files_api, music_api, widgets_api, tv_api, audio_api, sync_api, features_api, btn_trash
 
 from paths import ROOT, DATA, PHONE, INSTALL
+try: import git_sync       # only on the PC where DECK is made
+except ImportError: git_sync = None
 PORT = int(os.environ.get("PHONEDECK_PORT", "38765"))   # was 8765; change here or set PHONEDECK_PORT
 ADB = os.environ.get("ADB") or next((str(p) for p in (INSTALL / "platform-tools" / "adb.exe", ROOT / "platform-tools" / "adb.exe") if p.exists()), "adb")
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -223,6 +225,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(self.theme_js(), "application/javascript", cache="no-cache")
         if self.path == "/files":
             return self.send((ROOT / "files.html").read_bytes(), "text/html; charset=utf-8", cache="no-cache")
+        if self.path == "/api/version":
+            import updater; return self.send(json.dumps({"version": updater.VERSION}))
         if self.path == "/api/ping":
             self.send('{"ok":true}')
         elif self.path == "/api/config":
@@ -366,7 +370,7 @@ def start(block=True):
     threading.Thread(target=watcher, daemon=True).start()
     try: btn_trash.migrate_mute()
     except Exception: pass
-    git_sync.start()
+    if git_sync: git_sync.start()
     try: import guard; guard.start()        # watches the PC for signs of malware (reads only)
     except Exception as e: note("guard: " + str(e)[:140])
     try: import logos_api; logos_api.repair()       # a button picture whose file went missing is restored from logos.json

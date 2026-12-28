@@ -32,7 +32,7 @@ If Android says the app wasn't installed or conflicts with another package, unin
 
 The installer isn't signed by a registered publisher, so Windows may say "Windows protected your PC". Choose **More info**, then **Run anyway**.
 
-**Update:** download the newest DECK-Setup.exe and open it. Your buttons and settings stay.
+**Update:** open **Updates** in DECK (or click the version number at the bottom left) and press **Update**. Your buttons and settings stay. If a new version doesn't start, DECK goes back to the one you had. If your DECK has no Updates page, download DECK-Setup.exe once more and open it.
 
 **Remove:** open Windows Settings > Apps and uninstall DECK.
 
@@ -87,7 +87,7 @@ The installer isn't signed by a registered publisher, so Windows may say "Window
 
 | Item | What it is |
 |---|---|
-| `PC-Setup/` | `DECK-Setup.exe`, the installer for the PC. It includes the phone app. |
+| `PC-Setup/` | `DECK-Setup.exe`, the installer for the PC. It includes the phone app. `version.json` and `updates/` are what the Updates page in DECK uses. |
 | `Phone-Setup/` | `DECK.apk`, the phone app, for installing it by hand |
 | `PhoneDeck-PC/` | Source of the Windows program |
 | `PhoneDeck-Phone/` | Source of the Android app |

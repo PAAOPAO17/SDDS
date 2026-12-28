@@ -182,7 +182,8 @@ def _zip(p, quiet=False):
 
 def _phone_update(z):
     """A zip with phone-app/... files = source of the phone app: kept in the PhoneDeck folder (phone-app/) and pushed to the repo with everything else."""
-    import git_sync
+    try: import git_sync
+    except ImportError: return "The phone app source cannot be changed in this version of DECK."
     n = 0
     for name in z.namelist():
         if name.startswith("phone-app/") and not name.endswith("/") and ".." not in name:
