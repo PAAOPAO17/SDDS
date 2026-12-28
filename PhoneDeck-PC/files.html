@@ -34,6 +34,15 @@ button.on{background:var(--accent);color:var(--on)}.it.sel{outline:3px solid var
 #sheet{animation:shUp .28s cubic-bezier(.2,.9,.3,1)}@keyframes shUp{from{transform:translateY(100%)}to{transform:none}}
 #ov{animation:fadeIn .25s}@keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .it{animation:fadeIn .35s both}
+.it{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.it img{-webkit-user-drag:none}.it.new{outline:3px solid var(--accent)}
+#wh{position:fixed;inset:0;z-index:60;display:none;background:#0009;touch-action:none;-webkit-user-select:none;user-select:none}
+#wh svg{position:absolute;overflow:visible;filter:drop-shadow(0 14px 34px #000a);animation:whIn .16s cubic-bezier(.2,.9,.3,1)}@keyframes whIn{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+#wh path{fill:var(--s2);stroke:var(--bg);stroke-width:2.5;cursor:pointer;outline:none}#wh circle{fill:var(--s1);stroke:var(--bg);stroke-width:2.5;cursor:pointer;outline:none}
+#wh text{fill:var(--text);font:650 13px system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}#wh text.s{font-size:11px;font-weight:500;fill:var(--muted)}#wh text.b{font-size:16px}
+#wh .on path{fill:var(--accent)}#wh .on text{fill:var(--on)}#wh circle:focus-visible,#wh path:focus-visible{stroke:var(--text)}
+#cv{position:fixed;left:50%;bottom:max(env(safe-area-inset-bottom),14px);transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 150px));background:var(--s1);border-radius:14px;padding:8px 8px 8px 14px;font-size:13px;box-shadow:0 8px 28px #0008;overflow:hidden}
+#cv span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cv i{position:absolute;left:0;bottom:0;height:3px;background:var(--accent);transition:width .4s}#cv.err span{white-space:normal}
+@media (prefers-reduced-motion:reduce){#wh svg{animation:none}}
 </style><script src="/theme.js"></script></head><body>
 <header>
 <div class=row><button onclick="go('/')">← Deck</button><button id=up>⬆</button><span id=crumb></span><span id=free style="font-size:12px;color:var(--muted)"></span>
@@ -44,11 +53,12 @@ button.on{background:var(--accent);color:var(--on)}.it.sel{outline:3px solid var
 </header>
 <div id=list></div>
 <div id=ov><div class=row style="padding:8px"><button id=pv>‹</button><span id=ovt style="flex:1;font-size:13px"></span><button id=nx>›</button><button id=sv style="display:none">💾 Save</button><button onclick="closeOv()">✕</button></div><div id=ovb></div></div>
-<div id=bar><span id=cnt></span><button id=bres>↩ Restore</button><button id=bmv>📂 Move</button><button id=btg>🏷 Tag</button><button id=bpdf>→ PDF</button><button id=bdel>🗑</button></div><div id=sheet></div><div id=toast></div>
+<div id=bar><span id=cnt></span><button id=bres>↩ Restore</button><button id=bmv>📂 Move</button><button id=btg>🏷 Tag</button><button id=bcv>🔄 Convert</button><button id=bdel>🗑</button></div><div id=sheet></div><div id=toast></div><div id=wh data-noswipe></div><div id=cv role=status><span></span><button aria-label=Stop>✕</button><i></i></div>
 <script>
 const $=s=>document.querySelector(s),api="/api/files/",enc=encodeURIComponent;
 let path="",items=[],view=localStorage.v||"tiles",filter="All",sortBy="name",qs="",photos=[],cur=0,selMode=false,sel=new Set();
 const ICON={Folder:"📁",Photos:"🖼️",Documents:"📄",Videos:"🎬",Audio:"🎵",Archives:"🗜️",Other:"📦"};
+const MORE={};Object.entries({Audio:'opus aac wma aiff aif',Videos:'3gp wmv m4v',Photos:'avif ico',Documents:'ods odp epub'}).forEach(([c,x])=>x.split(' ').forEach(e=>MORE[e]=c));
 const rel=n=>(path?path+"/":"")+n;
 const esc=s=>s.replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
 const fmt=n=>n>1e9?(n/1e9).toFixed(1)+" GB":n>1e6?(n/1e6).toFixed(1)+" MB":Math.max(1,Math.round(n/1e3))+" KB";
@@ -57,7 +67,7 @@ async function post(b){const j=await(await fetch(api+"op",{method:"POST",body:JS
 async function load(p=path){toast("Loading…",0);
   const j=await(await fetch(api+"list?path="+enc(p))).json();$("#toast").style.display="none";
   if(j.error)return toast(j.error,5000);
-  path=j.path;items=j.items;sel.clear();bar();$("#free").textContent=j.free+" free";draw()}
+  path=j.path;items=j.items;items.forEach(i=>{if(i.cat==='Other')i.cat=MORE[extOf(i.name)]||i.cat});sel.clear();bar();$("#free").textContent=j.free+" free";draw()}
 function setView(v){view=localStorage.v=v;draw()}
 function draw(){
   $("#crumb").textContent="/ "+path.split("/").filter(Boolean).join(" / ");$("#up").style.display=path?"":"none";
@@ -75,7 +85,7 @@ function draw(){
     const th=i.cat==="Photos"?`<img loading=lazy src="${api}thumb?path=${enc(rel(i.name))}&m=${enc(i.mtime+i.size)}" onerror="this.replaceWith('🖼️')">`:ICON[i.cat];
     e.innerHTML=`<div class=th>${th}</div><div class=nm>${esc(inTrash()?i.name.replace(/^\d+_/,""):i.name)}</div><div class=mt>${i.dir?"Folder":fmt(i.size)} · ${i.mtime.slice(0,10)} <span class=tg>${esc(i.tags.map(t=>"#"+t).join(" "))}</span></div><button class=more>⋮</button>`;
     if(sel.has(i.name))e.classList.add("sel");e.onclick=()=>selMode?toggleSel(i,e):openItem(i);e.querySelector(".more").onclick=ev=>{ev.stopPropagation();menu(i)};
-    g.append(e)});
+    e.item=i;if(i.name===fresh)e.classList.add("new");g.append(e)});
   document.querySelectorAll("[data-vm]").forEach(b=>b.className=b.dataset.vm===view?"on":"");
 }
 function showOv(h,nav){$("#sv").style.display="none";$("#ovb").innerHTML=h;$("#ov").style.display="flex";$("#pv").style.display=$("#nx").style.display=nav?"":"none"}
@@ -93,16 +103,74 @@ function openItem(i){
 function menu(i){const s=$("#sheet");s.innerHTML="";s.style.display="flex";
   const add=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=async()=>{s.style.display="none";await f()};s.append(b)};
   if(inTrash()){add("↩ Restore",async()=>{await post({op:"restore",path:rel(i.name)});load()});add("🔥 Delete forever",async()=>{if(confirm("Delete forever?")){await post({op:"purge",path:rel(i.name)});load()}});add("Cancel",()=>{});return}
-  const ext=i.name.split(".").pop().toLowerCase();
-  const to=i.cat==="Photos"?["pdf","png","jpg"]:i.cat==="Documents"?(ext==="pdf"?["docx"]:["pdf"]):[];
-  to.filter(x=>x!==ext).forEach(t=>add("→ "+t.toUpperCase(),()=>conv(i,t)));
+  if(!i.dir&&wheelFor([i]).length)add("🔄 Convert",()=>wheel([i]));
   add("✏️ Rename",async()=>{const n=prompt("New name",i.name);if(n){await post({op:"rename",path:rel(i.name),name:n});load()}});
   add("📂 Move",async()=>{const d=prompt("Move to folder (e.g. Work/2026, blank = top)","");if(d!==null){await post({op:"move",path:rel(i.name),to:d});load()}});
   add("🏷 Tag",async()=>{const t=prompt("Tag to add/remove (e.g. work)");if(t){await post({op:"tag",path:rel(i.name),tag:t.trim().toLowerCase()});load()}});
   add("🗑 Delete",async()=>{if(confirm("Move to trash?")){await post({op:"delete",path:rel(i.name)});load()}});
   add("Cancel",()=>{});
 }
-async function conv(i,t){toast("Converting…",0);const j=await post({op:"convert",path:rel(i.name),to:t});await load();if(j.name)toast("✅ Saved "+j.name)}
+// ---- convert: right-click or long press opens a wheel with every type the file can become (what is possible comes from ext/convert.py on the PC)
+let TYPES={},jobs=[],fresh="",hold=null,held=0,W=null;const cvApi="/api/x/convert";
+const extOf=n=>{const m=/.\.(tar\.gz|[^.]+)$/i.exec(n);return m?m[1].toLowerCase():""};
+fetch(cvApi).then(r=>r.json()).then(j=>{TYPES=j.types||{};(j.running||[]).forEach(track)}).catch(()=>{});
+function wheelFor(l){const t=l.map(i=>i.dir?[]:TYPES[extOf(i.name)]||[]);if(!t.length)return[];
+  return t[0].map(([g,x])=>[g,x.filter(k=>t.every(q=>q.some(([,y])=>y.includes(k))))]).filter(([,x])=>x.length)}
+function wheel(l,x=innerWidth/2,y=innerHeight/2){
+  const gs=wheelFor(l),n=gs.reduce((a,g)=>a+g[1].length,0);if(!n)return toast(l.length>1?"These files have no type in common to convert to":"Nothing to convert this file to");
+  const R=Math.min(172,(Math.min(innerWidth,innerHeight)-16)/2),two=n>10&&gs.length>1,rings=two?[[gs[0]],gs.slice(1)]:[gs],band=two?[[.31,.65],[.65,1]]:[[.4,1]];
+  x=Math.max(R+8,Math.min(innerWidth-R-8,x));y=Math.max(R+8,Math.min(innerHeight-R-8,y));
+  const from=[...new Set(l.map(i=>extOf(i.name).toUpperCase()))],title=from.length>1?l.length+" files":from[0];let h="";const seg=[];
+  rings.forEach((r,ri)=>{const it=r.flatMap(([g,ts],k)=>ts.map((t,j)=>({t,g,gap:j===0&&k?1:0}))),A=band[ri][0]*R,B=band[ri][1]*R,st=2*Math.PI/it.length;
+    it.forEach((s,k)=>{const a=k*st-Math.PI/2-st/2,b=a+st,P=(q,v)=>(q*Math.cos(v)).toFixed(1)+" "+(q*Math.sin(v)).toFixed(1),big=st>Math.PI?1:0,m=(a+b)/2,c=(A+B)/2;
+      const d=it.length===1?`M0 ${-B}A${B} ${B} 0 1 1 0 ${B}A${B} ${B} 0 1 1 0 ${-B}M0 ${-A}A${A} ${A} 0 1 0 0 ${A}A${A} ${A} 0 1 0 0 ${-A}`:`M${P(B,a)}A${B} ${B} 0 ${big} 1 ${P(B,b)}L${P(A,b)}A${A} ${A} 0 ${big} 0 ${P(A,a)}Z`;
+      h+=`<g data-k=${seg.length}><path d="${d}" fill-rule=evenodd tabindex=0 role=button aria-label="Convert to ${s.t.toUpperCase()}"/><text x=${(c*Math.cos(m)).toFixed(1)} y=${(c*Math.sin(m)).toFixed(1)}>${s.t.toUpperCase()}</text></g>`;
+      seg.push({...s,a:k,n:it.length,A,B})})});
+  const c=band[0][0]*R,w=$("#wh");w.style.display="block";
+  w.innerHTML=`<svg width=${2*R} height=${2*R} viewBox="${-R} ${-R} ${2*R} ${2*R}" style="left:${x-R}px;top:${y-R}px"><g data-k=-1><circle r=${c} tabindex=0 role=button aria-label="More options"/></g><text class="b" y=-7></text><text class=s y=11></text>${l.length<2?"<text class=s y=26>•••</text>":""}${h}</svg>`;
+  W={l,seg,x,y,c,R,title,at:null};mark(-2)}
+function hit(px,py){const dx=px-W.x,dy=py-W.y,d=Math.hypot(dx,dy);if(d<W.c)return-1;if(d>W.R)return-2;
+  return W.seg.findIndex(s=>d>=s.A&&d<=s.B&&Math.floor((((Math.atan2(dy,dx)+Math.PI/2)/(2*Math.PI)+1+.5/s.n)%1)*s.n)===s.a)}
+function mark(k){if(!W||W.at===k)return;if(W.at!==null&&k>=0&&hold&&window.buzz)buzz(8);W.at=k;
+  document.querySelectorAll("#wh g").forEach(g=>g.classList.toggle("on",+g.dataset.k===k&&k>=0));const s=W.seg[k],[a,b]=[$("#wh text.b"),$("#wh text.s")];
+  a.textContent=s?"→ "+s.t.toUpperCase():W.title;b.textContent=s?s.g:k===-1&&W.l.length<2?"other options":"convert to"}
+function unwheel(){W=null;$("#wh").style.display="none";$("#wh").innerHTML=""}
+function choose(k){if(!W)return;const {l,seg}=W;if(k===-1&&l.length>1)return;unwheel();if(k===-1)menu(l[0]);else if(k>=0)conv(l,seg[k].t)}
+$("#wh").addEventListener("pointermove",e=>W&&mark(hit(e.clientX,e.clientY)));
+$("#wh").addEventListener("click",e=>{if(!W||held)return;choose(e.detail||!e.target.closest("g")?hit(e.clientX,e.clientY):+e.target.closest("g").dataset.k)});
+$("#wh").addEventListener("focusin",e=>{const g=e.target.closest("g");if(g)mark(+g.dataset.k)});
+addEventListener("keydown",e=>{if(!W)return;if(e.key==="Escape")unwheel();else if(e.key==="Enter"||e.key===" "){const g=document.activeElement.closest&&document.activeElement.closest("#wh g");if(g){e.preventDefault();choose(+g.dataset.k)}}});
+addEventListener("resize",()=>W&&unwheel());
+$("#wh").oncontextmenu=e=>{e.preventDefault();if(!hold&&!held)unwheel()};
+function ask(i,x,y){const l=selMode&&sel.has(i.name)?items.filter(k=>sel.has(k.name)):[i];
+  if(l.length<2&&(i.dir||inTrash()||!wheelFor(l).length))menu(i);else if(!inTrash())wheel(l,x,y)}
+const L=$("#list"),itemAt=e=>{const c=e.target.closest&&e.target.closest(".it");return c&&!e.target.closest(".more")?c.item:null};
+L.addEventListener("contextmenu",e=>{const i=itemAt(e);if(!i)return;e.preventDefault();if(hold||held||W)return;ask(i,e.clientX,e.clientY)});
+// touch: hold to open, then either lift and tap, or slide to a type and let go
+L.addEventListener("touchstart",e=>{held=0;clearTimeout(hold&&hold.t);hold=null;const i=itemAt(e);if(!i||e.touches.length!==1)return;const t=e.touches[0],h=hold={x:t.clientX,y:t.clientY};
+  h.t=setTimeout(()=>{if(hold!==h)return;held=1;h.open=1;window.buzz&&buzz(22);ask(i,h.x,h.y)},420)},{passive:true});
+addEventListener("touchmove",e=>{if(!hold)return;const t=e.touches[0];
+  if(!hold.open){if(Math.hypot(t.clientX-hold.x,t.clientY-hold.y)>10){clearTimeout(hold.t);hold=null}return}
+  e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();if(Math.hypot(t.clientX-hold.x,t.clientY-hold.y)>14)hold.slid=1;if(W&&hold.slid)mark(hit(t.clientX,t.clientY))},{passive:false,capture:true});
+const lift=e=>{const h=hold;if(!h)return;clearTimeout(h.t);hold=null;if(!h.open)return;if(e.cancelable)e.preventDefault();setTimeout(()=>held=0,350);
+  if(W&&h.slid&&e.type==="touchend"&&W.at>=0)choose(W.at)};
+addEventListener("touchend",lift,{passive:false,capture:true});addEventListener("touchcancel",lift,{capture:true});
+L.addEventListener("click",e=>{if(held){e.stopPropagation();e.preventDefault()}},true);
+async function conv(l,t){if(selMode){selMode=false;sel.clear();$("#sel").className="";bar();draw()}
+  for(const i of l){try{const p=rel(i.name),j=await(await fetch(cvApi,{method:"POST",headers:{"X-PhoneDeck":"1"},body:JSON.stringify({path:p,to:t})})).json();
+    if(j.job)track({id:j.job,path:p,to:t,state:"wait",step:"Starting"});else toast("⚠ "+(j.error||"Could not start"),5000)}catch(e){toast("⚠ The PC did not answer",5000)}}}
+let cvT=0;
+function track(j){if(!jobs.some(k=>k.id===j.id))jobs.push(j);show();if(!cvT)cvT=setTimeout(watch,300)}
+function show(err){const e=$("#cv"),j=jobs.find(k=>k.state==="run")||jobs[0];e.classList.toggle("err",!!err);if(!j&&!err)return void(e.style.display="none");
+  e.style.display="flex";e.querySelector("span").textContent=err||`${j.path.split("/").pop()} → ${j.to.toUpperCase()} · ${j.step}${j.pct!=null?" "+j.pct+"%":""}${jobs.length>1?` · ${jobs.length-1} more waiting`:""}`;
+  e.querySelector("i").style.width=err?0:(j.pct||0)+"%";e.querySelector("button").onclick=()=>{if(err)return show();
+    jobs.forEach(k=>fetch(cvApi,{method:"POST",headers:{"X-PhoneDeck":"1"},body:JSON.stringify({cancel:k.id})}).catch(()=>{}))}}
+async function watch(){let err="",ok="";
+  for(const j of [...jobs]){try{Object.assign(j,await(await fetch(cvApi+"?job="+j.id)).json())}catch(e){j.step="Waiting for the PC";continue}
+    if(["wait","run"].includes(j.state))continue;jobs.splice(jobs.indexOf(j),1);if(j.state==="done"){ok=j.name;if(j.path.split("/").slice(0,-1).join("/")===path)fresh=j.name}
+    else if(j.state==="error")err=`⚠ ${j.path.split("/").pop()}: ${j.error}`;else if(j.state==="gone")err="⚠ PhoneDeck restarted during the conversion. Try again."}
+  if(ok){if(!selMode)await load();toast("✅ Saved "+ok,4000);const n=document.querySelector(".it.new");n&&n.scrollIntoView({block:"nearest",behavior:"smooth"});setTimeout(()=>{fresh="";document.querySelectorAll(".it.new").forEach(k=>k.classList.remove("new"))},5000)}
+  show(err);cvT=jobs.length?setTimeout(watch,700):0}
 $("#mk").onclick=async()=>{const n=prompt("Folder name");if(n){await post({op:"mkdir",path,name:n});load()}};
 $("#org").onclick=async()=>{if(confirm("Sort files here into Photos / Documents / Videos… folders?")){toast("Organizing…",0);await post({op:"organize",path});load()}};
 $("#up").onclick=()=>load(path.split("/").slice(0,-1).join("/"));
@@ -111,7 +179,7 @@ $("#file").onchange=async e=>{for(const f of e.target.files){toast("Uploading "+
 const inTrash=()=>path===".Trash";
 function toggleSel(i,e){sel.has(i.name)?sel.delete(i.name):sel.add(i.name);e.classList.toggle("sel");bar()}
 function bar(){$("#bar").style.display=selMode?"flex":"none";$("#cnt").textContent=sel.size+" selected";
-  $("#bres").style.display=inTrash()?"":"none";["bmv","btg","bpdf"].forEach(k=>$("#"+k).style.display=inTrash()?"none":"");
+  $("#bres").style.display=inTrash()?"":"none";["bmv","btg","bcv"].forEach(k=>$("#"+k).style.display=inTrash()?"none":"");
   $("#trash").textContent=inTrash()?"⬅ Vault":"🗑 Trash";$("#empty").style.display=inTrash()?"":"none"}
 async function bulk(f){const l=items.filter(i=>sel.has(i.name));if(!l.length)return;toast("Working…",0);
   for(const i of l)await f(i);selMode=false;$("#sel").className="";await load();toast("Done ✅")}
@@ -119,7 +187,7 @@ $("#sel").onclick=()=>{selMode=!selMode;sel.clear();$("#sel").className=selMode?
 $("#bres").onclick=()=>bulk(i=>post({op:"restore",path:rel(i.name)}));
 $("#bmv").onclick=()=>{const d=prompt("Move to folder","");if(d!==null)bulk(i=>post({op:"move",path:rel(i.name),to:d}))};
 $("#btg").onclick=()=>{const t=prompt("Tag to add/remove");if(t)bulk(i=>post({op:"tag",path:rel(i.name),tag:t.trim().toLowerCase()}))};
-$("#bpdf").onclick=()=>bulk(i=>["Photos","Documents"].includes(i.cat)&&!/\.pdf$/i.test(i.name)?post({op:"convert",path:rel(i.name),to:"pdf"}):0);
+$("#bcv").onclick=()=>{const l=items.filter(i=>sel.has(i.name));if(l.length)wheel(l)};
 $("#bdel").onclick=()=>confirm("Delete selected?")&&bulk(i=>post({op:inTrash()?"purge":"delete",path:rel(i.name)}));
 $("#trash").onclick=()=>load(inTrash()?"":".Trash");
 $("#empty").onclick=async()=>{if(confirm("Permanently empty trash?")){await post({op:"emptytrash"});load()}};
