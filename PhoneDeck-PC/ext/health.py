@@ -382,7 +382,7 @@ $o.devices=@(Get-PnpDevice -PresentOnly -Status ERROR|Where-Object{[int]$_.Probl
 $o.firewall=@(Get-NetFirewallProfile|Where-Object{"$($_.Enabled)" -eq 'False'}|ForEach-Object{"$($_.Name)"})
 $o.bsod=@(Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-WER-SystemErrorReporting';Id=1001;StartTime=(Get-Date).AddDays(-14)}|ForEach-Object{'{0:s}' -f $_.TimeCreated})
 $o.power=@(Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-Kernel-Power';Id=41;StartTime=(Get-Date).AddDays(-14)}|ForEach-Object{'{0:s}' -f $_.TimeCreated})
-$o.crashes=@(Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='Application Error';Id=1000;StartTime=(Get-Date).AddDays(-7)} -MaxEvents 200|ForEach-Object{"$($_.Properties[0].Value), in $($_.Properties[3].Value)"}|Group-Object|Sort-Object Count -Descending|Select-Object -First 5|ForEach-Object{@{name=$_.Name;n=$_.Count}})
+$o.crashes=@(Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='Application Error';Id=1000;StartTime=(Get-Date).AddDays(-7)} -MaxEvents 200|Group-Object {"$($_.Properties[0].Value), in $($_.Properties[3].Value)"}|Sort-Object Count -Descending|Select-Object -First 5|ForEach-Object{@{name=$_.Name;n=$_.Count;last='{0:s}' -f ($_.Group|Sort-Object TimeCreated|Select-Object -Last 1).TimeCreated}})
 $o|ConvertTo-Json -Depth 4 -Compress"""
 
 def deep(force=False):
@@ -447,8 +447,8 @@ def find_problems(q, d, scan=None, admin=False):
             ([] if known or n.lower() in NEVER_CLOSE else [F("close:" + n, "Close " + n, f"This asks every {n} window to close. Save your work there first.")]) + [F("open_tasks", "Open Task Manager")])
     if d.get("bsod"): add("bsod", "bad", f"Windows crashed {len(d['bsod'])} time(s) in the last 14 days", "Usually a driver, or faulty memory. Install the waiting updates first.", ["Crashed " + x.replace("T", " ")[:16] for x in d["bsod"][:4]], [F("open_update", "Windows Update"), F("open_reliability", "Crash history")])
     elif len(d.get("power", [])) >= 2: add("power", "warn", f"The PC went off without shutting down {len(d['power'])} times in 14 days", "A power cut, a held power button, overheating or a weak power supply.", [x.replace("T", " ")[:16] for x in d["power"][:4]], [F("open_reliability", "Crash history")])
-    cr = [x for x in d.get("crashes", []) if x["n"] >= 3]
-    if cr: add("crash", "warn", "Some programs keep crashing", "Updating or reinstalling them usually helps.", [f"{x['name']}  {x['n']} times in 7 days" for x in cr], [F("open_reliability", "Crash history")])
+    cr = [x for x in d.get("crashes", []) if x["n"] >= 3 and x.get("last", "9") > time.strftime("%Y-%m-%dT%H:%M", time.localtime(time.time() - 2 * 86400))]      # quiet for two days = solved
+    if cr: add("crash", "warn", "Some programs keep crashing", "Updating or reinstalling them usually helps.", [f"{x['name']}  {x['n']} times in 7 days, last on {x.get('last', '?').replace('T', ' ')[:16]}" for x in cr], [F("open_reliability", "Crash history")])
     if d.get("devices"): add("devices", "warn", f"{len(d['devices'])} device(s) do not work properly", "Their driver is missing or broken. Windows Update often has it.", [f"{x['name'] or 'Unknown device'} (code {x['code']})" for x in d["devices"][:8]], [F("open_devices", "Device Manager"), F("open_update", "Windows Update")])
     if d.get("reboot"): add("reboot", "warn", "Windows is waiting for a restart", "Updates finish when you restart the PC from the Start menu.")
     elif q.get("uptime", 0) >= 7: add("uptime", "warn", f"Not restarted for {q['uptime']:.0f} days", "Choose Restart in the Start menu. Shut down does not clear everything.")
