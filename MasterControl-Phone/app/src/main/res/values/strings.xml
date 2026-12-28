@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">Master Control</string>
+    <string name="setup_title">Your PC\'s address</string>
+    <string name="setup_text">The same https:// link you open Master Control with in Chrome. On your PC you find it at localhost:8765/setup.</string>
+    <string name="setup_hint">https://my-pc.example.ts.net</string>
+    <string name="setup_go">Connect</string>
+    <string name="setup_checking">Checking…</string>
+    <string name="setup_bad">Enter the full address. It starts with https://</string>
+    <string name="setup_unreachable">Your PC didn\'t answer. Check that it is on, and that Tailscale is on, on this phone.</string>
+    <string name="setup_other">Something answered, but it isn\'t Master Control.</string>
+    <string name="off_title">PC offline</string>
+    <string name="off_text">Check that your PC is on and signed in, and that Tailscale is on, on this phone.</string>
+    <string name="off_retry">Try again</string>
+    <string name="off_tailscale">Open Tailscale</string>
+    <string name="off_address">Change address</string>
+    <string name="finger_title">Master Control</string>
+    <string name="finger_new">Register this phone</string>
+    <string name="finger_use">Confirm with your fingerprint</string>
+    <string name="cancel">Cancel</string>
+    <string name="sound_channel">PC sound</string>
+    <string name="sound_title">PC sound is on this phone</string>
+    <string name="sound_stop">Stop</string>
+    <string name="short_screen">PC screen</string>
+    <string name="short_deck">Deck</string>
+    <string name="short_address">Change address</string>
+    <string name="old_webview">Update "Android System WebView" and Chrome in the Play Store, then open Master Control again.</string>
+    <string name="downloading">Saving to Downloads</string>
+</resources>
