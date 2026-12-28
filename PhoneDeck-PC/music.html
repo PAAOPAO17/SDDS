@@ -969,7 +969,12 @@ body[data-look=aurora][data-scene="1"] #scn.scroll.ar p.on .w{animation:none;-we
 #scn.stars line{filter:none;stroke-width:2.4}
 #scn.kinetic .lt .w.hit{animation-name:kinF}@keyframes kinF{0%{opacity:0;transform:translateY(.5em) scale(.3) rotate(-14deg)}55%{opacity:1;transform:translateY(-.06em) scale(1.2)}100%{transform:none}}
 body:not(.lite) #stage.mrg #sin,body:not(.lite) #stage.mrg #hhx,body:not(.lite) #stage.mrg #viz{filter:none}body:not(.lite) #stage.lkin #sin{animation-name:lkinF}@keyframes lkinF{from{opacity:0;transform:scale(.92)}}
-body[data-m=viz][data-look=hw] .sl{color:#1119;text-shadow:none}body[data-m=viz][data-look=hw] #sft,body[data-m=viz][data-look=hw] #sft b{color:#222}body[data-m=viz][data-look=hw] .sbtn{color:#111;text-shadow:none}</style></head><body data-m="flow">
+body[data-m=viz][data-look=hw] .sl{color:#1119;text-shadow:none}body[data-m=viz][data-look=hw] #sft,body[data-m=viz][data-look=hw] #sft b{color:#222}body[data-m=viz][data-look=hw] .sbtn{color:#111;text-shadow:none}
+#tim{position:fixed;z-index:60;left:50%;top:max(env(safe-area-inset-top),10px);transform:translateX(-50%);width:min(380px,calc(100vw - 20px));box-sizing:border-box;padding:10px;border-radius:22px;background:#15161d;color:#fff;box-shadow:0 10px 40px #000a;display:grid;gap:8px;font:600 15px system-ui}
+#tim[hidden]{display:none}#tim>div{display:flex;gap:8px;align-items:center}#tiv{flex:1;min-width:0;padding-left:8px}#tim button{flex:1;height:46px;border:0;border-radius:14px;background:#ffffff1c;color:#fff;font:inherit;min-width:0;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tim button:active{background:#ffffff40}#tim #tix{flex:none;width:46px}
+#tim .tis button{height:44px;font-size:13px;color:#ffffffb8}#tim .tis button.on{background:#fff;color:#111}
+@media (max-width:379px){#acts .chip{padding:0 10px;font-size:13px}}
+</style></head><body data-m="flow">
 <div id="glow"></div><div id="shade"></div>
 <div id="app">
  <div id="bar"><button id="back" aria-label="Back to the deck"></button><span class="sp"></span><span id="vbtn" style="display:flex;align-items:center"><button id="vd" aria-label="Volume down"></button><button id="mu" aria-label="Mute"></button><button id="vu" aria-label="Volume up"></button></span></div>
@@ -979,9 +984,10 @@ body[data-m=viz][data-look=hw] .sl{color:#1119;text-shadow:none}body[data-m=viz]
  <div id="lywrap"><div id="lyr"></div><div id="cine"><p id="cp"></p><p id="cc"></p><p id="cn"></p></div></div>
  <div id="dock"><div id="ctl"><div class="sk"><span id="tc">0:00</span><span id="skw"><input type="range" id="sk" min="0" max="1000" value="0" aria-label="Song position"><span id="marks" aria-hidden="true"></span></span><span id="td">0:00</span></div>
   <div class="bt"><button id="bk10" class="sm" aria-label="Back 10 seconds"></button><button id="pv" aria-label="Previous song"></button><button id="pp" aria-label="Play"></button><button id="nx" aria-label="Next song"></button><button id="fw10" class="sm" aria-label="Forward 10 seconds"></button></div></div>
- <div id="acts"><button id="tog" class="chip" aria-pressed="false"></button><button id="styb" class="chip" aria-haspopup="dialog"></button><button id="sgo" class="chip" style="display:none" aria-label="Full-screen lyrics"></button></div></div>
+ <div id="acts"><button id="tog" class="chip" aria-pressed="false"></button><button id="styb" class="chip" aria-haspopup="dialog"></button><button id="tmb" class="chip" aria-expanded="false" aria-label="Word timing"></button><button id="sgo" class="chip" style="display:none" aria-label="Full-screen lyrics"></button></div></div>
 </div>
 <div id="scrim" data-noswipe></div>
+<div id="tim" data-noswipe role="group" aria-label="Word timing" hidden><div><span id="tiv" role="status"></span><button id="tix" aria-label="Close">✕</button></div><div><button id="tie">Earlier</button><button id="til">Later</button></div><div class="tis"><button data-w="song">This song</button><button data-w="out">All songs</button></div></div>
 <div id="sheet" data-noswipe role="dialog" aria-modal="true" aria-labelledby="shT" inert>
  <div class="shh"><b id="shT">Player style</b><button id="shx" aria-label="Close"></button></div>
  <div class="shb">
@@ -1015,8 +1021,12 @@ const devKey=()=>window.phoneAudioOn&&phoneAudioOn()?"phone":(st&&st.dev)||"";
 // automatic timing: base trim + the extra delay Bluetooth outputs have (the PC reports which output is active); nothing to tap or adjust
 const BT=/bluetooth|hands-free|airpods|buds|headset|wh-|wf-|tws|soundcore|jbl/i;
 const ADV={hh:.09,hhdrill:.09};   // seconds: the pop / shrink animation of those looks takes a moment to be seen, so words start a little early
-const lead=()=>(PD.settings().lyricLead??0.1)+(BT.test(devKey())?0.2:0)-late();
 const late=()=>window.pcHear?pcHear():0;   // the phones play the PC's sound a moment after the PC: the words wait for it (speaker.js)
+const btLate=()=>!late()&&(st&&st.bt!=null?st.bt:BT.test(devKey()))?.2:0;   // Bluetooth headphones play about this much after the PC: the words wait for them too
+// your own correction from the Timing button, in seconds (minus = words later): one per output, one per song
+const outKey=()=>late()?"phone":devKey().replace(/\d+- /,"")||"pc",songKey=()=>"t:"+(st&&st.key||key);
+const fixOut=()=>+(PD.settings().lyricLeadDev||{})[outKey()]||0,fixSong=()=>+(PD.settings().lyricOffsets||{})[songKey()]||0;
+const lead=()=>(PD.settings().lyricLead??0.1)-btLate()-late()+fixOut()+fixSong();
 let covT=0;const covHold=()=>{if(curMode==="flow")covT=performance.now()+12000};   // you are picking a song on the covers: stay there 12 s after the last slide
 const ctl=(cmd,value)=>((cmd==="next"||cmd==="prev")&&covHold(),cmd==="prev"&&window.pdSongs&&pdSongs.back(),fetch(api+"ctl",{method:"POST",body:JSON.stringify({cmd,value})}).then(()=>setTimeout(poll,300)));
 [["#back","back"],["#vd","volDown"],["#mu","mute"],["#vu","volUp"],["#pv","prev"],["#nx","next"],["#pp","play"]].forEach(([s,i])=>$(s).innerHTML=ICON[i]);
@@ -1170,6 +1180,14 @@ function sheet(on){if(on===body.classList.contains("sho"))return;if(on&&!$("#loo
    document.querySelectorAll("#looks button").forEach(b=>b.onclick=()=>pickLook(b.dataset.l))}
   if(on)markLook();body.classList.toggle("sho",on);$("#sheet").inert=!on;(on?$("#shx"):$("#styb")).focus({preventScroll:true})}
 function pickLook(n){manT=tid;PD.save({stageLook:n});look();markLook();if(L.length){suppress=-2;force=true;sheet(false)}}
+// ---- Timing: move the words earlier or later while the song plays, for this song or for everything on this output
+{const T=$("#tim"),K=$("#tmb");let what="";K.innerHTML=IC('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>')+"Timing";
+ const show=()=>{const v=-Math.round((what==="out"?fixOut():fixSong())*10)/10;$("#tiv").textContent=!v?"Words: automatic":"Words: "+Math.abs(v).toFixed(1)+" s "+(v>0?"later":"earlier");
+  const o=outKey(),n=o==="phone"?"the phones":o==="pc"?"this PC":(o.match(/\((.+)\)/)||[0,o])[1];if(what==="out")$("#tiv").textContent+=" on "+n;T.querySelectorAll("[data-w]").forEach(b=>{b.classList.toggle("on",b.dataset.w===what);b.setAttribute("aria-pressed",b.dataset.w===what)})};
+ const open=on=>{T.hidden=!on;K.setAttribute("aria-expanded",on);if(on){what=what||(fixOut()?"song":"out");show()}};
+ const add=d=>{const out=what==="out",f=out?"lyricLeadDev":"lyricOffsets",v=Math.max(-5,Math.min(5,Math.round(((out?fixOut():fixSong())+d)*10)/10));PD.save({[f]:{...(PD.settings()[f]||{}),[out?outKey():songKey()]:v}});show();window.buzz&&buzz(8)};
+ K.onclick=()=>open(T.hidden);$("#tix").onclick=()=>open(false);$("#tie").onclick=()=>add(.1);$("#til").onclick=()=>add(-.1);T.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{what=b.dataset.w;show()});
+ document.addEventListener("pdsettings",()=>T.hidden||show());setInterval(()=>T.hidden||show(),1500)}
 $("#styb").onclick=()=>sheet(true);$("#shx").onclick=$("#scrim").onclick=()=>sheet(false);
 // the look wheel: swipe left / right (or tap a side name) to turn it; a manual pick turns auto-style off
 let lkT=0,wl=null;
@@ -1659,7 +1677,7 @@ let lvTick=0;const lvGet=one({},async()=>{if(document.hidden||!playing||curMode=
 // PC clock -> phone clock, NTP style: every poll gives one (offset, round-trip) sample; only the quickest round trips are trusted, so a slow Wi-Fi/USB hiccup can't shift the lyrics
 let smp=[],settle=0,lyv=null,cv=null;
 // a player's steady lag, learned by listening across songs (browsers start with a typical value: a tab reports its position a little late)
-const appBias=()=>{const a=st&&st.app;if(!a)return 0;const l=(PD.settings().appOff||{})[a];return l!=null?l:/chrome|brave|edge|firefox|opera|vivaldi|zen/i.test(a)?.35:0};
+const appBias=()=>{const a=st&&st.app;if(!a)return 0;const l=(PD.settings().appOff||{})[a];return l!=null?l:/chrome|brave|edge|firefox|opera|vivaldi|zen/i.test(a)?0:0};
 const offAt=t=>{if(!cv||!cv.length)return off+appBias();let a=cv[0];if(t<=a[0])return a[1];for(let i=1;i<cv.length;i++){const b=cv[i];if(t<=b[0])return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]||1);a=b}return a[1]};   // timing curve: the lyric offset at each point of the song
 // nothing playing, or paused, for a few seconds (a bit longer if this page was opened with nothing playing): hand over to the idle screen; idle.html brings music mode back by itself when a song plays
 let qT=0,seenP=0,idleGo=0;
@@ -1687,7 +1705,7 @@ $("#sk").oninput=()=>{drag=true;E.sk._q="";$("#sk").style.setProperty("--p",$("#
 // seeking: the lyrics jump at once (no waiting for the PC's answer); the PC then confirms and the clock settles
 function seekTo(t){t=Math.max(0,Math.min(t,st.dur||t));est=t;tEst=performance.now();smp=[];settle=tEst;lastSec=-1;
   fetch(api+"ctl",{method:"POST",body:JSON.stringify({cmd:"seek",value:t})}).then(()=>{setTimeout(poll,150);setTimeout(poll,800)}).catch(()=>{})}
-const seekLine=(i,j)=>{const l=L[i],a=l[0]+(l[2]&&l[2][j]?l[2][j][0]:0);seekTo(a-lead()-late()-offAt(a))};   // tap a word = that word (when the source has word timing), else the line
+const seekLine=(i,j)=>{const l=L[i],a=l[0]+(l[2]&&l[2][j]?l[2][j][0]:0);seekTo(a-(PD.settings().lyricLead??0.1)-fixSong()-offAt(a))};   // tap a word = that word (when the source has word timing), else the line
 $("#sk").onchange=()=>{drag=false;seekTo($("#sk").value/1000*st.dur)};
 $("#lyr").onclick=e=>{const p=e.target.closest("p[data-i]");if(p)seekLine(+p.dataset.i,Math.max(0,[...p.children].indexOf(e.target.closest(".w"))))};
 $("#scn").addEventListener("click",e=>{const p=e.target.closest(".lst p");if(!p)return;e.stopPropagation();seekLine([...p.parentNode.children].indexOf(p),Math.max(0,[...p.children].indexOf(e.target.closest(".w"))))},true);   // Stage scrolling lyrics: tap a line to jump there
