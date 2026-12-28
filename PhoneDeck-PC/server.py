@@ -100,7 +100,8 @@ class H(BaseHTTPRequestHandler):
         self._done = self._len = False
         ok = super().parse_request()
         if ok and self.command != "GET": self.close_connection = True      # a feature may leave part of a request body unread, so never reuse a connection after a POST
-        if ok and "Android" in (self.headers.get("User-Agent") or ""): PHONE_SEEN[0] = time.time()
+        ua = self.headers.get("User-Agent") or ""
+        if ok and ("; wv)" in ua or "Dalvik" in ua): PHONE_SEEN[0] = time.time()      # the PhoneDeck app only: Master Control passes on the other phone's browser name, which must not count
         return ok
     def send_header(self, k, v):
         if k.lower() == "content-length": self._len = True
@@ -296,8 +297,8 @@ def launch_phone(fresh=False):
         r = adbe("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", f"http://localhost:{PORT}")
     if "rror" in r: note("opening the app: " + r[:160])
 
-HEAL_WAIT, TICK = (20, 25, 35, 45, 60), 5      # seconds to wait for the phone to show up after each (re)opening; seconds between checks
-LOST_WAIT = (10, 30, 60, 120, 300)             # no usable phone in adb: seconds before each adb restart (the last one repeats)
+HEAL_WAIT, TICK = (10, 20, 35, 45, 60), 3      # seconds to wait for the phone to show up after each (re)opening; seconds between checks
+LOST_WAIT = (10, 20, 40, 60)             # no usable phone in adb: seconds before each adb restart (the last one repeats)
 
 def heal(n):
     """The deck was opened on the phone but the phone never asked us for anything: the tunnel looks fine on this side and is dead on the phone (what only unplugging used to fix).
@@ -328,14 +329,18 @@ def watcher():
             if up:
                 if tries: note(f"adb sees the phone again (after {tries} restart(s))")
                 gone, tries = 0, 0
-                if not seen or not tunnel_ok():
+                if seen and not tunnel_ok():         # the phone changed its USB mode or was re-plugged between two checks: put the link back at once, the open page then continues by itself
+                    adb("reverse", f"tcp:{PORT}", f"tcp:{PORT}")
+                    if tunnel_ok(): note("phone tunnel lost: put back"); last = now; pend = [now, 0]
+                    else: seen = False
+                elif not seen:
                     w = not_ready()
                     if w: hold = hold or now
                     if w and (w != "still starting up" or now - hold < 180):
                         if w != why: note("phone found, " + w); why = w
                         pend = None
-                    elif now - last > 20:        # 20 s gap: never loops if something keeps failing
-                        note("phone " + ("connected" if not seen else "tunnel lost") + ": opening the deck")
+                    elif now - last > 6:         # a short gap: never loops if something keeps failing
+                        note("phone connected: opening the deck")
                         last = now; hold, why = 0, ""; launch_phone(); pend = [time.time(), 0]; seen = True
                 elif pend:
                     if PHONE_SEEN[0] >= last: note("the phone reached the PC"); pend = None
