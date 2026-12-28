@@ -257,7 +257,7 @@ const B={
    e.innerHTML="<div class=sub style='font-size:clamp(18px,4vw,34px)'></div>";e.tick=()=>e.firstChild.textContent=new Date().toLocaleDateString(undefined,f)},
  gif(w,e){const o=w.opts||{},A=(o.url||o.file||"").trim(),B=(o.url2||o.file2||"").trim(),hh=W.blocks&&w.gw&&w.gh?Math.max(80,Math.round(300*(w.gh*SH/GR)/(w.gw*SW/GC))-24):210;   // in Blocks the picture takes the shape of its box
   const src=x=>esc(/^https?:\/\//i.test(x)?x:"/gifs/"+encodeURIComponent(x)),st=`height:${hh}px;object-fit:${o.fit==="contain"?"contain":"cover"}`;   // a link, or a file from the gifs folder on the PC
-  if(!A&&!B){e.innerHTML="<div class=gf0>🎞️<small>Choose a GIF in Studio</small></div>";return}
+  if(!A&&!B){e.innerHTML="<div class=gf0>🎞️<small>Choose a GIF in DECK</small></div>";return}
   if(!A||!B){e.innerHTML=`<img class=gf alt="" style="${st}" src="${src(A||B)}">`;e.firstChild.onerror=()=>{e.innerHTML="<div class=gf0>⚠️<small>Can't load this GIF</small></div>"};return}
   // two pictures: a tap switches between them (the shy one stays hidden until you touch it); an optional timer flips back to the first
   const G=window.__gsw||(window.__gsw={}),g=G[w.id]||(G[w.id]={b:0,t:0}),show=()=>e.querySelectorAll("img").forEach((im,i)=>im.classList.toggle("gh",i!==g.b));
@@ -344,7 +344,7 @@ function edit(){editing=true;const d=$("#ed");d.style.display="block";const nf=W
     <h3>Add a widget</h3><div class=cat>${CAT.map(([t,i,n,ds])=>`<button data-a=${t}><i>${i}</i><span><b>${n}</b><small>${ds}</small></span></button>`).join("")}</div>
     <h3>Screen</h3><div class=card>
      <div class=row><span>Start after<small>seconds without touching the phone, 0 = never</small></span><input id=is type=number min=0 value="${W.idle_seconds}"></div>
-     <div class=row><span>Layout<small>Blocks = build it like Lego: every widget gets a box of cells</small></span><select id=lm><option value=auto ${!W.free&&!W.blocks?"selected":""}>Auto</option><option value=free ${W.free&&!W.blocks?"selected":""}>Free (set in Studio)</option><option value=blocks ${W.blocks?"selected":""}>Blocks (Lego)</option></select></div>
+     <div class=row><span>Layout<small>Blocks = build it like Lego: every widget gets a box of cells</small></span><select id=lm><option value=auto ${!W.free&&!W.blocks?"selected":""}>Auto</option><option value=free ${W.free&&!W.blocks?"selected":""}>Free (set in DECK)</option><option value=blocks ${W.blocks?"selected":""}>Blocks (Lego)</option></select></div>
      <div class=row><span>Anti burn-in drift<small>moves everything a little every minute</small></span><input class=sw id=dr type=checkbox ${W.drift?"checked":""}></div>
      <div class=row><span>Song-change pop-up<small>for <input id=nts type=number min=2 max=30 style="width:64px" value="${nf.secs||5}"> seconds</small></span><input class=sw id=nton type=checkbox ${nf.on?"checked":""}></div></div>
    </div><div><h3>Your widgets · tap one to edit it</h3><div id=wl></div></div></div>`;
