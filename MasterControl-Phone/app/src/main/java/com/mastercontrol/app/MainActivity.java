@@ -50,7 +50,7 @@ import java.util.Set;
 /** The PC's own Master Control pages, full screen, with what a browser can't give them inside an app (see assets/bridge.js). */
 public final class MainActivity extends Activity {
     private static final int FILES = 1, ASK = 2;
-    private String origin; private MasterWebView web; private Fingerprint finger; private View offline; private boolean failed;
+    private String origin; private MasterWebView web; private Fingerprint finger; private View offline; private boolean failed; private long died;
     private ValueCallback<Uri[]> picked; private PermissionRequest asked;
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("app", MODE_PRIVATE); }
@@ -68,7 +68,7 @@ public final class MainActivity extends Activity {
         findViewById(R.id.root).setOnApplyWindowInsetsListener((v, in) -> { Insets k = in.getInsets(WindowInsets.Type.ime()); v.setPadding(0, 0, 0, k.bottom); return in; });
         finger = new Fingerprint(this, prefs(this));
         offline = findViewById(R.id.offline);
-        findViewById(R.id.retry).setOnClickListener(v -> web.reload());
+        findViewById(R.id.retry).setOnClickListener(v -> { if (web.getUrl() == null) web.loadUrl(origin + "/"); else web.reload(); });
         findViewById(R.id.tailscale).setOnClickListener(v -> tailscale());
         findViewById(R.id.change).setOnClickListener(v -> startActivity(new Intent(this, SetupActivity.class)));
         SoundService.onStop = () -> { if (web != null) web.evaluateJavascript("window.Speaker&&Speaker.stop()", null); };
@@ -101,7 +101,7 @@ public final class MainActivity extends Activity {
         WebViewCompat.addWebMessageListener(web, "MasterApp", Set.of(origin), (v, m, from, main, reply) -> { if (main && m.getData() != null) message(m.getData(), reply); });
         WebViewCompat.addDocumentStartJavaScript(web, asset("bridge.js"), Set.of(origin));
         ((FrameLayout) findViewById(R.id.web)).addView(web, new FrameLayout.LayoutParams(-1, -1));
-        web.loadUrl(url);
+        if (url != null) web.loadUrl(url);
     }
 
     // ---- what a page can ask for
@@ -148,7 +148,10 @@ public final class MainActivity extends Activity {
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) { failed = true; offline.setVisibility(View.VISIBLE); } }
         @Override public void onPageFinished(WebView v, String u) { if (!failed) offline.setVisibility(View.GONE); }
         @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {      // Android took the page's memory: open it again
-            if (v == web) { sound(false); ((FrameLayout) findViewById(R.id.web)).removeView(web); web.destroy(); openWeb(origin + "/"); }
+            if (v != web) return true;
+            boolean again = System.currentTimeMillis() - died < 60000; died = System.currentTimeMillis();
+            sound(false); ((FrameLayout) findViewById(R.id.web)).removeView(web); web.destroy();
+            if (again) { failed = true; openWeb(null); offline.setVisibility(View.VISIBLE); } else openWeb(origin + "/");      // twice in a minute: wait for "Try again"
             return true;
         }
     }
