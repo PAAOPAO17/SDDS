@@ -4,10 +4,31 @@ DECK turns an old Android phone into a button deck for your Windows PC. Plug the
 
 ## Install
 
-1. Download **[DECK-Setup.exe](https://github.com/PAAOPAO17/SDDS/raw/main/DECK-Setup.exe)** and open it. You need 64-bit Windows 10 or 11. You don't need Python, adb or administrator rights.
-2. DECK opens and shows you how to connect your phone.
-3. On the phone, turn on USB debugging: open Settings > About phone, tap **Build number** 7 times, then turn on **USB debugging** in Developer options.
-4. Plug the phone in and accept the "Allow USB debugging" question. DECK puts its app on the phone by itself.
+You need a PC with 64-bit Windows 10 or 11, an Android phone and a USB cable that carries data.
+
+**On the PC**
+
+1. Download **[DECK-Setup.exe](https://github.com/PAAOPAO17/SDDS/raw/main/DECK-Setup.exe)** and open it. You don't need Python, adb or administrator rights.
+2. DECK opens and shows you how to connect your phone. Leave it open.
+
+**On the phone**
+
+3. Open Settings > About phone and tap **Build number** 7 times. This turns on Developer options.
+4. Open Developer options and turn on **USB debugging**.
+5. Plug the phone into the PC and accept the "Allow USB debugging" question.
+6. DECK puts its app (named PhoneDeck) on the phone and opens it. You're done.
+
+### If the app doesn't appear on the phone
+
+DECK-Setup.exe already includes the phone app, so you only need this if step 6 didn't work.
+
+1. On the phone, download **[DECK.apk](https://github.com/PAAOPAO17/SDDS/raw/main/DECK.apk)** and open it.
+2. If Android asks, allow your browser to install apps, then tap **Install**.
+3. Plug the phone into the PC again with USB debugging on.
+
+If Android says the app wasn't installed or conflicts with another package, uninstall the old PhoneDeck app from the phone and open DECK.apk again.
+
+### Good to know
 
 The installer isn't signed by a registered publisher, so Windows may say "Windows protected your PC". Choose **More info**, then **Run anyway**.
 
@@ -66,7 +87,8 @@ The installer isn't signed by a registered publisher, so Windows may say "Window
 
 | Item | What it is |
 |---|---|
-| `DECK-Setup.exe` | The installer. This is all you need to use DECK. |
+| `DECK-Setup.exe` | The installer for the PC. It includes the phone app. |
+| `DECK.apk` | The phone app, for installing it by hand |
 | `PhoneDeck-PC/` | Source of the Windows program |
 | `PhoneDeck-Phone/` | Source of the Android app |
 
