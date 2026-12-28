@@ -1,4 +1,4 @@
-"""Pictures of the DECK window itself (its own copy, opened outside the screen, closed again), to check a design on this PC. Captures only that window, presses nothing, saves nothing but the pictures.
+"""Pictures of the DECK window itself (its own copy, almost see-through and behind everything, closed again), to check a design on this PC. Captures only that window, presses nothing, saves nothing but the pictures.
 GET /api/x/studioshot?f=name.py   cache/name.py, or studio.py without f. Pictures go to cache/shot-<page>.png"""
 import json, subprocess, sys, re
 RUN = r'''
@@ -24,7 +24,7 @@ def ml(root, n=0):
     def wait(s):
         e = time.time()
         while time.time() - e < s: root.update(); time.sleep(.01)
-    root.geometry("1280x800+-4000+0"); sh = [w for w in root.winfo_children() if isinstance(w, studio.Shell)][0]; wait(.8); out = []
+    root.geometry("1280x800+20+20"); sh = [w for w in root.winfo_children() if isinstance(w, studio.Shell)][0]; wait(.8); out = []
     for k in sh.order:
         if k == "look": continue      # shows the wallpaper: private
         sh.go(k); wait(1.6 if k == "files" else .7); shot(root, k); out.append(k)
@@ -32,16 +32,21 @@ def ml(root, n=0):
     if it: p.select(it[0]); wait(.5); shot(root, "edit")
     try:
         import tempfile; d = tempfile.mkdtemp(); f = os.path.join(d, "Holiday video.mp4"); open(f, "wb").write(b"0" * 4820000); p = sh.go("conv"); p.add([f]); wait(.8); shot(root, "conv1")
-        C = studio.converter(); w = studio.Wheel(root, -3300, 400, "MP4", C.common(["a.mp4"]), lambda t: None, lambda: None); w.left = lambda: None; wait(.4); q = root.winfo_id
+        C = studio.converter(); w = studio.Wheel(root, 700, 400, "MP4", C.common(["a.mp4"]), lambda t: None, lambda: None); w.left = lambda: None; wait(.4); q = root.winfo_id
         class V: winfo_id = lambda s: w.winfo_id()
-        out.append("wheel " + str(w.winfo_exists()))
+        w.attributes("-alpha", 0.01); wait(.3); out.append("wheel " + str(w.winfo_exists()))
     except Exception as e: out.append(repr(e))
     print(json.dumps({"ok": out, "scale": root.winfo_fpixels("1i") / 96, "fonts": "Segoe UI Semibold" in tk.font.families()})); sys.stdout.flush(); os._exit(0)
 import tkinter.font
 tk.Tk.mainloop = ml
 g_ = tk.Tk.geometry
-def geo(self, s=None): return g_(self, s if s is None or "+-4000" in s else "1280x800+-4000+0")
+def geo(self, s=None): return g_(self, s if s is None or "+20+20" in s else "1280x800+20+20")
 tk.Tk.geometry = geo
+o_ = tk.Tk.title
+def title(self, *a):
+    if a and not getattr(self, "_s", 0): self._s = 1; self.attributes("-alpha", 0.01); self.lower()
+    return o_(self, *a)
+tk.Tk.title = title
 studio.main()
 '''
 def handle(h, method):
