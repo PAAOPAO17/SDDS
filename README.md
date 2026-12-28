@@ -2,6 +2,17 @@
 
 Turn an old Android phone into a Stream Deck-style launcher for your Windows PC. Plug the phone in and the deck comes up.
 
+## Install DECK (the easy way)
+
+1. Download **[DECK-Setup.exe](https://github.com/PAAOPAO17/SDDS/raw/main/DECK-Setup.exe)** and open it. It needs 64-bit Windows 10 or 11 and nothing else: no Python, no adb, no administrator rights.
+2. DECK opens and shows how to connect your Android phone over USB. It notices the phone and puts its app on it by itself.
+
+Windows may say "Windows protected your PC", because the installer is not signed by a registered publisher. Choose **More info**, then **Run anyway**.
+
+To update, download and open the newest DECK-Setup.exe. Your buttons and settings stay. To remove DECK, use Windows Settings > Apps.
+
+The rest of this page is about running DECK from its source files.
+
 ## What is in this folder
 
 | Item | What it is |
