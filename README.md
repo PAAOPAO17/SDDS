@@ -8,7 +8,7 @@ You need a PC with 64-bit Windows 10 or 11, an Android phone and a USB cable tha
 
 **On the PC**
 
-1. Download **[DECK-Setup.exe](https://github.com/PAAOPAO17/SDDS/raw/main/DECK-Setup.exe)** and open it. You don't need Python, adb or administrator rights.
+1. Download **[DECK-Setup.exe](https://github.com/PAAOPAO17/SDDS/raw/main/PC-Setup/DECK-Setup.exe)** and open it. You don't need Python, adb or administrator rights.
 2. DECK opens and shows you how to connect your phone. Leave it open.
 
 **On the phone**
@@ -22,7 +22,7 @@ You need a PC with 64-bit Windows 10 or 11, an Android phone and a USB cable tha
 
 DECK-Setup.exe already includes the phone app, so you only need this if step 6 didn't work.
 
-1. On the phone, download **[DECK.apk](https://github.com/PAAOPAO17/SDDS/raw/main/DECK.apk)** and open it.
+1. On the phone, download **[DECK.apk](https://github.com/PAAOPAO17/SDDS/raw/main/Phone-Setup/DECK.apk)** and open it.
 2. If Android asks, allow your browser to install apps, then tap **Install**.
 3. Plug the phone into the PC again with USB debugging on.
 
@@ -87,8 +87,8 @@ The installer isn't signed by a registered publisher, so Windows may say "Window
 
 | Item | What it is |
 |---|---|
-| `DECK-Setup.exe` | The installer for the PC. It includes the phone app. |
-| `DECK.apk` | The phone app, for installing it by hand |
+| `PC-Setup/` | `DECK-Setup.exe`, the installer for the PC. It includes the phone app. |
+| `Phone-Setup/` | `DECK.apk`, the phone app, for installing it by hand |
 | `PhoneDeck-PC/` | Source of the Windows program |
 | `PhoneDeck-Phone/` | Source of the Android app |
 

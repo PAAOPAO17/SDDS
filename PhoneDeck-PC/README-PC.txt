@@ -1,7 +1,7 @@
 PhoneDeck (PC side)
 ===================
 
-This folder is for running DECK from its source files. The easy way is DECK-Setup.exe, one folder up.
+This folder is for running DECK from its source files. The easy way is DECK-Setup.exe in the PC-Setup folder.
 
 Everything starts from PhoneDeck.bat  (double-click; it shows a small menu)
 
