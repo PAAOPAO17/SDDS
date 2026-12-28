@@ -1,4 +1,5 @@
-"""Lyrics timing fix. python server_patch.py <PhoneDeck-PC folder>: changes listen_sync.py and music_api.py. Stops without writing if anything is unexpected."""
+"""Lyrics timing fix. python server_patch.py <PhoneDeck-PC folder>: changes listen_sync.py and music_api.py.
+On the PC, the places that delete <key>.curve.json also delete <key>.heard.json. Stops without writing if anything is unexpected."""
 import ast, pathlib, sys
 
 LISTEN = {
@@ -95,7 +96,8 @@ def _curve(key): return _fit(_heard(key), (sync_api.read().get("appOff") or {}).
     new = [[p[0], round(p[1] - lead, 2), p[2] if len(p) > 2 else 0] for p in pts]
     obs = sorted([c for c in _heard(key) if all(abs(c[0] - n[0]) > 5 for n in new)] + new)[-16:]
     (LY / f"{key}.heard.json").write_text(json.dumps(obs), encoding="utf-8")
-    cur = _curve(key); S["curve"] = (key, cur)
+    cur = _curve(key)
+    if S.get("key") == key: S["curve"] = (key, cur)
     if cur: _learn(S.get("app", ""), key, cur[0][1])
 ''',
 "_learn": '''def _learn(app, key, val):
@@ -120,13 +122,16 @@ def _curve(key): return _fit(_heard(key), (sync_api.read().get("appOff") or {}).
 "_dev": '''def _bluetooth(name):
     """Is this output a Bluetooth one? Windows notes for every output what it hangs on. None: not found."""
     try:
-        import winreg as w
+        import re, winreg as w
+        plain = lambda n: re.sub(r"\\(\\d+- ", "(", n)      # Windows numbers a device it has seen on several ports
         root = w.OpenKey(w.HKEY_LOCAL_MACHINE, r"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Render", 0, w.KEY_READ | w.KEY_WOW64_64KEY)
         for i in range(w.QueryInfoKey(root)[0]):
             try:
+                with w.OpenKey(root, w.EnumKey(root, i), 0, w.KEY_READ | w.KEY_WOW64_64KEY) as k:
+                    if w.QueryValueEx(k, "DeviceState")[0] & 0xF != 1: continue      # not connected now
                 with w.OpenKey(root, w.EnumKey(root, i) + r"\\Properties", 0, w.KEY_READ | w.KEY_WOW64_64KEY) as k:
                     card = w.QueryValueEx(k, "{b3f8fa53-0004-438e-9003-51a46e139bfc},6")[0]; kind = w.QueryValueEx(k, "{a45c254e-df1c-4efd-8020-67d146a850e0},2")[0]
-                    if name == f"{kind} ({card})": return str(w.QueryValueEx(k, "{a45c254e-df1c-4efd-8020-67d146a850e0},24")[0]).upper().startswith("BTH")
+                    if plain(name) == plain(f"{kind} ({card})"): return str(w.QueryValueEx(k, "{a45c254e-df1c-4efd-8020-67d146a850e0},24")[0]).upper().startswith("BTH")
             except OSError: pass
     except Exception: pass
     return None
