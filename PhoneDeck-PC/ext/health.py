@@ -106,6 +106,10 @@ def quick(force=False):
 # ---------------------------------------------------------------- storage + duplicates (helper process, read-only)
 SKIP_DIRS = {"windows", "$recycle.bin", "system volume information", "$windows.~bt", "recovery", "config.msi", "msocache"}   # system folders, only when directly under a drive
 STOP = CACHE / "health_scan.stop"
+AWAY = 0x1000 | 0x40000 | 0x400000                       # Windows marks: the content is not on this PC (OneDrive online-only, a linked phone). Opening such a file downloads it or asks for the phone
+def elsewhere(p):
+    """Inside Windows' CrossDevice folder: files of a linked phone. Never touch them: every read makes Windows ask for the phone, and removing one removes it from the phone."""
+    return "crossdevice" in re.split(r"[\\/]", str(p).lower())
 def _scan_helper(roots, home, budget=720, write=None):
     t0, last = time.time(), [0]
     res = {"state": "running", "started": t0, "folders": [], "files": [], "dups": [], "reclaim": 0, "clean": [], "note": "", "progress": "Starting…"}
@@ -126,10 +130,11 @@ def _scan_helper(roots, home, budget=720, write=None):
             try:
                 if e.is_symlink(): continue
                 if e.is_dir(follow_symlinks=False):
-                    if e.name.lower() in SKIP_DIRS and str(d) in top: continue
+                    if e.name.lower() in SKIP_DIRS and str(d) in top or e.name.lower() == "crossdevice": continue
                     stack.append(Path(e.path))
                 elif e.is_file(follow_symlinks=False):
-                    s = e.stat(follow_symlinks=False).st_size; nfiles += 1
+                    st = e.stat(follow_symlinks=False); s = st.st_size; nfiles += 1
+                    if getattr(st, "st_file_attributes", 0) & AWAY: continue
                     p = Path(e.path)
                     for anc in list(p.parents)[:-1][-3:]:                    # size for the top three levels above the file
                         sizes[str(anc)] = sizes.get(str(anc), 0) + s
@@ -245,9 +250,9 @@ def dedupe(plan):
     for it in plan:
         keep, rm = str(it.get("keep", "")), [str(x) for x in it.get("remove", [])]
         grp = next((g for g in groups if keep in g), None)
-        if not grp or not os.path.isfile(keep): skipped += rm; continue
+        if not grp or elsewhere(keep) or not os.path.isfile(keep): skipped += rm; continue
         for p in rm:
-            if p == keep or p not in grp or not os.path.isfile(p): skipped.append(p); continue
+            if p == keep or p not in grp or elsewhere(p) or elsewhere(keep) or not os.path.isfile(p): skipped.append(p); continue
             try:
                 if os.path.getsize(p) == os.path.getsize(keep) and filecmp.cmp(keep, p, shallow=False): todo.append((p, os.path.getsize(p)))   # full byte compare, every time
                 else: skipped.append(p)
@@ -544,7 +549,7 @@ def handle(h, method):
             try:
                 j = json.loads(SCAN.read_text()); known = {f["path"] for f in j.get("files", [])} | {f["path"] for g in j.get("dups", []) for f in [{"path": x} for x in g["files"]]} | {f["path"] for f in j.get("folders", [])} | {f["path"] for f in j.get("clean", [])}
             except Exception: pass
-            if path not in known: return h.send(json.dumps({"ok": False, "msg": "That path is not from the last scan"}), code=400)
+            if path not in known or elsewhere(path): return h.send(json.dumps({"ok": False, "msg": "That path is not from the last scan"}), code=400)
             subprocess.Popen(["explorer", "/select,", path] if Path(path).is_file() else ["explorer", path], creationflags=NOWIN)
             return h.send('{"ok":true}')
         h.send(json.dumps({"error": "unknown action"}), code=400)
@@ -566,6 +571,11 @@ if __name__ == "__main__":
         P = find_problems(q, {"temp": 1 << 30, "bin": 1 << 30, "net": True, "dns": True}); ids = [f["id"] for p in P for f in p["fixes"]]
         assert P[0]["level"] == "bad" and "false alarm" in P[0]["why"] and "deck software" in P[0]["fixes"][-1]["ask"] and {"threat_remove", "clean_temp", "empty_bin"} <= set(ids), P
         assert all(f["ask"] for p in P for f in p["fixes"] if f["id"] in ("threat_remove", "clean_temp", "empty_bin"))
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            for f in ("a/1.bin", "a/2.bin", "CrossDevice/Phone/3.bin"): (Path(t) / f).parent.mkdir(parents=True, exist_ok=True); (Path(t) / f).write_bytes(b"x" * (2 << 20))
+            j = _scan_helper([t], t, write=lambda: None); assert j["files_seen"] == 2 and "CrossDevice" not in json.dumps(j) and len(j["dups"]) == 1 and len(j["dups"][0]["files"]) == 2, j
+        assert elsewhere(r"C:\Users\x\CrossDevice\Phone\a.mp3") and not elsewhere(r"C:\Users\x\a.mp3")
         print("ok")
 
 def selftest():
