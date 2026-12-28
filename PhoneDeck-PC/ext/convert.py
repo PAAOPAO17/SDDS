@@ -347,6 +347,26 @@ def convert(job):
         F.sh(f"mv -n {F.q(tmp)} {F.q(folder + '/' + new)}"); return new
     finally: shutil.rmtree(work, ignore_errors=True)
 
+def local(job, path, folder=None):
+    """The same for a file on the PC (DECK's Convert page). The new file goes next to it, or into folder. Returns its full path. The original is only read."""
+    path = Path(path); folder = Path(folder or path.parent); stem, ext = split(path.name)
+    if not path.is_file(): raise RuntimeError("This file is not there any more")
+    work = Path(tempfile.mkdtemp(prefix="pdconv"))
+    try:
+        src = path
+        if KIND.get(ext.split(".")[-1]) not in ("audio", "video"): src = work / ("in." + ext); shutil.copyfile(path, src)      # Office programs put lock files next to what they open
+        made = make(job, src, path.name, job.to, work); job.say("Saving"); many = len(made) > 1; name, end = (f"{stem} ({job.to.upper()})", "") if many else (stem, "." + job.to)
+        new, k = folder / (name + end), 2
+        while new.exists(): new = folder / f"{name} ({k}){end}"; k += 1
+        try:
+            if many:
+                new.mkdir()
+                for f in made: shutil.move(str(f), new / re.sub(r"^(in|text|table|page)-", "", f.name))
+            else: shutil.move(str(made[0]), new)
+        except OSError as e: raise RuntimeError(f"Could not save in {folder}: {e.strerror}. Choose another folder")
+        return str(new)
+    finally: shutil.rmtree(work, ignore_errors=True)
+
 def work_on(job):
     with ST.turn:      # one at a time
         try:

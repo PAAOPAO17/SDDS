@@ -169,7 +169,7 @@ async function watch(){let err="",ok="";
   for(const j of [...jobs]){try{Object.assign(j,await(await fetch(cvApi+"?job="+j.id)).json())}catch(e){j.step="Waiting for the PC";continue}
     if(["wait","run"].includes(j.state))continue;jobs.splice(jobs.indexOf(j),1);if(j.state==="done"){ok=j.name;if(j.path.split("/").slice(0,-1).join("/")===path)fresh=j.name}
     else if(j.state==="error")err=`⚠ ${j.path.split("/").pop()}: ${j.error}`;else if(j.state==="gone")err="⚠ PhoneDeck restarted during the conversion. Try again."}
-  if(ok){if(!selMode)await load();toast("✅ Saved "+ok,4000);const n=document.querySelector(".it.new");n&&n.scrollIntoView({block:"nearest",behavior:"smooth"});setTimeout(()=>{fresh="";document.querySelectorAll(".it.new").forEach(k=>k.classList.remove("new"))},5000)}
+  show(err);if(ok){if(!selMode)await load();toast("✅ Saved "+ok,4000);const n=document.querySelector(".it.new");n&&n.scrollIntoView({block:"nearest",behavior:"smooth"});setTimeout(()=>{fresh="";document.querySelectorAll(".it.new").forEach(k=>k.classList.remove("new"))},5000)}
   show(err);cvT=jobs.length?setTimeout(watch,700):0}
 $("#mk").onclick=async()=>{const n=prompt("Folder name");if(n){await post({op:"mkdir",path,name:n});load()}};
 $("#org").onclick=async()=>{if(confirm("Sort files here into Photos / Documents / Videos… folders?")){toast("Organizing…",0);await post({op:"organize",path});load()}};
