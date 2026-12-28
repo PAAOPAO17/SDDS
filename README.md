@@ -1,117 +1,26 @@
-# PhoneDeck
+# DECK
 
-Turn an old Android phone into a Stream Deck-style launcher for your Windows PC. Plug the phone in and the deck comes up.
+DECK turns an old Android phone into a button deck for your Windows PC. Plug the phone in over USB and it shows your buttons, music and lyrics, PC controls and an idle screen. You set everything up in the DECK window on the PC.
 
-## Install DECK (the easy way)
+## Install
 
-1. Download **[DECK-Setup.exe](https://github.com/PAAOPAO17/SDDS/raw/main/DECK-Setup.exe)** and open it. It needs 64-bit Windows 10 or 11 and nothing else: no Python, no adb, no administrator rights.
-2. DECK opens and shows how to connect your Android phone over USB. It notices the phone and puts its app on it by itself.
+1. Download **[DECK-Setup.exe](https://github.com/PAAOPAO17/SDDS/raw/main/DECK-Setup.exe)** and open it. You need 64-bit Windows 10 or 11. You don't need Python, adb or administrator rights.
+2. DECK opens and shows you how to connect your phone.
+3. On the phone, turn on USB debugging: open Settings > About phone, tap **Build number** 7 times, then turn on **USB debugging** in Developer options.
+4. Plug the phone in and accept the "Allow USB debugging" question. DECK puts its app on the phone by itself.
 
-Windows may say "Windows protected your PC", because the installer is not signed by a registered publisher. Choose **More info**, then **Run anyway**.
+The installer isn't signed by a registered publisher, so Windows may say "Windows protected your PC". Choose **More info**, then **Run anyway**.
 
-To update, download and open the newest DECK-Setup.exe. Your buttons and settings stay. To remove DECK, use Windows Settings > Apps.
+**Update:** download the newest DECK-Setup.exe and open it. Your buttons and settings stay.
 
-The rest of this page is about running DECK from its source files.
+**Remove:** open Windows Settings > Apps and uninstall DECK.
 
-## What is in this folder
+## Use
 
-| Item | What it is |
-|---|---|
-| `PhoneDeck-PC/` | The Windows app (tray, Studio, server). You run it from here. |
-| `PhoneDeck-Phone/` | Android app source. GitHub Actions builds the APK from it. |
-| `features/` | Optional add-ons (zip files), added from Studio. |
-| `Push to git.bat` | One-click upload of this folder to GitHub. |
-| `PhoneDeckapp.apk` | Your phone app. Put it here yourself (not included). |
-
-## 1. First-time setup (PC)
-
-1. Install **Python 3.12** from python.org. Tick **Add Python to PATH**.
-2. Install **adb** (Android platform-tools). If `adb` is not on PATH, set the `ADB` environment variable to the full path of `adb.exe`.
-3. On the phone: Settings > About phone, tap Build number 7 times. Then Developer options > turn on **USB debugging**.
-4. Put your phone app next to `PhoneDeck-PC` files as `PhoneDeck-PC\PhoneDeckapp.apk`.
-5. Double-click `PhoneDeck-PC\install.bat` once. It installs the Python packages and makes PhoneDeck start with Windows.
-6. Plug the phone in by USB and accept the "Allow USB debugging" prompt. The phone app installs itself and the deck opens.
-
-On the phone press Home and choose PhoneDeck > **Always** to use it as the launcher.
-
-## 2. Daily use
-
-- Open **PhoneDeck Studio** from the tray icon (or `PhoneDeck-PC\PhoneDeck Studio.bat`) to edit buttons, theme, wallpaper, lyrics and features.
-- Edits are shared: change something on the PC or the phone and the other follows within 2 seconds.
-- Menu on the phone (the three dots): vibration, phone speaker, Interface (Original / Minimal / Gotham / Alien Hero).
-
-## 3. Updating
-
-- **Page or feature file** (`.html`, `.js`, `.json`, feature `.zip`): Studio > Features > **Add file...** (or drag it onto Studio). The phone reloads itself. No restart. The old file is kept in `backup`.
-- **Python file or an update zip** (`studio.py`, `server.py`, ...): add it the same way, then press **Restart** when Studio asks.
-- Your layout, settings and pictures are never overwritten by an update.
-- If drag-and-drop does nothing, Studio is running as administrator. Open it from `PhoneDeck Studio.bat`, or use **Add file...**, which always works.
-
-## 4. Optional features (`features/`)
-
-Add each in Studio > Features > Add file...
-
-| File | Adds |
-|---|---|
-| `Interface-feature.zip` | Controls > Interface: Original, Minimal, Gotham, Alien Hero looks |
-| `Connectivity-feature.zip` | Sound devices, Wi-Fi, Bluetooth and PC devices |
-| `Volume-feature.zip` | Volume slider and knob tile on Controls |
-| `Voicemod-feature.zip` | Voicemod voices and soundboard (needs your Voicemod client key) |
-| `Second-monitor-feature.zip` | Show the PC screen / a second monitor on the phone |
-
-Only add files you trust. They run on your PC with your rights.
-
-## 5. Run as administrator (optional)
-
-Needed only to connect or disconnect a single Bluetooth device.
-Double-click `PhoneDeck-PC\Run as administrator.bat` and accept the Windows prompt. To undo, run `Run as normal user.bat`.
-In this mode buttons and plugins also run as administrator.
-
-## 6. The phone app (APK)
-
-- Deck pages come from the PC, so most updates **do not** need a new APK.
-- Rebuild only when the code in `PhoneDeck-Phone/` changes:
-  - **GitHub Actions** (your `.github/workflows/build.yml`): push, then download the APK from the Actions run.
-  - **Android Studio**: File > Open `PhoneDeck-Phone`, wait for Gradle sync, then Build > Build APK(s).
-- Name the result `PhoneDeckapp.apk` and put it in `PhoneDeck-PC`. It installs the next time the phone is plugged in. (`PhoneDeck-Phone.apk` also works.)
-
-## 7. Upload to GitHub
-
-1. Install Git and sign in to GitHub once.
-2. Put `PhoneDeckapp.apk` next to `Push to git.bat` if you want the APK uploaded too.
-3. Double-click `Push to git.bat`, type `YES`.
-
-Files already in the repo (like `.github`) are kept. Your personal settings, pairing keys and cache are never uploaded.
-To stop feature pushes from rebuilding the app, in `.github/workflows/build.yml` use:
-
-```yaml
-on:
-  push:
-    paths-ignore: ["PhoneDeck-PC/pages/**","PhoneDeck-PC/plugins/**","PhoneDeck-PC/ext/**","PhoneDeck-PC/features.json","PhoneDeck-PC/buttons.json","**.md"]
-  workflow_dispatch:
-```
-
-Studio > GitHub can also push automatically from a local clone.
-
-## 8. Build PhoneDeck.exe (optional)
-
-Run `PhoneDeck-PC\build_exe.bat`. Running from source (step 1) is recommended: updates need only a restart.
-
-## 9. Make your own add-on
-
-Drop one of these into Studio > Features:
-
-- `.py` plugin: needs `def run(args):`. Optional constants `LABEL`, `ICON`, `COLOR`, `PAGE`, `ARGS`. A button appears on the phone.
-- `.html` page: gets the theme and back button automatically. Optional `<meta name="pd:label|pd:icon|pd:color">`.
-- `.zip` package with `feature.json`: `{"name","label","icon","color","deck_page","page","plugin","api","assets"}`. An `api` file defines `handle(h, method)` and is served at `/api/x/<name>`.
-- `.apk`: installed on the phone right away.
-- A core file (`music.html`, `theme.js`, ...): replaces it, the old one goes to `backup`.
-
-## Troubleshooting
-
-- **Phone shows nothing:** check `adb devices` lists the phone as `device`, USB debugging is on, and PhoneDeck is running (tray icon).
-- **Phone app does not install:** `PhoneDeckapp.apk` must be inside `PhoneDeck-PC`.
-- **Wi-Fi / Bluetooth lists empty:** Windows must be in English; Bluetooth single-device control needs step 5.
+- Open **DECK** from the desktop or the Start menu to change buttons, the idle screen, logos, theme and features.
+- Changes made on the PC or the phone show up on the other one by themselves.
+- To make DECK the phone's home screen, press Home on the phone and choose PhoneDeck > **Always**.
+- To add a feature, open **Features** in DECK and choose **Add file…**, or drag the file into the window. Only add files you trust, because they run on your PC.
 
 <!-- FEATURES:START -->
 ## Features
@@ -145,3 +54,51 @@ Drop one of these into Studio > Features:
 | 👁️ | Eye + hand control | package | On |
 | 🧩 | Music | page | On |
 <!-- FEATURES:END -->
+
+## If something doesn't work
+
+- **The phone shows nothing:** check that the cable carries data, that USB debugging is on, and that DECK is running (its icon is near the clock).
+- **You can't tell what is wrong:** open **Diagnose** in DECK. It checks the connection and the PC.
+- **The Wi-Fi or Bluetooth lists are empty:** these need Windows to be in English.
+- **Voicemod does nothing:** it needs Voicemod on the PC and your own Voicemod client key.
+
+## What is in this repository
+
+| Item | What it is |
+|---|---|
+| `DECK-Setup.exe` | The installer. This is all you need to use DECK. |
+| `PhoneDeck-PC/` | Source of the Windows program |
+| `PhoneDeck-Phone/` | Source of the Android app |
+
+## For developers
+
+<details>
+<summary>Run DECK from the source files</summary>
+
+1. Install Python 3.12 (tick **Add python.exe to PATH**) and adb (Android platform-tools). If adb isn't on PATH, set the `ADB` environment variable to the full path of `adb.exe`.
+2. Open `PhoneDeck-PC\PhoneDeck.bat` and press **4**. It installs the packages and starts DECK with Windows.
+3. Plug the phone in.
+
+The same menu opens DECK, checks for problems, and turns administrator mode on or off. Only connecting or disconnecting a single Bluetooth device needs administrator mode.
+
+</details>
+
+<details>
+<summary>Build the Android app</summary>
+
+Most changes don't need a new app, because the phone gets its pages from the PC. When you do change `PhoneDeck-Phone/`, open that folder in Android Studio, wait for the Gradle sync, and choose Build > Build APK(s). Name the result `PhoneDeckapp.apk` and put it in `PhoneDeck-PC/`.
+
+Android only updates an app that has the same signature. Uninstall the old app from the phone before you install one you built yourself.
+
+</details>
+
+<details>
+<summary>Make your own feature</summary>
+
+Add one of these in DECK > Features. There are samples in `PhoneDeck-PC/examples/`.
+
+- **`.py` plugin:** needs `def run(args):`. `LABEL`, `ICON`, `COLOR`, `PAGE` and `ARGS` are optional. It becomes a button on the phone.
+- **`.html` page:** gets the theme and a back button by itself. `<meta name="pd:label">`, `pd:icon` and `pd:color` are optional.
+- **`.zip` package:** contains a `feature.json` with `name`, `label`, `icon`, `color`, `deck_page`, `page`, `plugin`, `api` and `assets`. The `api` file defines `handle(h, method)` and answers at `/api/x/<name>`.
+
+</details>

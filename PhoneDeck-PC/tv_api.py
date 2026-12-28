@@ -3,8 +3,8 @@ pip install androidtvremote2   |  PC and TV must be on the same network."""
 import asyncio, json, threading, urllib.parse
 from pathlib import Path
 
-from paths import ROOT
-D = ROOT / "tv"; D.mkdir(exist_ok=True)
+from paths import ROOT, DATA
+D = DATA / "tv"; D.mkdir(exist_ok=True)
 CERT, KEY, CFG = str(D / "cert.pem"), str(D / "key.pem"), D / "tv.json"
 APPS = [["YouTube", "https://www.youtube.com"], ["Netflix", "https://www.netflix.com/title"],
         ["Disney+", "https://www.disneyplus.com"], ["Prime Video", "https://app.primevideo.com"]]  # edit in tv/tv.json
