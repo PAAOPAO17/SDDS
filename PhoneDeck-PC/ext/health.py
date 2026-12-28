@@ -298,6 +298,7 @@ def parse_resource(r):
     """One 'resource' as Windows Defender writes it (file:_C:\\x.ps1, containerfile:_C:\\a.zip->b.ps1, CmdLine:_powershell ..., amsi:_...) -> {kind: file|command|other, text}"""
     m = re.match(r"(?s)([A-Za-z]+):_?(.*)", str(r)); k, v = (m.group(1).lower(), m.group(2)) if m and len(m.group(1)) > 1 else ("file", str(r))
     if k in ("file", "containerfile", "webfile"): return {"kind": "file", "text": v.split("->")[0].split("|")[0]}
+    if k == "amsi" and re.fullmatch(r"(?i)[a-z]:\\[^|<>\"]+\.(ps1|psm1|bat|cmd|vbs|js|py)", v): return {"kind": "script", "text": v}      # a script Windows stopped while it ran
     return {"kind": "command" if k in ("cmdline", "amsi", "process") else "other", "text": v}
 
 def threat_list(threats, detections):
@@ -308,7 +309,7 @@ def threat_list(threats, detections):
         for r in [x for d in det for x in _list(d.get("Resources"))] + _list(t.get("Resources")):
             p = parse_resource(r)
             if p["text"].lower() in seen: continue
-            seen.add(p["text"].lower()); p["exists"] = p["kind"] == "file" and os.path.exists(p["text"])
+            seen.add(p["text"].lower()); p["exists"] = p["kind"] in ("file", "script") and os.path.exists(p["text"])
             p["ours"] = any(h.lower() in p["text"].lower() for h in HOME_DIRS); where.append(p)
         by = sorted({d["ProcessName"] for d in det if d.get("ProcessName") and d["ProcessName"].lower() != "unknown"})
         out.append({"name": t.get("ThreatName", "?"), "active": bool(t.get("IsActive")), "when": max([d.get("When") or "" for d in det], default=""), "by": by[:3], "count": len(det), "where": where[:12]})
@@ -376,7 +377,7 @@ $o.devices=@(Get-PnpDevice -PresentOnly -Status ERROR|Where-Object{[int]$_.Probl
 $o.firewall=@(Get-NetFirewallProfile|Where-Object{"$($_.Enabled)" -eq 'False'}|ForEach-Object{"$($_.Name)"})
 $o.bsod=@(Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-WER-SystemErrorReporting';Id=1001;StartTime=(Get-Date).AddDays(-14)}|ForEach-Object{'{0:s}' -f $_.TimeCreated})
 $o.power=@(Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-Kernel-Power';Id=41;StartTime=(Get-Date).AddDays(-14)}|ForEach-Object{'{0:s}' -f $_.TimeCreated})
-$o.crashes=@(Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='Application Error';Id=1000;StartTime=(Get-Date).AddDays(-7)} -MaxEvents 200|ForEach-Object{"$($_.Properties[0].Value)"}|Group-Object|Sort-Object Count -Descending|Select-Object -First 5|ForEach-Object{@{name=$_.Name;n=$_.Count}})
+$o.crashes=@(Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='Application Error';Id=1000;StartTime=(Get-Date).AddDays(-7)} -MaxEvents 200|ForEach-Object{"$($_.Properties[0].Value), in $($_.Properties[3].Value)"}|Group-Object|Sort-Object Count -Descending|Select-Object -First 5|ForEach-Object{@{name=$_.Name;n=$_.Count}})
 $o|ConvertTo-Json -Depth 4 -Compress"""
 
 def deep(force=False):
@@ -399,12 +400,12 @@ def find_problems(q, d, scan=None, admin=False):
     av = q["defender"]; sec = F("open_security", "Open Windows Security")
     act = [t for t in av.get("threats", []) if t["active"]]
     for n, t in enumerate(act):
-        W, files = t["where"], [w for w in t["where"] if w["kind"] == "file"]; here = [w for w in files if w["exists"]]; ours = any(w["ours"] for w in W)
-        why = ("Windows found this in a file that is still on the PC." if here else "The file it was found in is gone or blocked, but Windows has not closed the case. Removing it or running a full scan clears that." if files
+        W, files = t["where"], [w for w in t["where"] if w["kind"] in ("file", "script")]; ran = any(w["kind"] == "script" for w in files); here = [w for w in files if w["exists"]]; ours = any(w["ours"] for w in W)
+        why = ("Windows stopped this script when it ran. The script is still on the PC." if here and ran else "Windows found this in a file that is still on the PC." if here else "The file it was found in is gone or blocked, but Windows has not closed the case. Removing it or running a full scan clears that." if files
                else "Windows flagged a command that was run, not a file. A full scan looks for the program that ran it." if any(w["kind"] == "command" for w in W) else "Windows did not say which file it is. Windows Security shows more.")
         if "killav" in t["name"].lower(): why += " This name is used for scripts that try to switch off virus protection."
         if ours: why += " It is in the folder of your own deck software, so it may be a false alarm. Have it checked before you remove it."
-        it = [("Command: " if w["kind"] == "command" else "") + w["text"][:300] + (" (gone)" if w["kind"] == "file" and not w["exists"] else "") for w in W[:6]]
+        it = [("Command: " if w["kind"] == "command" else "") + w["text"][:300] + (" (gone)" if w["kind"] in ("file", "script") and not w["exists"] else "") for w in W[:6]]
         if t["when"]: it.append("Last seen " + t["when"].replace("T", " ")[:16] + (f", {t['count']} times" if t["count"] > 1 else ""))
         if t["by"]: it.append("Started by " + ", ".join(t["by"]))
         rm = F("threat_remove", "Remove it", ("One of these files belongs to your deck software, which may stop working without it. " if any(w["ours"] for a in act for w in a["where"]) else "") + "Windows Defender will clean up everything it lists as active (" + ", ".join(sorted({a["name"] for a in act}))[:160] + "). A removed file may not come back.")
@@ -498,7 +499,7 @@ def fix(fid):
         return {"ok": rc == 0, "msg": "Virus definitions updated" if rc == 0 else "Windows could not update them: " + err[:200]}
     act = [t for t in defender().get("threats", []) if t["active"]]
     if name == "threat_show":
-        f = next((w["text"] for t in act[int(arg):int(arg) + 1] for w in t["where"] if w["kind"] == "file" and w["exists"]), None)
+        f = next((w["text"] for t in act[int(arg):int(arg) + 1] for w in t["where"] if w["kind"] in ("file", "script") and w["exists"]), None)
         if not f: return {"ok": False, "msg": "The file is not there any more"}
         subprocess.Popen(f'explorer /select,"{f}"'); return {"ok": True, "msg": "Its folder is open on the PC. Do not open the file itself."}
     if name == "threat_remove":
@@ -559,6 +560,7 @@ if __name__ == "__main__":
         assert r[0]["level"] == "bad" and "Defender" in r[0]["text"] and any("almost full" in x["text"] for x in r) and any("restart" in x["text"].lower() or "restarted" in x["text"] for x in r), r
         assert slow_reasons([("claude.exe", 83, 589)], 50, {}, 1, 2, 16)[0]["level"] == "ok"
         assert parse_resource(r"file:_C:\a\b.ps1") == {"kind": "file", "text": r"C:\a\b.ps1"} and parse_resource(r"containerfile:_C:\a.zip->x/b.ps1")["text"] == r"C:\a.zip" and parse_resource("CmdLine:_C:\\x.exe -a")["kind"] == "command" and parse_resource(r"C:\a.ps1")["text"] == r"C:\a.ps1"
+        assert parse_resource(r"amsi:_C:\PC-Remote\setup.ps1")["kind"] == "script" and parse_resource(r"amsi:_\Device\x\powershell.exe")["kind"] == "command"
         T = threat_list([{"ThreatID": 1, "ThreatName": "Trojan:PowerShell/Killav", "IsActive": True}], [{"ThreatID": 1, "Resources": [r"file:_C:\PC-Remote\a.ps1"], "ProcessName": "Unknown", "When": "2026-12-28T10:00:00"}])
         q = {"defender": defender_verdict({}, T) | {"threats": T}, "drives": [{"drive": "C:\\", "free_gb": 40, "total_gb": 465, "used_pct": 91}], "ram": 50, "top": [], "uptime": 1}
         P = find_problems(q, {"temp": 1 << 30, "bin": 1 << 30, "net": True, "dns": True}); ids = [f["id"] for p in P for f in p["fixes"]]
