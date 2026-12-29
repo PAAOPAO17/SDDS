@@ -2,7 +2,9 @@ Master Control  -  the Android app for your daily phone
 =======================================================
 It opens the same Master Control your PC already serves. Nothing on the PC changes, and the web app keeps working next to it.
 
-Build the APK with Android Studio:
+You don't need to build it: MasterControl-….apk is at github.com/PAAOPAO17/MCASD, and the app updates itself from there.
+
+To build your own with Android Studio instead:
  1. Unzip this folder somewhere, for example Documents.
  2. File > Open > choose THIS folder (MasterControl-Phone). Click "Trust Project".
  3. Wait for "Gradle sync" to finish. If it asks to install "Android SDK Platform 34" or accept licenses, click Install / Accept.
