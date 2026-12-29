@@ -5,7 +5,7 @@ from paths import ROOT, DATA, where
 
 SET = DATA / "settings.json"
 DEFAULT = {"theme": "midnight", "accent": None, "artAccent": True, "lyricStyle": "auto", "stageLook": "classic", "lyricOffsets": {}, "lyricLeadDev": {}, "appOff": {}, "lyricLead": 0.1,
-           "haptics": True, "listenSync": True, "hapticMs": 14, "features": {},
+           "haptics": True, "listenSync": True, "hapticMs": 14, "audioBoost": 1, "features": {},
            "githubRepo": "", "githubAuto": False, "githubLast": "",
            "wallpaper": "", "wallDim": 45, "wallBlur": 0}
 ASSETS = ("index.html", "files.html", "music.html", "idle.html", "tv.html", "edit.html", "theme.js", "palettes.json", "features.json")

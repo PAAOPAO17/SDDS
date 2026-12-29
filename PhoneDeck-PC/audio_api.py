@@ -85,6 +85,40 @@ def _gain():
         v, m = winvol.level(); return 0.0 if m else v
     except Exception: return 1.0
 
+class Booster:
+    """Volume boost for the phones (setting audioBoost, 1 = off): quiet sound gets the whole boost. Loud peaks are turned down for a moment and rounded off, so they don't crackle.
+    Works inside each piece, so it adds no delay."""
+    TOP, KNEE, STEP = 1.5, .6, 128      # how far a peak may go into the rounding, where that begins, and frames per gain step
+    table = None
+    def __init__(self): self.g = 1.0
+
+    @classmethod
+    def _table(cls):
+        """Rounded value for every sample * gain up to MAX_BOOST. A negative number counts from the end, so one lookup does both signs."""
+        n, k = int(32768 * MAX_BOOST) + 2, cls.KNEE
+        up = [int(32767 * (u if u <= k else k + (1 - k) * math.tanh((u - k) / (1 - k)))) for u in (i / 32768 for i in range(n))]
+        cls.table = array.array("h", up + [-v for v in reversed(up[1:])])
+
+    def run(self, data, ch, boost):
+        if boost <= 1 and self.g <= 1.001: self.g = 1.0; return data
+        if self.table is None: self._table()
+        a, n, tab, out, g = array.array("h", data), self.STEP * ch, self.table, array.array("h"), self.g
+        parts = [a[i:i + n] for i in range(0, len(a), n)]
+        need = [min(boost, self.TOP * 32768 / max(max(p), -min(p), 1)) for p in parts]
+        for i, p in enumerate(parts):
+            to = min(need[i], need[min(i + 1, len(need) - 1)], g + max(0.0, boost - g) * .035)      # down at once, back up in about 0.1 s
+            d = (to - g) / len(p)
+            out.extend([tab[int(x * (g + d * j))] for j, x in enumerate(p)]); g = to
+        self.g = g
+        return out.tobytes()
+
+MAX_BOOST = 4.0
+def _boost():
+    try:
+        import sync_api
+        return max(1.0, min(MAX_BOOST, float(sync_api.read().get("audioBoost") or 1)))
+    except Exception: return 1.0
+
 # ---- one capture for every phone, so two phones can be speakers together.
 # The PhoneDeck app's own player plays whatever arrives, as before. speaker.js asks for "?sync=1": it gets the capture time with every
 # piece and plays each one at a set moment, HOLD ms and a bit later, so a phone on Wi-Fi has it in time. Master Control uses it, and the
@@ -152,14 +186,15 @@ class Hub:
             st = p.open(format=pa.paInt16, channels=ch, rate=rate, frames_per_buffer=FRAME, input=True, input_device_index=d["index"])
             with self.cv: self.rate, self.ch = rate, 1 if ch == 1 else 2; self.cv.notify_all()
             k, n, base, low, idle, g, tg, tug = 0, 0, None, None, None, 1.0, -1e9, None
+            boost, booster = 1.0, Booster()
             while True:
                 data = st.read(FRAME, exception_on_overflow=False); t = now()
-                if t - tg > 250: g, tg = _gain(), t
+                if t - tg > 250: g, boost, tg = _gain(), _boost(), t
                 if ch > 2: data = downmix(data, ch)
                 if t < self.beat:
                     if tug is None: tug = _beat(rate, self.ch)
                     o = (n - FRAME) * self.ch * 2 % len(tug); data = (tug + tug)[o:o + FRAME * self.ch * 2]
-                data = scaled(data, g)
+                data = booster.run(scaled(data, g), self.ch, boost)
                 k += 1; n += FRAME
                 e = t - (base + n * 1000 / rate) if base is not None else 1e9      # how late this piece is, compared to a steady clock
                 if abs(e) > 200: base, low = t - n * 1000 / rate, None             # first piece, or a gap
