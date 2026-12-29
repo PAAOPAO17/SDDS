@@ -28,8 +28,9 @@ def defender_verdict(st, threats):
     def bad(l, t):
         nonlocal lvl
         d.append(t); lvl = l if (l == "bad" or lvl == "ok") else lvl
-    act = [t for t in threats if t.get("active")]
-    if act: bad("bad", "Threat found and still active: " + ", ".join(sorted({t["name"] for t in act}))[:120])
+    act = [t for t in threats if t.get("active") and not t.get("gone")]; gone = [t for t in threats if t.get("active") and t.get("gone")]
+    if gone: d.append("Its file is gone, but Windows still lists it: " + ", ".join(sorted({t["name"] for t in gone}))[:120])
+    if act: d.clear(); bad("bad", "Threat found and still active: " + ", ".join(sorted({t["name"] for t in act}))[:120])
     elif threats: d.append(f"{len(threats)} threat(s) found earlier and handled: " + ", ".join(sorted({t['name'] for t in threats}))[:120])
     if not st: bad("warn", "Could not read Windows Defender (another antivirus may be in charge)"); return {"level": lvl, "text": d[0], "details": d}
     if st.get("AntivirusEnabled") is False or st.get("RealTimeProtectionEnabled") is False: bad("warn", "Real-time protection is OFF")
@@ -37,7 +38,7 @@ def defender_verdict(st, threats):
     if isinstance(age, int) and age > 7: bad("warn", f"Virus definitions are {age} days old")
     qa = st.get("QuickScanAge")
     if isinstance(qa, int) and 14 < qa < 3000: d.append(f"Last quick scan {qa} days ago")
-    text = d[0] if lvl != "ok" else "Protected: Windows Defender is on, definitions are up to date, nothing found"
+    text = d[0] if lvl != "ok" else "Protected: Windows Defender is on and definitions are up to date" + ("" if gone else ", nothing found")
     return {"level": lvl, "text": text, "details": d or [text]}
 
 def defender():
@@ -317,7 +318,10 @@ def threat_list(threats, detections):
             seen.add(p["text"].lower()); p["exists"] = p["kind"] in ("file", "script") and os.path.exists(p["text"])
             p["ours"] = any(h.lower() in p["text"].lower() for h in HOME_DIRS); where.append(p)
         by = sorted({d["ProcessName"] for d in det if d.get("ProcessName") and d["ProcessName"].lower() != "unknown"})
-        out.append({"name": t.get("ThreatName", "?"), "active": bool(t.get("IsActive")), "when": max([d.get("When") or "" for d in det], default=""), "by": by[:3], "count": len(det), "where": where[:12]})
+        when = max([d.get("When") or "" for d in det], default="")
+        # Windows keeps a case open when it could not clean the file up itself, even after the file was deleted. Closed for us: every file is gone and nothing was seen for a day
+        gone = bool(where) and all(w["kind"] in ("file", "script") and not w["exists"] for w in where) and "" < when < time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 86400))
+        out.append({"name": t.get("ThreatName", "?"), "active": bool(t.get("IsActive")), "gone": gone, "when": when, "by": by[:3], "count": len(det), "where": where[:12]})
     return out
 
 def startup_items():
@@ -415,6 +419,7 @@ def find_problems(q, d, scan=None, admin=False):
         if t["by"]: it.append("Started by " + ", ".join(t["by"]))
         rm = F("threat_remove", "Remove it", ("One of these files belongs to your deck software, which may stop working without it. " if any(w["ours"] for a in act for w in a["where"]) else "") + "Windows Defender will clean up everything it lists as active (" + ", ".join(sorted({a["name"] for a in act}))[:160] + "). A removed file may not come back.")
         show = [F(f"threat_show:{n}", "Show the file")] if here else []
+        if t.get("gone"): add(f"threat{n}", "warn", "Old threat, file already gone: " + t["name"], "The file is not on the PC any more and it has not been seen again, but Windows has not closed the case. You can leave it. A full scan makes sure nothing else is left.", it, [F("scan_full", "Full scan"), sec]); continue
         add(f"threat{n}", "bad", "Threat found: " + t["name"], why, it, show + [sec, rm] if ours else [rm] + show + [F("scan_full", "Full scan"), sec])
     if av["level"] == "bad" and not act: add("threat", "bad", av["text"], "Windows Security shows where it is.", (), [sec])
     for x in av["details"]:
@@ -566,7 +571,12 @@ if __name__ == "__main__":
         assert slow_reasons([("claude.exe", 83, 589)], 50, {}, 1, 2, 16)[0]["level"] == "ok"
         assert parse_resource(r"file:_C:\a\b.ps1") == {"kind": "file", "text": r"C:\a\b.ps1"} and parse_resource(r"containerfile:_C:\a.zip->x/b.ps1")["text"] == r"C:\a.zip" and parse_resource("CmdLine:_C:\\x.exe -a")["kind"] == "command" and parse_resource(r"C:\a.ps1")["text"] == r"C:\a.ps1"
         assert parse_resource(r"amsi:_C:\PC-Remote\setup.ps1")["kind"] == "script" and parse_resource(r"amsi:_\Device\x\powershell.exe")["kind"] == "command"
-        T = threat_list([{"ThreatID": 1, "ThreatName": "Trojan:PowerShell/Killav", "IsActive": True}], [{"ThreatID": 1, "Resources": [r"file:_C:\PC-Remote\a.ps1"], "ProcessName": "Unknown", "When": "2026-12-28T10:00:00"}])
+        T = threat_list([{"ThreatID": 1, "ThreatName": "Trojan:PowerShell/Killav", "IsActive": True}], [{"ThreatID": 1, "Resources": [r"file:_C:\PC-Remote\a.ps1"], "ProcessName": "Unknown", "When": time.strftime("%Y-%m-%dT%H:%M:%S")}])
+        det = lambda when, res: threat_list([{"ThreatID": 1, "ThreatName": "Trojan:X", "IsActive": True}], [{"ThreatID": 1, "Resources": res, "When": when}]); fine = {"AntivirusEnabled": True, "RealTimeProtectionEnabled": True}
+        assert defender_verdict(fine, det("2026-01-01T10:00:00", [r"file:_C:\no\a.ps1"]))["level"] == "ok"                                            # deleted long ago
+        assert defender_verdict(fine, det(time.strftime("%Y-%m-%dT%H:%M:%S"), [r"file:_C:\no\a.ps1"]))["level"] == "bad"                             # seen just now
+        assert defender_verdict(fine, det("2026-01-01T10:00:00", [r"file:_C:\no\a.ps1", r"CmdLine:_C:\x.exe -a"]))["level"] == "bad"                 # a command, not only a file
+        assert defender_verdict(fine, det("2026-01-01T10:00:00", ["file:_" + __file__.replace("/", os.sep)]))["level"] == "bad" and defender_verdict(fine, det("2026-01-01T10:00:00", []))["level"] == "bad"
         q = {"defender": defender_verdict({}, T) | {"threats": T}, "drives": [{"drive": "C:\\", "free_gb": 40, "total_gb": 465, "used_pct": 91}], "ram": 50, "top": [], "uptime": 1}
         P = find_problems(q, {"temp": 1 << 30, "bin": 1 << 30, "net": True, "dns": True}); ids = [f["id"] for p in P for f in p["fixes"]]
         assert P[0]["level"] == "bad" and "false alarm" in P[0]["why"] and "deck software" in P[0]["fixes"][-1]["ask"] and {"threat_remove", "clean_temp", "empty_bin"} <= set(ids), P
