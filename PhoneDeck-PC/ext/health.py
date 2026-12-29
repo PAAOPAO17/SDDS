@@ -31,7 +31,7 @@ def defender_verdict(st, threats):
     act = [t for t in threats if t.get("active") and not t.get("gone")]; gone = [t for t in threats if t.get("active") and t.get("gone")]
     if gone: d.append("Its file is gone, but Windows still lists it: " + ", ".join(sorted({t["name"] for t in gone}))[:120])
     if act: d.clear(); bad("bad", "Threat found and still active: " + ", ".join(sorted({t["name"] for t in act}))[:120])
-    elif threats: d.append(f"{len(threats)} threat(s) found earlier and handled: " + ", ".join(sorted({t['name'] for t in threats}))[:120])
+    elif len(threats) > len(gone): done = [t for t in threats if t not in gone]; d.append(f"{len(done)} threat(s) found earlier and handled: " + ", ".join(sorted({t['name'] for t in done}))[:120])
     if not st: bad("warn", "Could not read Windows Defender (another antivirus may be in charge)"); return {"level": lvl, "text": d[0], "details": d}
     if st.get("AntivirusEnabled") is False or st.get("RealTimeProtectionEnabled") is False: bad("warn", "Real-time protection is OFF")
     age = st.get("AntivirusSignatureAge")
