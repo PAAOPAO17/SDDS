@@ -74,6 +74,7 @@ The installer isn't signed by a registered publisher, so Windows may say "Window
 | 🎛️ | Gesture volume | package | On |
 | 👁️ | Eye + hand control | package | On |
 | 🧩 | Music | page | On |
+| 🛡️ | Guard | package | On |
 <!-- FEATURES:END -->
 
 ## If something doesn't work
