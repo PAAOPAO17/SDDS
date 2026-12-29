@@ -50,7 +50,7 @@ import java.util.Set;
 /** The PC's own Master Control pages, full screen, with what a browser can't give them inside an app (see assets/bridge.js). */
 public final class MainActivity extends Activity {
     private static final int FILES = 1, ASK = 2;
-    private String origin; private MasterWebView web; private Fingerprint finger; private View offline; private boolean failed; private long died;
+    private String origin; private MasterWebView web; private Fingerprint finger; private View offline; private boolean failed; private long died; private Updater updater;
     private ValueCallback<Uri[]> picked; private PermissionRequest asked;
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("app", MODE_PRIVATE); }
@@ -72,8 +72,11 @@ public final class MainActivity extends Activity {
         findViewById(R.id.tailscale).setOnClickListener(v -> tailscale());
         findViewById(R.id.change).setOnClickListener(v -> startActivity(new Intent(this, SetupActivity.class)));
         SoundService.onStop = () -> { if (web != null) web.evaluateJavascript("window.Speaker&&Speaker.stop()", null); };
+        updater = new Updater(this);
         openWeb(start(getIntent()));
     }
+
+    @Override protected void onResume() { super.onResume(); if (updater != null) updater.look(); }
 
     private String start(Intent i) { String t = i.getStringExtra("tab"); return origin + ("screen".equals(t) || "deck".equals(t) ? "/#" + t : "/"); }
 
@@ -242,6 +245,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         SoundService.onStop = null;
+        if (updater != null) updater.close();
         if (web != null) { SoundService.set(this, false); web.destroy(); web = null; }
         super.onDestroy();
     }

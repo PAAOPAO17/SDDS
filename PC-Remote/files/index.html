@@ -320,17 +320,18 @@ async function enroll() {
   o.challenge = dec(o.challenge); o.user.id = dec(o.user.id); (o.excludeCredentials || []).forEach(c => c.id = dec(c.id));
   let c;
   try { c = await navigator.credentials.create({publicKey: o}); }
-  catch (e) { throw e.name === "InvalidStateError" ? new Error("This phone is already registered") : e; }
+  catch (e) { if (e.name === "InvalidStateError") { known(true); manual = false; gate(S.unlocked ? "" : "locked"); throw new Error("This phone is already registered"); } throw e; }
   const x = c.response;
   const v = await post("/api/reg/verify", {id: c.id, rawId: enc(c.rawId), type: c.type, clientExtensionResults: c.getClientExtensionResults(),
     response: {clientDataJSON: enc(x.clientDataJSON), attestationObject: enc(x.attestationObject), transports: x.getTransports ? x.getTransports() : []}}, {"X-Pin": pin});
   if (!v.ok) throw new Error("Couldn't save the fingerprint");
-  $("pin").value = ""; S.enrolled = true; toast("Fingerprint saved"); gate(S.unlocked ? "" : "locked");
+  $("pin").value = ""; S.enrolled = true; known(true); toast("Fingerprint saved"); gate(S.unlocked ? "" : "locked");
 }
 
 // ---- state from the PC
 const S = {online: null, enrolled: true, unlocked: false, deck: false, helper: true, vol: 50, muted: false, msg: false, alerts: false, idle: 5};
-let shown = null;
+let shown = null, misses = 0;
+const known = v => { if (v !== undefined) { misses = 0; store.set("registered", v ? "1" : ""); if (shown === "locked") $("reg").hidden = !!v; } return store.get("registered", "") === "1"; };   // this phone is registered: no need to offer it again
 function gate(k) {   // "" = the app itself; locked | enroll | offline = a full-screen cover
   shown = k; const G = $("gate"); G.hidden = !k; if (!k) return;
   G.classList.toggle("off", k === "offline");
@@ -338,7 +339,7 @@ function gate(k) {   // "" = the app itself; locked | enroll | offline = a full-
   $("gh").textContent = {locked: "Master Control", enroll: "Register this phone", offline: "PC offline"}[k];
   $("gp").textContent = {locked: secure ? "Your fingerprint opens it." : "Fingerprints only work on the https:// link. Find it on your PC at localhost:8765/setup.", enroll: "Enter the setup PIN, not your phone's PIN. On your PC, open localhost:8765/setup and click Show PIN.",
     offline: "Check that your PC is on and signed in, and that Tailscale is on, on this phone."}[k];
-  $("enroll").hidden = k !== "enroll"; $("ecancel").hidden = !S.enrolled; $("unlock").hidden = $("reg").hidden = k !== "locked"; $("ts").hidden = k !== "offline";
+  $("enroll").hidden = k !== "enroll"; $("ecancel").hidden = !S.enrolled; $("unlock").hidden = k !== "locked"; $("reg").hidden = k !== "locked" || known(); $("ts").hidden = k !== "offline";
 }
 let fails = 0;
 async function ping() {
@@ -351,6 +352,7 @@ async function ping() {
       if (tried !== j.v) return location.reload();
     }
     Object.assign(S, {online: true, enrolled: j.enrolled, unlocked: j.unlocked, deck: j.deck, helper: j.watcher, msg: j.message, alerts: j.alerts, idle: j.idle, typing: j.typing, lock: j.lock ?? null, winlock: !!j.winlock});
+    if (j.unlocked && !known()) known(true);
     if (j.pc) $("pc").textContent = j.pc;
     if (!volBusy && typeof j.volume === "number") { S.vol = j.volume; S.muted = !!j.muted; }
     if (back || shown === null || (shown === "enroll" && !document.activeElement.matches("#pin") && !manual)) gate(!j.unlocked ? (j.enrolled ? "locked" : "enroll") : "");
@@ -369,7 +371,9 @@ function paint() {
   $("typer").hidden = $("keys").hidden = S.typing === false;
   paintVol();
 }
-$("unlock").onclick = attempt(async () => { await biometric(); S.unlocked = true; gate(""); enter(); ping(); });
+$("unlock").onclick = attempt(async () => {
+  try { await biometric(); } catch (e) { if (e === "enroll" || e.name === "Error" || (e.name === "NotAllowedError" && ++misses > 1)) known(false); throw e; }      // it may have been removed on the PC: offer it again
+  known(true); S.unlocked = true; gate(""); enter(); ping(); });
 $("enroll").onsubmit = e => { e.preventDefault(); attempt(enroll)(); };
 let manual = false;
 $("reg").onclick = () => { manual = true; gate("enroll"); $("pin").focus(); };

@@ -7,8 +7,15 @@ android {
         applicationId 'com.mastercontrol.app'
         minSdk 30
         targetSdk 34
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
+    }
+    // the key is outside the project: MC_KEYS is a folder with key.properties (file, password, alias). Without it, build the debug version.
+    def keys = System.getenv('MC_KEYS')
+    if (keys) {
+        def k = new Properties(); new File(keys, 'key.properties').withInputStream { k.load(it) }
+        signingConfigs { release { storeFile new File(keys, k.file); storePassword k.password; keyAlias k.alias; keyPassword k.password } }
+        buildTypes { release { signingConfig signingConfigs.release } }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

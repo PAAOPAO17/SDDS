@@ -25,4 +25,14 @@
     <string name="short_address">Change address</string>
     <string name="old_webview">Update "Android System WebView" and Chrome in the Play Store, then open Master Control again.</string>
     <string name="downloading">Saving to Downloads</string>
+    <!-- a public repository with only version.json and the APK -->
+    <string name="updates" translatable="false">https://raw.githubusercontent.com/PAAOPAO17/MCASD/main/</string>
+    <string name="update_ready">Update ready</string>
+    <string name="update_go">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_getting">Getting the update…</string>
+    <string name="update_installing">Installing. The app closes for a moment.</string>
+    <string name="update_allow">Allow Master Control to install its updates, then go back.</string>
+    <string name="update_failed">The update didn\'t work. Try again later.</string>
+    <string name="update_key">This update has another signature. Remove the app once, then install it again.</string>
 </resources>

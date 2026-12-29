@@ -7,4 +7,9 @@
         <Button android:id="@+id/tailscale" style="@style/Big.Quiet" android:text="@string/off_tailscale"/>
         <Button android:id="@+id/change" style="@style/Big.Quiet" android:text="@string/off_address"/>
     </LinearLayout>
+    <LinearLayout android:id="@+id/update" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="top" android:layout_marginHorizontal="12dp" android:layout_marginTop="44dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="20dp" android:paddingEnd="8dp" android:paddingVertical="8dp" android:background="@drawable/button_quiet" android:elevation="8dp" android:clickable="true" android:visibility="gone">
+        <TextView android:id="@+id/update_text" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="#F4F4F2" android:textSize="16sp" android:accessibilityLiveRegion="polite"/>
+        <Button android:id="@+id/update_later" style="@style/Small.Quiet" android:text="@string/update_later"/>
+        <Button android:id="@+id/update_go" style="@style/Small" android:text="@string/update_go"/>
+    </LinearLayout>
 </FrameLayout>
