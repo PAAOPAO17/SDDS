@@ -267,7 +267,7 @@ document.addEventListener("DOMContentLoaded",()=>{
       (featureOn("audio")?'<button id="pa"><span>'+glyph("🔊")+'</span>Phone speaker: '+(phoneAudioOn()?"On":"Off")+'</button><button id="vb"><span>'+glyph("🔊")+'</span>Volume boost: '+(S.audioBoost>1?Math.round(S.audioBoost*100)+"%":"Off")+'</button>':'')+'<button id="ui"><span>'+glyph("◐")+'</span>Interface: '+(UI==="minimal"?"Minimal":UI==="classic"?"Original":"Glass")+'</button><button id="sd"><span>'+glyph("●")+'</span>Super dark: '+(SD?"On":"Off")+'</button><button id="hv"><span>'+glyph("📳")+'</span>Vibration: '+(S.haptics?"On":"Off")+'</button><button id="thm"><span>'+glyph("🎨")+'</span>Theme &amp; colors</button><div id="tp"></div>';
     fm.querySelectorAll("a").forEach(a=>a.onclick=e=>{e.preventDefault();go(a.getAttribute("href"))});
     const pa=fm.querySelector("#pa");if(pa)pa.onclick=async()=>{await togglePhoneAudio();menu()};
-    const vb=fm.querySelector("#vb");if(vb)vb.onclick=()=>{const n=[1.5,2,3,4].find(x=>x>(S.audioBoost||1)+.01)||1;save({audioBoost:n});buzz(10);menu()};   // the phones' sound, made louder on the PC (audio_api.py)
+    const vb=fm.querySelector("#vb");if(vb)vb.onclick=e=>{e.stopPropagation();const n=[1.5,2,3,4].find(x=>x>(S.audioBoost||1)+.01)||1;save({audioBoost:n});buzz(10);menu()};   // stopPropagation: the menu stays open for more taps. The phones' sound, made louder on the PC (audio_api.py)
     fm.querySelector("#ui").onclick=()=>{setUiMode({glass:"classic",classic:"minimal",minimal:"glass"}[UI]);menu()};
     fm.querySelector("#sd").onclick=()=>{setSuperDark(!SD);menu()};
     fm.querySelector("#hv").onclick=()=>{save({haptics:!S.haptics});native();buzz(20);menu()};
