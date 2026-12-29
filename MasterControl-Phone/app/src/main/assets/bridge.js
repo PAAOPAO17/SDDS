@@ -23,6 +23,11 @@
     async store() {}, async preventSilentAccess() {}
   };
   Object.defineProperty(navigator, "credentials", {value: credentials, configurable: true});
+  // Android's in-app browser doesn't have this one, and pages look for it before they ask for a fingerprint
+  if (!window.PublicKeyCredential) window.PublicKeyCredential = class PublicKeyCredential {
+    static async isUserVerifyingPlatformAuthenticatorAvailable() { return true; }
+    static async isConditionalMediationAvailable() { return false; }
+  };
 
   // ---- the app is full screen by itself
   Element.prototype.requestFullscreen = async () => {};
