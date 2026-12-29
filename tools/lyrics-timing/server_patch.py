@@ -1,5 +1,6 @@
 """Lyrics timing fix. python server_patch.py <PhoneDeck-PC folder>: changes listen_sync.py and music_api.py.
-On the PC, the places that delete <key>.curve.json also delete <key>.heard.json. Stops without writing if anything is unexpected."""
+On the PC, the places that delete <key>.curve.json or change the lyrics version also delete <key>.heard.json, and diagnose() in listen_sync.py
+uses line_offsets(): apply takes [line time, offset, words]. Stops without writing if anything is unexpected."""
 import ast, pathlib, sys
 
 LISTEN = {
@@ -66,12 +67,12 @@ def _follow(key, get_lines, get_pos, apply, heard):
         while True:
             k, pos, pl = get_pos()
             if k != key or ST.get("next"): return False
-            lines = get_lines()
+            lines, known = get_lines(), heard()
             if lines and pl:
                 if pos < last - 30: nxt = 0           # the song started again
-                last = pos; left = [t for t, x in lines if t not in heard() and norm(x) and t > max(pos, nxt) + 1]      # lines not heard yet, still to come
+                last = pos; left = [t for t, x in lines if t not in known and norm(x) and t > max(pos, nxt) + 1]      # lines not heard yet, still to come
                 if not left:
-                    if len(heard()) >= .7 * len(lines): return True
+                    if len(known) >= .7 * len(lines): return True
                 elif pos >= max(2, left[0] - 3): break
             time.sleep(1)
         while not _calm():
@@ -134,8 +135,8 @@ def _apart(out):
     for i in range(1, len(out)): out[i][0] = max(out[i][0], round(out[i - 1][0] + .1, 2))
     return out
 
-def lyrics():
-    d = _lyrics()
+def lyrics(pick=None):
+    d = _lyrics(pick)
     if d.get("synced"): d["synced"] = _exact(d.get("key") or S.get("key"), d["synced"])
     return d
 ''',
@@ -205,7 +206,9 @@ OWN = {"_heard", "_fit", "_curve", "_mid", "_exact", "_apart", "_follow", "line_
 def patch(path, new, texts=(), keep=()):
     raw = path.read_bytes(); s = raw.decode("utf-8"); crlf = "\r\n" in s; s = s.replace("\r\n", "\n")
     funcs = lambda x: {n.name: n for n in ast.parse(x).body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
-    if path.name == "music_api.py" and "_lyrics" not in funcs(s): s = s.replace("\ndef lyrics():", "\ndef _lyrics():")
+    if path.name == "music_api.py" and "_lyrics" not in funcs(s): 
+        if s.count("\ndef lyrics(pick=None):") != 1: raise SystemExit("music_api.py: another lyrics()")
+        s = s.replace("\ndef lyrics(pick=None):", "\ndef _lyrics(pick=None):")
     if (i := s.find("\n# The speech model puts the start")) >= 0: s = s[:i] + s[s.index("\n", s.index("\nGAP, EARLY =", i) + 1):]      # ours from before
     lines, at = s.split("\n"), funcs(s)
     new = {k: v for k, v in new.items() if k not in keep}
