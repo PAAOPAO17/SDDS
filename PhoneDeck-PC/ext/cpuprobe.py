@@ -61,7 +61,34 @@ $p = Get-MpPreference
 'off switches: ' + $p.DisableRealtimeMonitoring + $p.DisableBehaviorMonitoring + $p.DisableScriptScanning + $p.DisableIOAVProtection + ' cloud ' + $p.MAPSReporting"""
     r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", c], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, creationflags=0x08000000); return r.stdout + r.stderr[:500]
 
+def uses(words=("pc-remote", "pcremote", "pc-remote-trigger")):
+    """Does anything on this PC still use the old PC-Remote? Running programs, scheduled tasks, services, things that open with Windows, shortcuts there, and DECK's own files. Names only, read only."""
+    import subprocess, psutil; out = {"running": [], "deck": []}
+    for p in psutil.process_iter(["pid", "name", "cmdline", "exe"]):
+        c = " ".join(p.info["cmdline"] or []) + " " + (p.info["exe"] or "")
+        if any(w in c.lower() for w in words): out["running"].append([p.info["pid"], p.info["name"], c[:220]])
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for d, ds, fs in os.walk(root):
+        ds[:] = [x for x in ds if x not in ("backup", "cache", "__pycache__", "build", "dist_old_you_can_delete", "wallpapers", ".git")]
+        for f in fs:
+            if f == "cpuprobe.py" or not f.lower().endswith((".py", ".json", ".js", ".html", ".bat", ".ps1", ".txt", ".vbs", ".cmd")): continue
+            q = os.path.join(d, f)
+            try:
+                if os.path.getsize(q) < 3e6:
+                    for i, l in enumerate(open(q, encoding="utf-8", errors="replace"), 1):
+                        if any(w in l.lower() for w in words): out["deck"].append([os.path.relpath(q, root), i, l.strip()[:200]])
+            except OSError: pass
+    c = r"""$w='pc-?remote'
+'TASKS'; Get-ScheduledTask | % { $t=$_; $t.Actions | ? { ($_.Execute+' '+$_.Arguments+' '+$_.WorkingDirectory) -match $w -or $t.TaskName -match $w } | % { $t.TaskPath+$t.TaskName+' | '+$t.State+' | '+$_.Execute+' '+$_.Arguments } }
+'SERVICES'; Get-CimInstance Win32_Service | ? { $_.PathName -match $w } | % { $_.Name+' | '+$_.State+' | '+$_.PathName }
+'STARTUP'; Get-CimInstance Win32_StartupCommand | ? { $_.Command -match $w -or $_.Name -match $w } | % { $_.Name+' | '+$_.Command }
+'SHORTCUTS'; $s=New-Object -ComObject WScript.Shell; Get-ChildItem ([Environment]::GetFolderPath('Startup')),([Environment]::GetFolderPath('CommonStartup')),([Environment]::GetFolderPath('Desktop')) -Filter *.lnk -ea 0 | % { $k=$s.CreateShortcut($_.FullName); if (($k.TargetPath+' '+$k.Arguments) -match $w) { $_.FullName+' | '+$k.TargetPath+' '+$k.Arguments } }
+'FIREWALL'; Get-NetFirewallRule -ea 0 | ? { $_.DisplayName -match $w } | % { $_.DisplayName+' | '+$_.Enabled }
+'FOLDERS'; Get-ChildItem C:\ -Directory -ea 0 | ? { $_.Name -match $w } | % { $_.FullName }"""
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", c], capture_output=True, text=True, errors="replace", timeout=120, creationflags=0x08000000); out["win"] = r.stdout.splitlines(); out["err"] = r.stderr[:300]; return out
+
 def handle(h, method):
+    if "act=uses" in h.path: return h.send(json.dumps(uses()))
     if "act=found" in h.path: return h.send(json.dumps({"t": found()}))
     if "act=state" in h.path: return h.send(json.dumps({"t": guardstate()}))
     if "act=again" in h.path:      # asks the running adb to greet an "offline" phone again, then watches for 30 s

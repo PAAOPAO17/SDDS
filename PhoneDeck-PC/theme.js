@@ -9,11 +9,13 @@ let SD=ls("superDark")==="1";   // super dark: pure black, near-black surfaces, 
 // ---- the New look (black and white): a theme named "mono" (light) or "monodark". Its deck, idle screen and app pages live on one page, /x/mono; every other page takes its colours and letters
 const MONO={mono:["New look, light","#ffffff","#f3f3f4","#e6e6e8","#0a0a0b","#66666b","#0a0a0b"],monodark:["New look, dark","#0a0a0b","#1b1b1d","#2b2b2e","#f7f7f8","#9d9da3","#f7f7f8"]};for(const k in MONO)P[k]=P[k]||MONO[k];
 const isMono=()=>S.theme==="mono"||S.theme==="monodark",MP="/x/mono",MPG={"/":"","/tv":"tv","/x/fps":"fps","/x/crypto":"crypto","/x/health":"health","/x/voicemod":"voicemod","/x/lyricdoctor":"lyricdoctor","/x/diag":"diag"};
+// light or dark belongs to this device: the phone and the DECK window each keep their own. settings.json holds the DECK window's; here it is only remembered, to hand it back unchanged
+const shade=()=>{let v=ls("monoShade");if(v!=="light"&&v!=="dark"){v=S.theme==="mono"||!isMono()&&ls("monoLast")==="light"?"light":"dark";cache("monoShade",v)}return v},own=()=>{if(isMono())S.theme=shade()==="light"?"mono":"monodark"};own();
 const mroute=u=>{const[p,q]=u.split("#")[0].split("?");return isMono()&&p in MPG&&!/(^|&)full/.test(q||"")?MP+(MPG[p]?"#"+MPG[p]:""):u};
 // true when this page is about to be replaced by the one that belongs to the current look
 function where(){const l=location,u=mroute(l.pathname+l.search);if(u!==l.pathname+l.search){l.replace(u);return true}if(l.pathname===MP&&!isMono()){const k=Object.keys(MPG).find(k=>MPG[k]&&"#"+MPG[k]===l.hash);l.replace(k||"/");return true}return false}
 window.monoLook=()=>isMono()?S.theme==="monodark"||SD?"dark":"light":"";
-window.setMono=v=>{if(v){cache("monoLast",v);const p={theme:v==="light"?"mono":"monodark",accent:null};if(!isMono()){p.themeBefore=S.theme;p.accentBefore=S.accent||null}if(v==="light"&&SD)setSuperDark(false);save(p)}else save({theme:S.themeBefore&&!MONO[S.themeBefore]?S.themeBefore:"midnight",accent:S.accentBefore||null});vars();native();document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}));where()};
+window.setMono=v=>{if(v){cache("monoShade",v);cache("monoLast",v);if(!isMono())save({theme:ls("pcShade")||(v==="light"?"mono":"monodark"),accent:null,themeBefore:S.theme,accentBefore:S.accent||null});own();cache("theme",S.theme);if(v==="light"&&SD)setSuperDark(false)}else save({theme:S.themeBefore&&!MONO[S.themeBefore]?S.themeBefore:"midnight",accent:S.accentBefore||null});vars();native();document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}));where()};
 const pal=()=>{const p=isMono()&&SD?P.monodark:P[S.theme]||P.midnight||Object.values(P)[0];return SD&&!isMono()?[p[0],"#000000","#070707","#101010","#c4c4c4","#686868",p[6]]:p};
 const dimc=h=>{const n=parseInt(h.slice(1),16),f=.78;return"#"+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*f).toString(16).padStart(2,"0")).join("")};
 function paint(h){if(SD&&!isMono()&&/^#[0-9a-f]{6}$/i.test(h))h=dimc(h);root.style.setProperty("--accent",h);root.style.setProperty("--on",lum(h)>.6?"#111":"#fff")}
@@ -35,7 +37,7 @@ html.mono body,html.mono button,html.mono input,html.mono select,html.mono texta
 function save(patch){Object.assign(S,patch);for(const k in patch)if(patch[k]===null||typeof patch[k]!=="object")cache(k,patch[k]);
   fetch("/api/settings",{method:"POST",body:JSON.stringify(patch)}).catch(()=>{})}
 window.setAccent=(h,temp)=>{paint(h);if(!temp){save({accent:h});native()}};
-window.PD={settings:()=>S,save};if(location.pathname===MP&&!isMono()){let l;try{l=localStorage.monoLast}catch(e){}S.theme=l==="light"?"mono":"monodark"}if(where())document.documentElement.style.visibility="hidden";
+window.PD={settings:()=>S,save};if(location.pathname===MP&&!isMono()){S.theme=shade()==="light"?"mono":"monodark"}if(where())document.documentElement.style.visibility="hidden";
  
 const SDCSS="html.sd body{background:#000!important}html.sd #pd-wall,html.sd #glow,html.sd #shade{display:none!important}html.sd *{text-shadow:none!important}html.sd .key,html.sd .wd{opacity:.78}html.sd body[data-m=stage] #stage,html.sd body[data-m=amb] #stage{opacity:.78}";
 function applySd(){root.classList.toggle("sd",SD);let e=document.getElementById("pd-sd");if(SD&&!e){e=document.createElement("style");e.id="pd-sd";e.textContent=SDCSS;document.head.append(e)}if(!SD&&e)e.remove()}
@@ -190,7 +192,7 @@ function waitPc(url){if(document.getElementById("pd-wait"))return;const o=docume
 // ---- swipe up on the deck: into the New look, and out of it again. The deck follows the finger; let go early and it falls back. A list that still has something below scrolls first, except from the bottom edge
 (()=>{const P=location.pathname;if(P!=="/"&&P!==MP)return;const B=()=>document.body,need=()=>Math.min(170,innerHeight*.26);let x0=null,y0,t0,m,on,go1=0,lab,busy=0;
 const below=el=>{for(;el&&el.nodeType===1;el=el.parentElement){const o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollTop+el.clientHeight<el.scrollHeight-3)return true}return false};
-const last=()=>{try{return localStorage.monoLast==="light"?"light":"dark"}catch(e){return"dark"}};
+const last=shade;
 const label=()=>{const l=document.createElement("div");l.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99;display:flex;flex-direction:column;align-items:center;gap:5px;padding-bottom:22px;pointer-events:none;color:var(--text,#fff);font:500 15px Geist,Inter,system-ui,sans-serif;opacity:0";l.innerHTML=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 6-6 6 6"/></svg><span></span>`;document.documentElement.append(l);return l};
 const free=()=>{const b=B();b.style.transition=b.style.transform=b.style.opacity="";lab&&lab.remove();lab=null};
 addEventListener("touchstart",e=>{x0=null;m=on=0;const f=document.getElementById("fm");if(busy||e.touches.length!==1||B().classList.contains("ov")||f&&getComputedStyle(f).display!=="none"||e.target.closest("input,select,textarea,.pdv,#volbar,[data-noswipe]"))return;const t=e.touches[0];if(below(e.target)&&t.clientY<innerHeight*.86)return;x0=t.clientX;y0=t.clientY;t0=performance.now()},{passive:true});
@@ -261,7 +263,7 @@ if(window.PhoneDeckNative){const s=document.createElement("script");s.src="/x/sp
 // ---- PC <-> phone sync: settings, layout and even updated pages show up live
 let ver=null;
 async function pull(){try{const s=await(await fetch("/api/settings")).json();if(s.error)return;
-  Object.assign(S,s);["theme","accent","artAccent","lyricStyle","stageLook","lyricLead","haptics","hapticMs","wallpaper","wallDim","wallBlur"].forEach(k=>cache(k,S[k]));if(where())return;vars();native();loadFeat();
+  if(MONO[s.theme])cache("pcShade",s.theme);Object.assign(S,s);own();["theme","accent","artAccent","lyricStyle","stageLook","lyricLead","haptics","hapticMs","wallpaper","wallDim","wallBlur"].forEach(k=>cache(k,S[k]));if(where())return;vars();native();loadFeat();
   document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}))}catch(e){}}
 let pT=0;
 async function poll(){if(pT&&Date.now()-pT<6000)return;pT=Date.now();try{const v=await(await fetch("/api/sync")).json();
