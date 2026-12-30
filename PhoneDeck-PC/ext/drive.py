@@ -1,4 +1,5 @@
-"""The USB phone's whole storage and its SD card, for Master Control on the other phone: look around, find, view and download. Reads only, changes nothing.
+"""The USB phone's whole storage and its SD card, for Master Control on the other phone: look around, find, view, download, and add files.
+Nothing on the phone is ever replaced or removed: a file with a name that is taken gets a number behind it.
 GET /api/x/drive?act=list&path=DCIM          the folder: {"path", "items": [{"n": name, "d": folder?, "s": bytes, "t": seconds}]}. At the top also "free", "total", "sd"
 GET /api/x/drive?act=find&path=DCIM&q=text   files and folders with that in their name (the first 300)
 GET /api/x/drive?act=media&kind=photo|video  the newest photos or videos of the phone and its SD card
@@ -7,8 +8,11 @@ GET /api/x/drive?act=look&path=..&m=..       a photo made to fit a phone's scree
 GET /api/x/drive?act=thumb&path=..&m=..[&sharp=1]   small picture of a photo or video (without sharp: the one inside the photo, if it has one)
 GET /api/x/drive?act=file&path=..[&view=1]   the file itself (view=1: photos, videos and sound open in the page). Can continue a stopped download
 GET /api/x/drive?act=zip&path=DCIM/x.zip&n=Camera&n=a.jpg    those things from the folder DCIM in one zip (no n = everything in it)
+GET /api/x/drive?act=room&path=Download&s=..  can that many bytes be put there? {"ok": true, "free": bytes}
+POST /api/x/drive?act=put&path=Download&n=a.jpg&s=bytes&t=seconds&id=..   the body becomes a new file in that folder: {"ok": true, "n": the name it got}
+     The same id again (the answer got lost on the way) gives the same answer and no second file
 A path that starts with @sd is on the SD card."""
-import hashlib, io, json, mimetypes, os, posixpath, re, shutil, socket, struct, subprocess, tarfile, tempfile, threading, time, zipfile
+import hashlib, io, json, mimetypes, os, posixpath, re, secrets, shutil, socket, struct, subprocess, tarfile, tempfile, threading, time, zipfile
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 import files_api as F
@@ -20,7 +24,7 @@ KIND = {"photo": ("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic"), "video": 
 q = F.q
 dumps = lambda j: json.dumps(j, ensure_ascii=False, separators=(",", ":"))
 MEM = F.__dict__.setdefault("_drive", {"gate": threading.Semaphore(3), "sd": {}, "pick": {}})        # this file is read again for every call, files_api is not
-for k in ("was", "dev", "warm", "all"): MEM.setdefault(k, {})
+for k in ("was", "dev", "warm", "all", "put", "scan"): MEM.setdefault(k, {})
 WALK = MEM.setdefault("walk", threading.Lock())
 
 class Bad(Exception): pass
@@ -261,6 +265,92 @@ def send_zip(h, dev, rel, names):
         z.fp = None; h.close_connection = True
     finally: src.close(); pr.close()
 
+# ---- putting a file on the phone
+MAKE = ("Download", "Pictures", "Movies")          # made when the phone doesn't have them
+
+def _spot(dev, rel, size):
+    """The folder and its free bytes, after checking that the file can go there."""
+    p, rel = full(dev, rel)
+    out = _sh(dev, (f"mkdir -p {q(p)} 2>/dev/null; " if rel in MAKE else "") + f"cd {q(p)} 2>/dev/null && echo @ok && [ -w . ] && echo @w; df -k {q(p)} 2>/dev/null | tail -n 1")
+    if not out.startswith("@ok"): raise Bad("missing")
+    if "@w" not in out: raise Bad("nowrite")
+    free = _room(out.strip().splitlines()[-1])["free"]
+    if free and size + (20 << 20) > free: raise Bad("full")          # a phone without any room left stops working well
+    return p, rel, free
+
+def _name(n):
+    """A name that the phone's storage and an SD card both take."""
+    n = re.sub(r'[\x00-\x1f\x7f/\\\\:*?"<>|]', "_", n.encode("utf-8", "ignore").decode()).strip().lstrip(".").rstrip(". ") or "file"
+    a, dot, e = n.rpartition(".")
+    if not dot or len(e) > 12: a, e = n, ""
+    else: e = "." + e
+    while len((a + e).encode()) > 200: a = a[:-1]
+    return a, e
+
+def _scan(dev):
+    """Tell the phone's gallery and music apps about the new files, all of a row at once."""
+    def go():
+        while True:
+            time.sleep(2); l = MEM["scan"].get(dev, [])
+            if len(l) == n[0]: break
+            n[0] = len(l)
+        l = MEM["scan"].pop(dev, [])
+        for k in range(0, len(l), 100):
+            try: _sh(dev, "; ".join(f"content call --uri content://media --method scan_file --arg {q(p)} >/dev/null 2>&1 || am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d {q('file://' + quote(p))} >/dev/null 2>&1" for p in l[k:k + 100]), 300)
+            except (Bad, OSError): pass
+    n = [0]; threading.Thread(target=go, daemon=True).start()
+
+def put(h, dev, a):
+    try: size, t = int(a.get("s", "")), int(a.get("t") or 0)
+    except ValueError: raise Bad("missing")
+    left = int(h.headers.get("Content-Length") or -1); key = re.sub(r"[^a-z0-9]", "", a.get("id", ""))[:32]
+    h.left = left
+    if left != size or size < 0 or not key: raise Bad("cut")
+    old = MEM["put"].get(key)
+    if old: _drain(h, left); return h.send(dumps(old))
+    p, rel, _ = _spot(dev, a.get("path", ""), size); base, ext = _name(a.get("n", "")); tmp = f"{p}/.mcup-{key}-{secrets.token_hex(4)}"
+    if not 0 < t < time.time() + 86400 or t > 0xffffffff: t = int(time.time())
+    h.connection.settimeout(90); done = False                  # the other phone went away: don't wait for it forever
+    try:
+        with _dial(90) as s:
+            _ask(s, "host:transport:" + dev); _ask(s, "sync:"); w = f"{tmp},{0o100664}".encode(); s.sendall(b"SEND" + struct.pack("<I", len(w)) + w)
+            try:
+                while left:
+                    b = h.rfile.read(min(left, 65536))
+                    if not b: raise Bad("cut")
+                    left -= len(b); h.left = left; s.sendall(b"DATA" + struct.pack("<I", len(b)) + b)
+                s.sendall(b"DONE" + struct.pack("<I", t))
+            except (BrokenPipeError, ConnectionResetError): pass       # the phone gave up: it says why
+            try: k = _exact(s, 8)
+            except OSError: raise Bad("unplugged")
+            if k[:4] != b"OKAY":
+                why = _exact(s, min(400, struct.unpack("<I", k[4:])[0])).decode("utf-8", "replace") if k[:4] == b"FAIL" else ""
+                raise Bad("full" if "space" in why else "nowrite")
+        # whole? then it gets its name, without ever taking the place of another file
+        out = _sh(dev, f"cd {q(p)} && [ \"$(stat -c %s {q(tmp)})\" = {size} ] && {{ b={q(base)}; e={q(ext)}; f=\"$b$e\"; i=1; while [ $i -lt 1000 ]; do if [ ! -e \"$f\" ]; then mv -n {q(tmp)} \"$f\"; [ -e {q(tmp)} ] || {{ echo \"@ok$f\"; break; }}; fi; f=\"$b ($i)$e\"; i=$((i+1)); done; }}; find . -maxdepth 1 -name '.mcup-*' -mmin +120 -exec rm -f {{}} + 2>/dev/null")
+        m = re.search(r"^@ok(.+)$", out, re.M)
+        if not m: raise Bad("nowrite")
+        done = True; name = m[1].rstrip("\r")
+    finally:
+        if not done:
+            try: _sh(dev, f"rm -f {q(tmp)}", 10)
+            except (Bad, OSError): pass
+    r = {"ok": True, "n": name}; MEM["put"][key] = r
+    while len(MEM["put"]) > 500: MEM["put"].pop(next(iter(MEM["put"])), None)
+    w = MEM["all"].get(dev)
+    if w: MEM["all"][dev] = (w[0], w[1] + [((rel + "/" if rel else "") + name, False, size, t)])          # Photos and the search know it at once
+    l = MEM["scan"].setdefault(dev, []); l.append(f"{p}/{name}")
+    if len(l) == 1: _scan(dev)
+    h.send(dumps(r))
+
+def _drain(h, left):
+    """Take in the rest of what was sent, or the other side can't read the answer. Not for a large file: that one is cut off."""
+    if left > 8 << 20: h.close_connection = True; return
+    try:
+        h.connection.settimeout(20)
+        while left > 0 and (b := h.rfile.read(min(left, 65536))): left -= len(b)
+    except OSError: pass
+
 # ---- small pictures
 def _part(dev, p, a, n): return _read(dev, f"dd if={q(p)} bs=65536 iflag=skip_bytes skip={a} 2>/dev/null | head -c {n}" if a else f"head -c {n} {q(p)} 2>/dev/null")
 
@@ -374,11 +464,16 @@ def thumb(h, rel, m, sharp):
 
 def handle(h, method):
     host = (h.headers.get("Host") or "").rsplit(":", 1)[0]
-    if method != "GET" or host not in ("localhost", "127.0.0.1") or h.headers.get("Sec-Fetch-Site", "none") not in ("same-origin", "none"):
+    if host not in ("localhost", "127.0.0.1") or h.headers.get("Sec-Fetch-Site", "none") not in ("same-origin", "none") or method not in ("GET", "POST") or method == "POST" and (urlsplit(h.headers.get("Origin") or "http://localhost").hostname not in ("localhost", "127.0.0.1")):
         return h.send('{"error":"refused"}', code=403)          # another website open on this PC
     a = parse_qs(urlsplit(h.path).query); h.q = {k: v[0] for k, v in a.items()}
     act, rel = h.q.get("act", "list"), h.q.get("path", "")
+    if (act == "put") != (method == "POST"): return h.send('{"error":"refused"}', code=403)
     try:
+        if act == "put":
+            try: return put(h, device(), h.q)
+            except Bad as e: _drain(h, 0 if str(e) == "cut" else getattr(h, "left", int(h.headers.get("Content-Length") or 0))); raise
+        if act == "room": return h.send(dumps({"ok": True, "free": _spot(device(), rel, int(h.q.get("s") or 0))[2]}))
         if act == "thumb": return thumb(h, rel, h.q.get("m", ""), h.q.get("sharp") == "1")
         dev = device()
         if act == "list":
@@ -390,7 +485,7 @@ def handle(h, method):
         if act == "file": return send_file(h, dev, rel, h.q.get("view") == "1")
         if act == "zip": return send_zip(h, dev, rel, a.get("n", []))
         h.send('{"error":"missing"}', code=404)
-    except Bad as e: h.send(json.dumps({"error": str(e)}), code=404 if str(e) == "missing" else 400 if str(e) == "many" else 503)
+    except Bad as e: h.send(json.dumps({"error": str(e)}), code={"missing": 404, "many": 400, "cut": 400, "nowrite": 403, "full": 507}.get(str(e), 503))
     except (TimeoutError, subprocess.TimeoutExpired):
         if act in ("file", "zip"): h.close_connection = True            # the answer had started
         else: h.send('{"error":"slow"}', code=504)
