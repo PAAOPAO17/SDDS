@@ -70,7 +70,7 @@ def card(dev):
     """The folder of the SD card, or None."""
     t, p = MEM["sd"].get(dev, (0, None))
     if time.monotonic() - t > 60 or not t:
-        m = re.search(r"^[0-9A-F]{4}-[0-9A-F]{4}$", _sh(dev, "ls /storage 2>/dev/null"), re.M)
+        m = re.search(r"^[0-9A-F]{4}-[0-9A-F]{4}$", _sh(dev, "ls -1 /storage 2>/dev/null"), re.M)
         p = "/storage/" + m[0] if m else None; MEM["sd"][dev] = (time.monotonic(), p)
     return p
 
@@ -218,9 +218,9 @@ def _photo(data):
     from PIL import Image, ImageOps
     with Image.open(io.BytesIO(data)) as im: im.draft("RGB", (720, 720)); im = ImageOps.exif_transpose(im); im.thumbnail((400, 400)); return im.convert("RGB")
 
-def _short(dev, p, size):
+def _short(dev, p, size, WANT):
     """The start of a video as a small file of its own: enough for its first pictures, without reading all of it."""
-    WANT = 2 << 20; head = _part(dev, p, 0, min(size, WANT)); at = 0; moov = False
+    head = _part(dev, p, 0, min(size, WANT)); at = 0; moov = False
     if len(head) < min(size, WANT): raise TimeoutError                # the cable came loose: not the video's fault
     while at + 16 <= len(head) and head[4:8] == b"ftyp":
         n, kind, hl = struct.unpack(">I", head[at:at + 4])[0], head[at + 4:at + 8], 8
@@ -240,12 +240,12 @@ def _short(dev, p, size):
             return _part(dev, p, 0, min(size, at + WANT))
     return head
 
-def _video(dev, p, size):
+def _video(dev, p, size, want=700 << 10):
     import cv2
     from PIL import Image
     d = Path(tempfile.mkdtemp())
     try:
-        f = d / ("v" + posixpath.splitext(p)[1]); f.write_bytes(_short(dev, p, size)); v = cv2.VideoCapture(str(f)); best = None
+        f = d / ("v" + posixpath.splitext(p)[1]); f.write_bytes(_short(dev, p, size, want)); v = cv2.VideoCapture(str(f)); best = None
         try:
             for _ in range(30):                  # not a black one, when there is another
                 ok, im = v.read()
@@ -255,7 +255,9 @@ def _video(dev, p, size):
                 if light > 24: break
         finally: v.release()
     finally: shutil.rmtree(d, ignore_errors=True)
-    if best is None: raise Bad("missing")
+    if best is None:
+        if want < 4 << 20 and size > want: return _video(dev, p, size, 4 << 20)          # its first picture is a big one
+        raise Bad("missing")
     im = Image.fromarray(cv2.cvtColor(best[1], cv2.COLOR_BGR2RGB)); im.thumbnail((400, 400)); return im
 
 def thumb(h, rel, m, sharp):
