@@ -30,7 +30,16 @@ def log():
     keep = [l.strip() for l in q.stdout.splitlines() if any(w in l for w in ("Date:", "Event ID:", "Scan Type", "Scan Parameters", "Scan Resources", "Scan Time", "Old value", "New value"))]
     return {"log": keep, "err": q.stderr[:200], "ram": psutil.virtual_memory().percent, "discs": [[d.device, d.opts[:12], round(psutil.disk_usage(d.mountpoint).used / 1e9)] for d in psutil.disk_partitions()]}
 
+def usb():
+    """How adb and Windows see the phone (states and driver names, no serial numbers). Read only."""
+    import importlib.util, subprocess, psutil; f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server.py"); sp = importlib.util.spec_from_file_location("server_try", f); V = importlib.util.module_from_spec(sp); sp.loader.exec_module(V)
+    st = [l.split("\t")[-1] for l in (V.adb_ask("host:devices") or "none").splitlines()]
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", "Get-PnpDevice -PresentOnly | ? { $_.InstanceId -match 'VID_0E8D|VID_2A45|VID_18D1|VID_2717|VID_22B8|VID_2D95|VID_1782' -or $_.Class -in 'WPD','AndroidUsbDeviceClass' } | % { $_.Class+' | '+$_.FriendlyName+' | '+$_.Status+' | '+($_.InstanceId -replace '\\\\[^\\\\]*$','') }"], capture_output=True, text=True, timeout=60, creationflags=0x08000000)
+    ps = [[p.info["name"], p.info["nice"], (p.info["cmdline"] or [])[1:4]] for p in psutil.process_iter(["name", "nice", "cmdline"]) if (p.info["name"] or "").lower() in ("adb.exe", "scrcpy.exe")]
+    return {"adb": st, "win": r.stdout.splitlines(), "err": r.stderr[:300], "adbs": ps, "me": psutil.Process().nice()}
+
 def handle(h, method):
+    if "act=usb" in h.path: return h.send(json.dumps(usb(), default=str))
     if "act=log" in h.path: return h.send(json.dumps(log()))
     import psutil
     if "act=scan" in h.path: return h.send(json.dumps({"t": scan()}))
