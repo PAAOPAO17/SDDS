@@ -4,7 +4,7 @@ from pathlib import Path
 
 from paths import ROOT, DATA
 VAULT = "/sdcard/PhoneDeck"            # change this to move the vault
-ADB = os.environ.get("ADB", "adb")
+ADB = os.environ.get("ADB") or next((str(p) for p in (ROOT.parent / "platform-tools" / "adb.exe", ROOT / "platform-tools" / "adb.exe") if p.exists()), "adb")
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 CACHE = DATA / "cache"; CACHE.mkdir(exist_ok=True)
 TAGS = DATA / "tags.json"
