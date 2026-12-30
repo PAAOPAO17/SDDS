@@ -259,6 +259,14 @@ window.togglePhoneAudio=async()=>{const N=window.PhoneDeckNative;
   else{let s;try{s=await(await fetch("/api/audio/status")).json()}catch(e){return toast("PC not reachable")}
     if(!s.ok)return toast(s.error||"Audio capture unavailable");N.audioStart();toast("🔊 PC audio is playing on the phone")}
   document.dispatchEvent(new Event("phoneaudio"))};
+// ---- buttons light up while their function is on: phone audio, the voice changer, webcam, gestures, eye + hand control, keyboard lights, a locked PC, and Play / Pause while music plays
+if(location.pathname==="/"||location.pathname===MP){let on={},n=0;const hand=()=>{try{return!!JSON.parse(ls("pdHand")||"{}").on}catch(e){return false}};
+  const is=b=>{const a=b.action||{},t=a.target||a.name||"";return a.type==="audio"?phoneAudioOn():t==="/x/handcontrol"?hand():t==="media_key"?!!window.deckPlaying&&(a.args||{}).key==="playpause":!!on[String(t).replace("/x/","")]};
+  window.litKeys=()=>document.querySelectorAll(".key,.k").forEach(e=>{if(!e._b)return;const v=is(e._b);if(e.classList.contains("lit")!==v){e.classList.toggle("lit",v);e.setAttribute("aria-pressed",v)}});
+  const ask=async()=>{if(document.hidden||document.body&&document.body.classList.contains("ov"))return;try{const r=await fetch("/api/x/onstate");if(r.ok)on=await r.json()}catch(e){}litKeys()};
+  setInterval(()=>{if(!document.hidden)litKeys();if(++n%4===0)ask()},1000);addEventListener("DOMContentLoaded",()=>setTimeout(ask,300));document.addEventListener("visibilitychange",ask);document.addEventListener("phoneaudio",()=>setTimeout(litKeys,30));
+  const c=document.createElement("style");c.textContent=`.key.lit{box-shadow:inset 0 0 0 2px var(--accent),0 0 18px -4px var(--accent)!important}.key.lit .lb{color:var(--accent)!important;font-weight:700}.key.lit:not(.lk):before,.k.lit s:before{content:"";position:absolute;right:9px;top:9px;left:auto;bottom:auto;width:9px;height:9px;border-radius:50%;opacity:1;background:var(--accent)!important;box-shadow:0 0 9px var(--accent);z-index:2}
+.k.lit s{background:var(--t);color:var(--bg)}.k.lit s:before{right:8px;top:8px;width:7px;height:7px;background:var(--bg)!important;box-shadow:none}.k.lit>span{font-weight:650}`;document.head.append(c)}
 // phone audio comes back by itself after a lost link or a reopened app, until you turn it off. Two wired phones never fight over it: three quick losses and it waits for your tap
 if(window.PhoneDeckNative&&PhoneDeckNative.audioOn){let off=0,tries=0,up=0,mine;const N=PhoneDeckNative;setInterval(async()=>{
   if(window.togglePhoneAudio!==mine){const o=window.togglePhoneAudio;mine=window.togglePhoneAudio=async()=>{cache("phoneAudio",phoneAudioOn()?"0":"1");tries=0;return o()}}

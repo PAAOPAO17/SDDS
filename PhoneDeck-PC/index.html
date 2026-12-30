@@ -120,10 +120,10 @@ function render(){
     k.style.setProperty("--c",c);
     k.innerHTML=`<span class="pl"><span class="ic">${uiMode()==="glass"&&window.glyph&&glyph(b.icon)||b.icon||"⬛"}</span></span><span class="lb"></span>`;
     if(b.img){const im=document.createElement("img");im.className="ic-img";im.alt="";im.decoding="async";const pl=k.firstChild,old=pl.firstChild;   // image failed to load (PC busy / link not ready): retry once, then show the emoji again instead of a broken picture
-im.onerror=()=>{if(!im.r){im.r=1;setTimeout(()=>{im.src=b.img+"?r="+Date.now()},1500)}else if(im.parentNode)im.replaceWith(old)};im.src=b.img;pl.replaceChild(im,old)}k.querySelector(".lb").textContent=b.label.replace(/\//g,"/\u200b")+(b.action.type==="audio"&&phoneAudioOn()?" · on":"");
+im.onerror=()=>{if(!im.r){im.r=1;setTimeout(()=>{im.src=b.img+"?r="+Date.now()},1500)}else if(im.parentNode)im.replaceWith(old)};im.src=b.img;pl.replaceChild(im,old)}k.querySelector(".lb").textContent=b.label.replace(/\//g,"/\u200b");
     k.onclick=async()=>{if(b.lock&&!(await PD.auth(b.label)))return;if(b.action.type==="audio")return togglePhoneAudio();if(b.action.type==="open")return go(b.action.target);if(b.action.type==="pc")return go("/x/monitor?m=0");
       press(k,b)};
-    g.append(k)});
+    k._b=b;g.append(k)});window.litKeys&&litKeys();
   if(page==="Controls"&&window.PDVolume&&knob){const k=document.createElement("div");k.className="key kn";k.style.setProperty("--c","var(--accent)");g.prepend(k);kc=PDVolume.mount(k,{tile:true,onSwitch:()=>{vstyle("slider");render()}})}
 }
 addEventListener("resize",()=>cfg&&render());document.addEventListener("phoneaudio",()=>cfg&&render());document.addEventListener("pdsync",()=>poll());document.addEventListener("pdfeatures",()=>cfg&&render());document.addEventListener("pduimode",()=>cfg&&render());document.addEventListener("pdsettings",()=>cfg&&render());
@@ -134,7 +134,7 @@ const mc=c=>(c==="prev"&&window.pdSongs&&pdSongs.back(),fetch("/api/music/ctl",{
 document.querySelectorAll("[data-c]").forEach(b=>{b.innerHTML=ICON[b.dataset.c==="toggle"?"play":b.dataset.c];b.onclick=e=>{e.stopPropagation();mc(b.dataset.c)}});
 $("#mini").onclick=()=>go("/music");
 place();let mid="";
-async function mpoll(){try{const s=await(await fetch("/api/music/now")).json(),m=$("#mini");window.pdSongs&&pdSongs.see(s);
+async function mpoll(){try{const s=await(await fetch("/api/music/now")).json(),m=$("#mini");window.deckPlaying=!!(s.active&&s.playing);window.litKeys&&litKeys();window.pdSongs&&pdSongs.see(s);
   if(!s.active||s.error||!featureOn("music")){m.classList.remove("on");return}m.classList.add("on");
   $("#mti").textContent=s.title;$("#mar").textContent=s.artist;
   const tg=document.querySelector('[data-c=toggle]');if(tg._p!==s.playing){tg._p=s.playing;tg.innerHTML=s.playing?ICON.pause:ICON.play}
