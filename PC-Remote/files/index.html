@@ -139,10 +139,11 @@ select option{background:#141414}
 
 /* covers: locked, offline, first time */
 #gate{position:fixed;inset:0;background:var(--bg);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;padding:calc(var(--top) + 24px) 28px calc(var(--bot) + 40px);text-align:center}
+#hud{position:fixed;inset:0;width:100%;height:100%;z-index:60}#hudbg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#gate>:not(#hudbg){position:relative}
 #gate .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
 #gate h1{font-size:26px;font-weight:600;line-height:1.2}
 #gate p{color:var(--muted);max-width:320px}
-#logo{width:min(44vw,176px);margin-bottom:10px}.off #logo{display:none}#gate:not(.off) #gdots{display:none}
+#logo{width:min(44vw,176px);margin-bottom:10px}.off #logo{display:none}#gate:has(#hudbg) #logo{margin-bottom:min(120px,13vh)}#gate:not(.off) #gdots{display:none}
 #gdots{width:min(58vw,240px)}#gdots circle{fill:var(--s2)}#gdots circle.on{fill:var(--text)}.off #gdots circle.on{fill:var(--red)}
 .big{width:100%;max-width:380px;min-height:60px;border-radius:30px;background:var(--text);color:#000;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px}
 .big:active{background:#cfcfcb}
@@ -223,6 +224,7 @@ select option{background:#141414}
         <label class="li" id="lkrow" hidden><div>Lock PC uses<small id="lkhelp"></small></div><select id="lkkind" aria-label="Lock PC uses"><option value="deck">PhoneDeck lock</option><option value="win">Windows lock</option></select></label>
         <button class="li" id="beat" hidden><div>Sync the speakers by ear<small id="beatt">Plays a beat on both phones</small></div><svg class="i"><use href="#i-spk"/></svg></button>
         <div id="ear" hidden><p>You hear each beat twice when the phones are apart. Slide until it sounds like one beat.</p><input type="range" id="earr" min="-300" max="300" step="5" aria-label="Timing of this phone"><div class="er"><button class="rb" data-t="-5" aria-label="A little earlier">−</button><span id="earv" role="status"></span><button class="rb" data-t="5" aria-label="A little later">+</button></div><button class="big" id="eard">Done</button></div>
+        <button class="li" id="hudsw" role="switch" aria-checked="true"><div>Opening animation<small>When the app opens and after you unlock it</small></div><span class="sw"></span></button>
         <button class="li" id="leave"><div>Lock the app<small>It locks by itself after 12 hours</small></div><svg class="i"><use href="#i-lock"/></svg></button>
       </div>
     </section>
@@ -269,6 +271,7 @@ select option{background:#141414}
 </defs></svg>
 
 <script src="/speaker.js"></script>
+<script src="/hud.js"></script>
 <script>
 const $ = id => document.getElementById(id), all = (s, r = document) => [...r.querySelectorAll(s)];
 const enc = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -335,13 +338,14 @@ const S = {online: null, enrolled: true, unlocked: false, deck: false, helper: t
 let shown = null, misses = 0;
 const known = v => { if (v !== undefined) { misses = 0; store.set("registered", v ? "1" : ""); if (shown === "locked") $("reg").hidden = !!v; } return store.get("registered", "") === "1"; };   // this phone is registered: no need to offer it again
 function gate(k) {   // "" = the app itself; locked | enroll | offline = a full-screen cover
-  shown = k; const G = $("gate"); G.hidden = !k; if (!k) return;
+  const was = shown; shown = k; const G = $("gate"); G.hidden = !k; if (!k) { if (was === null) HUD.start(); return void window.HUB?.back(); } window.HUB?.hide();
   G.classList.toggle("off", k === "offline");
   if (k === "offline") drawDots($("gdots"), OFFLINE);
   $("gh").textContent = {locked: "Master Control", enroll: "Register this phone", offline: "PC offline"}[k];
   $("gp").textContent = {locked: secure ? "Your fingerprint opens it." : "Fingerprints only work on the https:// link. Find it on your PC at localhost:8765/setup.", enroll: "Enter the setup PIN, not your phone's PIN. On your PC, open localhost:8765/setup and click Show PIN.",
     offline: "Check that your PC is on and signed in, and that Tailscale is on, on this phone."}[k];
   $("enroll").hidden = k !== "enroll"; $("ecancel").hidden = !S.enrolled; $("unlock").hidden = k !== "locked"; $("reg").hidden = k !== "locked" || known(); $("ts").hidden = k !== "offline";
+  if (k !== "locked") { $("hudbg")?.remove(); $("logo").style.opacity = ""; } else if (was !== k) HUD.open();
 }
 let fails = 0;
 async function ping() {
@@ -376,11 +380,12 @@ function paint() {
 }
 $("unlock").onclick = attempt(async () => {
   try { await biometric(); } catch (e) { if (e === "enroll" || e.name === "Error" || (e.name === "NotAllowedError" && ++misses > 1)) known(false); throw e; }      // it may have been removed on the PC: offer it again
-  known(true); S.unlocked = true; gate(""); enter(); ping(); });
+  known(true); S.unlocked = true; gate(""); enter(); HUD.enter(); ping(); });
 $("enroll").onsubmit = e => { e.preventDefault(); attempt(enroll)(); };
 let manual = false;
 $("reg").onclick = () => { manual = true; gate("enroll"); $("pin").focus(); };
 $("ecancel").onclick = () => { manual = false; gate(S.unlocked ? "" : "locked"); };
+$("hudsw").setAttribute("aria-checked", HUD.get()); $("hudsw").onclick = () => { const v = !HUD.get(); $("hudsw").setAttribute("aria-checked", v); HUD.set(v); };
 $("files").onclick = () => { location.href = "/drive"; };
 $("leave").onclick = attempt(async () => { check(await post("/api/deck/lock"), "Couldn't lock"); S.unlocked = false; stopPic(); window.Speaker && Speaker.stop(); gate("locked"); });
 $("ts").onclick = () => {
@@ -520,13 +525,13 @@ $("clear").onclick = attempt(async () => { check(await post("/api/message/clear"
 // ---- deck: PhoneDeck's own buttons
 let deckSig = "", cfg = null, off = {}, page = store.get("page", "");
 async function loadDeck() {
-  if (tab !== "deck" || document.hidden || !S.unlocked) return;
+  if ((tab !== "deck" && !window.HUB?.on) || document.hidden || !S.unlocked) return;
   const say = (t, b) => { $("pages").innerHTML = $("grid").innerHTML = ""; deckSig = ""; $("dempty").hidden = false; $("dempty").innerHTML = `<b style="color:var(--text)">${t}</b><span>${b}</span>`; };
   if (!S.deck) return say("PhoneDeck isn't running", "Open it on your PC. Your buttons show up here by themselves.");
   try {
     const [c, f] = await Promise.all(["/api/config", "/api/features"].map(u => fetch(u).then(r => r.json())));
     const sig = JSON.stringify([c, f]); if (sig === deckSig) return; deckSig = sig; cfg = c; off = {};
-    (f.features || []).forEach(x => { if (x.on === false) off[x.id] = 1; }); drawDeck();
+    (f.features || []).forEach(x => { if (x.on === false) off[x.id] = 1; }); drawDeck(); window.HUB?.deck();
   } catch { if (!deckSig) say("Couldn't load your buttons", "Trying again…"); }
 }
 const PATHF = {"/music": "music", "/files": "files", "/tv": "tv", "/idle": "idle"};
@@ -655,5 +660,6 @@ let first = location.hash.slice(1); try { first = first || sessionStorage.getIte
 show(first || "home"); paintVol(); pushState(); ping();
 setInterval(ping, 4000); setInterval(song, 3000); setInterval(stats, 5000); setInterval(loadDeck, 6000);
 </script>
+<script src="/hub.js"></script>
 </body>
 </html>

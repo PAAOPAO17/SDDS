@@ -21,26 +21,31 @@ h1{font-size:18px;font-weight:600;margin:0;flex:1;min-width:0;overflow:hidden;te
 #find{padding:0 16px 10px;flex:none}
 #q{width:100%;height:48px;border:1px solid transparent;border-radius:24px;background:var(--s1);padding:0 20px;outline:none;user-select:text;-webkit-user-select:text}#q:focus{border-color:var(--text)}::placeholder{color:var(--muted)}
 #q::-webkit-search-cancel-button{filter:invert(1)}
-.row{display:flex;gap:8px;padding:0 16px 10px;overflow-x:auto;scrollbar-width:none;flex:none}
-.chip{height:44px;padding:0 16px;border-radius:22px;background:var(--s1);white-space:nowrap;font-size:14px;font-weight:500;flex:none}.chip:active{background:var(--s3)}
-#sub{display:flex;align-items:center;justify-content:space-between;padding:0 8px 4px 20px;color:var(--muted);font-size:14px;flex:none;min-height:44px}
-#sub select{background:none;border:0;height:44px;padding:0 8px;color:var(--muted)}option{background:#141414;color:var(--text)}
+#home{padding:0 8px}
+.disks{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.disk{background:var(--s1);border-radius:var(--r);padding:16px;text-align:left;min-width:0}.disk:active{background:var(--s2)}.disk b,.disk small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.disk b{font-weight:600}.disk small{color:var(--muted);font-size:13px}.disk i{display:block;height:4px;border-radius:2px;background:var(--s3);margin-top:12px;overflow:hidden}.disk i::after{content:"";display:block;height:100%;width:var(--u);background:var(--text)}.disk.full i::after{background:var(--red)}
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.cat{height:84px;background:var(--s1);border-radius:var(--r);display:grid;place-content:center;justify-items:center;gap:7px;font-size:14px;font-weight:500}.cat:active{background:var(--s2)}
+.chip{height:44px;padding:0 18px;border-radius:22px;background:var(--s1);white-space:nowrap;font-size:14px;font-weight:500}.chip:active{background:var(--s3)}
+#sub{display:flex;align-items:center;justify-content:space-between;padding:0 0 2px 8px;color:var(--muted);font-size:14px;min-height:48px}
+#info{flex:1}#tidy{color:var(--text);padding:12px 10px;text-decoration:none}#sub select{background:none;border:0;height:44px;padding:0 6px;color:var(--muted)}option{background:#141414;color:var(--text)}
 main{flex:1;min-height:0;overflow-y:auto;padding:0 8px calc(var(--bot) + 24px);scrollbar-width:none}
-body.sel main{padding-bottom:calc(var(--bot) + 100px)}
-.it{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:6px 0 6px 12px;border-radius:18px;text-align:left;position:relative;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 68px}
-.it:active{background:var(--s1)}.it[aria-selected=true]{background:var(--s2)}
-.th{width:48px;height:48px;border-radius:12px;background:var(--s2);display:grid;place-items:center;overflow:hidden;flex:none;font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.02em}
-.th.f{background:var(--text);color:#000}.th img{width:100%;height:100%;object-fit:cover}
-[aria-selected=true] .th{background:var(--red);color:#000}[aria-selected=true] .th img{display:none}
-.nm{flex:1;min-width:0}.nm b,.nm small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nm b{font-weight:500}.nm small{color:var(--muted);font-size:13px}
-#list.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:4px;padding:0 8px}
-.g .it{flex-direction:column;align-items:stretch;gap:0;padding:0;min-height:0;border-radius:14px;overflow:hidden;contain-intrinsic-size:auto 150px}.g .th{width:100%;height:auto;aspect-ratio:1;border-radius:14px;font-size:14px}.g .nm{padding:6px 6px 8px}.g .nm b{font-size:13px}.g .nm small,.g .it>.ib{display:none}
+body.sel main{padding-bottom:calc(var(--bot) + 100px)}body.sel #home{display:none}
+.it{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:6px 0 6px 8px;border-radius:18px;text-align:left;position:relative;cursor:pointer}
+.it:active{background:var(--s1)}.it[aria-selected=true]{background:var(--s2)}.it>.ib{color:var(--muted)}
+.th{width:60px;height:60px;border-radius:14px;background:var(--s1);display:grid;place-items:center;overflow:hidden;flex:none;position:relative;color:var(--muted)}.th>*{grid-area:1/1}
+.th.f{color:var(--text)}.th small{font-size:10px;font-weight:600;letter-spacing:.04em;align-self:end;margin-bottom:7px}.th small+svg,.th svg:has(+small){width:22px;height:22px;margin-bottom:12px}
+.th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:in .18s}@keyframes in{from{opacity:0}}
+.th.v::after{content:"";position:absolute;right:5px;bottom:5px;width:20px;height:20px;border-radius:10px;background:#000b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M8 6.2v7.6l6-3.8z' fill='white'/%3E%3C/svg%3E")}
+.ck{display:none!important;position:absolute;z-index:2;inset:0;margin:auto}[aria-selected=true] .ck{display:block!important;color:#000}[aria-selected=true] .th{background:var(--red)}[aria-selected=true] .th>:not(.ck){visibility:hidden}[aria-selected=true] .th::after{display:none}
+.nm{flex:1;min-width:0}.nm b,.nm small{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.nm b{font-weight:500;line-height:1.28;-webkit-line-clamp:2}.nm small{color:var(--muted);font-size:13px;-webkit-line-clamp:1}
+#list.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:3px}
+.g .it{display:block;padding:0;min-height:0;border-radius:10px;background:none}.g .th{width:100%;height:auto;aspect-ratio:1;border-radius:10px}.g .nm{padding:6px 4px 10px}.g .nm b{font-size:13px}.g .nm small,.g .it>.ib,.g .it.pic .nm{display:none}.g .th small{margin-bottom:26%}
+.g .it[aria-selected=true] .th>img{visibility:visible;opacity:.5}.g .it[aria-selected=true] .th{background:#000;box-shadow:0 0 0 3px var(--red) inset}.g .it .ck{inset:8px 8px auto auto;width:26px;height:26px;border-radius:13px;background:var(--red);padding:3px}.g h2{grid-column:1/-1;font-size:15px;font-weight:600;margin:0;padding:18px 8px 8px}.g h2:first-child{padding-top:4px}
 .msg{display:grid;gap:14px;justify-items:center;text-align:center;color:var(--muted);max-width:300px;margin:18vh auto 0}.msg b{color:var(--text)}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(var(--bot) + 16px);background:linear-gradient(transparent,#000 24%);display:flex;justify-content:center;z-index:5}
 .big{width:100%;max-width:560px;min-height:58px;border-radius:29px;background:var(--text);color:#000;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 20px;text-decoration:none}.big:active{background:#cfcfcb}
-#ov{position:fixed;inset:0;background:#000;z-index:10;display:flex;flex-direction:column;padding-top:var(--top)}
-#ovb{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;padding:0 0 8px;touch-action:pan-y pinch-zoom}#ovb img,#ovb video{max-width:100%;max-height:100%;min-width:0;min-height:0}#ovb audio{width:calc(100% - 32px);max-width:560px}
-#ovd{padding:8px 16px calc(var(--bot) + 16px);display:grid;justify-items:center;gap:10px}#ovi{color:var(--muted);font-size:13px;text-align:center;overflow-wrap:anywhere}
+#ov{position:fixed;inset:0;background:#000;z-index:10;display:flex;flex-direction:column;padding-top:var(--top)}#ov header{height:64px}#ovn{flex:1;min-width:0}#ovn h1{font-size:16px}#ovi{display:block;color:var(--muted);font-size:13px}
+#ovb{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;padding-bottom:var(--bot);touch-action:pan-y pinch-zoom;position:relative}#ovb>*{grid-area:1/1}#ovb img,#ovb video{max-width:100%;max-height:100%;min-width:0;min-height:0}#ovb img.pre{width:100%;height:100%;object-fit:contain;filter:blur(6px)}#ovb audio{width:calc(100% - 32px);max-width:560px}
+#wait{position:absolute;left:50%;bottom:calc(var(--bot) + 88px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#000c;border-radius:22px;padding:10px 18px;font-size:14px;width:max-content;max-width:calc(100% - 32px);z-index:2;pointer-events:none}#wait::before{content:"";width:16px;height:16px;border-radius:8px;border:2px solid var(--s3);border-top-color:var(--text);animation:sp .8s linear infinite;flex:none}@keyframes sp{to{transform:rotate(1turn)}}
 #toast{position:fixed;left:50%;bottom:calc(var(--bot) + 92px);transform:translateX(-50%);z-index:50;background:var(--text);color:#000;border-radius:22px;padding:11px 20px;font-weight:500;font-size:15px;width:max-content;max-width:min(calc(100vw - 32px),420px);text-align:center}
 </style>
 </head>
@@ -48,12 +53,12 @@ body.sel main{padding-bottom:calc(var(--bot) + 100px)}
 <div id="app">
   <header><button class="ib" id="back" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button><h1 id="title">Phone files</h1><button class="ib" id="all" aria-label="Select everything" hidden><svg class="i"><use href="#i-all"/></svg></button><button class="ib" id="look" aria-label="Show as a grid"><svg class="i"><use id="looki" href="#i-grid"/></svg></button></header>
   <div id="find"><input id="q" type="search" placeholder="Search this phone" aria-label="Search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>
-  <div class="row" id="short"></div>
-  <div id="sub"><span id="info" role="status"></span><select id="sort" aria-label="Sort by"><option value="name">Name</option><option value="new">Newest</option><option value="big">Largest</option></select></div>
-  <main><div id="list" role="listbox" aria-multiselectable="true" aria-label="Files"></div><div class="msg" id="msg" hidden></div></main>
+  <main><div id="home" hidden><div class="disks" id="disks"></div><div class="cats" id="cats"></div></div>
+    <div id="sub"><span id="info" role="status"></span><a id="tidy" href="/files?old" hidden>Tidy up</a><select id="sort" aria-label="Sort by"><option value="new">Newest</option><option value="name">Name</option><option value="big">Largest</option></select></div>
+    <div id="list" role="listbox" aria-multiselectable="true" aria-label="Files"></div><div id="more"></div><div class="msg" id="msg" hidden></div></main>
 </div>
 <div id="bar" hidden><button class="big" id="get"><svg class="i"><use href="#i-down"/></svg><span id="gett"></span></button></div>
-<div id="ov" role="dialog" aria-label="Preview" hidden><header><button class="ib" id="ovx" aria-label="Close"><svg class="i"><use href="#i-back"/></svg></button><h1 id="ovt"></h1></header><div id="ovb"></div><div id="ovd"><span id="ovi"></span><button class="big" id="ovg"><svg class="i"><use href="#i-down"/></svg>Download</button></div></div>
+<div id="ov" role="dialog" aria-label="Preview" hidden><header><button class="ib" id="ovx" aria-label="Close"><svg class="i"><use href="#i-back"/></svg></button><div id="ovn"><h1 id="ovt"></h1><span id="ovi"></span></div><button class="ib" id="ovg" aria-label="Download"><svg class="i"><use href="#i-down"/></svg></button></header><div id="ovb"></div></div>
 <div id="toast" role="status" hidden></div>
 <svg hidden><defs>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></symbol>
@@ -62,75 +67,112 @@ body.sel main{padding-bottom:calc(var(--bot) + 100px)}
 <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
 <symbol id="i-all" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.8-5"/></symbol>
 <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4.5l2 2.5H19A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z"/></symbol>
+<symbol id="i-photo" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.8" r="1.6"/><path d="M4 17l4.5-4 3.5 3 3.5-4 5 5"/></symbol>
+<symbol id="i-video" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M10.2 9v6l5-3z"/></symbol>
+<symbol id="i-shot" viewBox="0 0 24 24"><path d="M4 8.500V6a2 2 0 0 1 2-2h2.500M15.5 4H18a2 2 0 0 1 2 2v2.500M20 15.500V18a2 2 0 0 1-2 2h-2.500M8.5 20H6a2 2 0 0 1-2-2v-2.5"/></symbol>
+<symbol id="i-song" viewBox="0 0 24 24"><path d="M9 17.500V6l10.5-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17" cy="15.5" r="2.5"/></symbol>
+<symbol id="i-deck" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7.5 9.500h.01M12 9.500h.01M16.5 9.500h.01M7.5 14.500h.01M12 14.500h.01M16.5 14.500h.01"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 20.500V3.500h8l4.5 4.500v12.500zM14 3.500V8h4.5"/></symbol>
 <symbol id="i-ok" viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></symbol>
 </defs></svg>
 <script>
 const $ = id => document.getElementById(id), enc = encodeURIComponent, api = "/api/x/drive?act=";
 const store = {get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }};
 const PHOTO = /\.(jpe?g|png|gif|webp|bmp)$/i, VIDEO = /\.(mp4|webm|m4v|mov|3gp)$/i, SOUND = /\.(mp3|m4a|wav|ogg|opus|flac|aac)$/i;
-const SHORT = [["Photos", "DCIM"], ["Screenshots", "Pictures/Screenshots"], ["Downloads", "Download"], ["Videos", "Movies"], ["Music", "Music"], ["Documents", "Documents"], ["Deck files", "PhoneDeck"]];
-let path = "", items = [], shown = [], sel = new Set(), finding = "", turn = 0, cur = null, grid = store.get("driveGrid", "0") === "1";
-$("sort").value = store.get("driveSort", "name");
+const CATS = [["Photos", "!photo", "photo"], ["Videos", "!video", "video"], ["Screenshots", "Pictures/Screenshots", "shot"], ["Downloads", "Download", "down"], ["Music", "Music", "song"], ["Deck files", "PhoneDeck", "deck"]];
+let path = "", items = [], shown = [], sel = new Set(), finding = "", turn = 0, cur = null, grid = false, pics = false, drawn = "", at = 0;
+$("sort").value = store.get("driveSort2", "new");
 
 const NAME = () => (store.get("phone", "") || "Phone") + " files";
-const full = n => (path ? path + "/" : "") + n;
+const all = () => path[0] === "!", TITLE = {"!photo": "Photos", "!video": "Videos", "@sd": "SD card", PhoneDeck: "Deck files"};
+const full = n => (path && !all() ? path + "/" : "") + n, title = () => path ? TITLE[path] || path.split("/").pop() : NAME();
 const size = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(b < 1e7 ? 1 : 0) + " MB" : b ? Math.max(1, Math.round(b / 1e3)) + " KB" : "0 KB";
 const day = t => new Date(t * 1000).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"});
 const many = n => n === 1 ? "1 item" : n + " items";
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 const icon = n => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), u = document.createElementNS("http://www.w3.org/2000/svg", "use"); s.setAttribute("class", "i"); u.setAttribute("href", "#i-" + n); s.append(u); return s; };
 function toast(t) { const e = $("toast"); e.textContent = t; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => e.hidden = true, 3500); }
+const seen = new Map(); try { const t = sessionStorage.getItem("driveTop"); if (t) seen.set("|", JSON.parse(t)); } catch {}       // a folder opened before shows at once, and is checked again
 const WHY = {unplugged: ["The phone isn't connected", "Plug it into your PC with its USB cable and keep it switched on."], unauthorized: ["The phone is asking for permission", "Unlock it and tap Allow USB debugging."], missing: ["This isn't here anymore", "It was moved or deleted."], slow: ["The phone is slow to answer", "Try again in a moment."]};
 function message(a, b, again) { $("list").textContent = ""; const m = $("msg"); m.textContent = ""; m.append(el("b", "", a)); if (b) m.append(el("span", "", b)); if (again) { const r = el("button", "chip", "Try again"); r.onclick = () => load(); m.append(r); } m.hidden = false; }
 
 async function load() {
-  const me = ++turn, p = decodeURIComponent(location.hash.slice(1)), same = p === path && !finding;
-  path = p; stop(); $("title").textContent = path ? path.split("/").pop() : NAME(); $("q").placeholder = path ? "Search in this folder" : "Search this phone"; $("short").hidden = !!path || !!finding;
-  if (!same || !items.length) { $("list").textContent = ""; $("msg").hidden = true; $("info").textContent = finding ? "Searching…" : "Loading…"; }
+  const me = ++turn, p = decodeURIComponent(location.hash.slice(1)), same = p === path && !finding && items.length, key = p + "|" + finding;
+  path = p; stop(); $("title").textContent = title(); $("q").placeholder = path && !all() ? "Search in this folder" : "Search everything"; $("home").hidden = !!path || !!finding; $("tidy").hidden = path !== "PhoneDeck" || !!finding;
+  const old = seen.get(key); if (!same) { document.querySelector("main").scrollTop = 0; if (old) show(old); else { items = shown = []; drawn = ""; $("list").textContent = ""; $("msg").hidden = true; $("info").textContent = finding ? "Searching…" : "Loading…"; } }
   let j;
-  try { const r = await fetch(api + (finding ? "find&q=" + enc(finding) : "list") + "&path=" + enc(p)); j = await r.json(); } catch { j = {error: "pc"}; }
+  try { const r = await fetch(api + (finding ? "find&q=" + enc(finding) + "&path=" + enc(all() ? "" : p) : all() ? "media&kind=" + p.slice(1) : "list&path=" + enc(p))); if (r.status === 401) return void location.replace("/"); j = await r.json(); } catch { j = {error: "pc"}; }
   if (me !== turn) return;
-  if (j.error) { items = shown = []; $("info").textContent = ""; const w = WHY[j.error] || (/turned off/.test(j.error) ? ["This is switched off", "Turn it on in PhoneDeck's settings."] : ["Your PC didn't answer", "Check that it's on and PhoneDeck is running."]); return message(w[0], w[1], true); }
+  if (j.error) { items = shown = []; drawn = ""; seen.delete(key); $("info").textContent = ""; $("home").hidden = true; const w = WHY[j.error] || (/turned off/.test(j.error) ? ["This is switched off", "Turn it on in PhoneDeck's settings."] : ["Your PC didn't answer", "Check that it's on and PhoneDeck is running."]); return message(w[0], w[1], true); }
   if (j.phone && j.phone !== store.get("phone", "")) { store.set("phone", j.phone); count(); }
-  items = j.items; $("info").textContent = finding ? (items.length > 299 ? "First 300 results" : items.length + (items.length === 1 ? " result" : " results")) : !path && j.total ? size(j.free) + " free of " + size(j.total) : many(items.length);
-  draw(); if (!same) document.querySelector("main").scrollTop = 0;
+  if (seen.size > 40) seen.delete(seen.keys().next().value); seen.set(key, j); if (key === "|") try { sessionStorage.setItem("driveTop", JSON.stringify(j)); } catch {}
+  if (!sel.size) show(j);
 }
+function show(j) {
+  const sig = path + "|" + finding + JSON.stringify(j); if (sig === drawn) return; drawn = sig;
+  items = finding && all() ? j.items.filter(i => !i.d && (path === "!photo" ? PHOTO : VIDEO).test(i.n)) : j.items; if (j.total) disks(j);
+  $("info").textContent = finding ? (j.items.length > 299 ? "First 300 results" : items.length + (items.length === 1 ? " result" : " results")) : j.all > items.length ? "Newest " + items.length + " of " + j.all : path ? many(items.length) : "Folders";
+  draw();
+}
+function disks(j) {
+  $("disks").replaceChildren(...[[store.get("phone", "") || "Phone", j, () => $("sub").scrollIntoView({behavior: "smooth"})], j.sd && ["SD card", j.sd, () => go("@sd")]].filter(Boolean).map(([n, d, f]) => {
+    const b = el("button", "disk"), u = d.total ? 1 - d.free / d.total : 0; b.append(el("b", "", n), el("small", "", size(d.free) + " free of " + size(d.total)), el("i")); b.style.setProperty("--u", u * 100 + "%"); b.classList.toggle("full", u > .93); b.onclick = f; return b; }));
+}
+CATS.forEach(([t, p, i]) => { const b = el("button", "cat"); b.append(icon(i), el("span", "", t)); b.onclick = () => go(p); $("cats").append(b); });
+
+// ---- the pictures: only what is on the screen, the newest seen first, six at a time
+let want = [], busy = 0;
+const eye = new IntersectionObserver(l => { for (const x of l) { const t = x.target; if (x.isIntersecting) { if (!t.got && !want.includes(t)) want.push(t); } else want = want.filter(w => w !== t); } feed(); }, {root: document.querySelector("main"), rootMargin: "350px 0px"});
+function feed() {
+  while (busy < 6 && want.length) { const t = want.pop(), i = t.i; if (!t.isConnected) continue; t.got = true; eye.unobserve(t); fetchPic(t, i, false); }
+}
+function fetchPic(t, i, sharp) {
+  busy++; const m = new Image(), done = ok => { busy--; if (ok) { const o = t.querySelector("img"); if (o) { m.style.animation = "none"; o.replaceWith(m); } else t.append(m); if (!sharp && grid && m.naturalWidth < 240 && m.naturalHeight < 240) { t.sharp = true; soon.push([t, i]); } } feed(); if (!busy && !want.length) refine(); };
+  m.alt = ""; m.onload = () => done(true); m.onerror = () => done(false); m.src = pic(i, sharp);
+}
+let soon = []; function refine() { while (busy < 2 && soon.length) { const [t, i] = soon.shift(); if (t.isConnected) fetchPic(t, i, true); } }        // the tiny ones that were inside the photos: a better one after the rest is there
+const pic = (i, sharp) => `${api}thumb&path=${enc(full(i.n))}&m=${i.t}-${i.s}${sharp ? "&sharp=1" : ""}`;
+
+const az = new Intl.Collator(undefined, {numeric: true, sensitivity: "base"}), isPic = i => !i.d && (PHOTO.test(i.n) || VIDEO.test(i.n));
+const month = t => new Date(t * 1000).toLocaleDateString(undefined, {month: "long", year: "numeric"});
 function draw() {
-  const by = $("sort").value, L = $("list"); L.textContent = ""; L.className = grid ? "g" : ""; $("looki").setAttribute("href", grid ? "#i-list" : "#i-grid"); $("look").setAttribute("aria-label", grid ? "Show as a list" : "Show as a grid");
+  const by = $("sort").value, L = $("list"); eye.disconnect(); want = []; soon = []; L.textContent = ""; at = 0; end.unobserve($("more"));
+  pics = items.length > 0 && items.filter(isPic).length > items.length * .6 && !finding; grid = store.get(pics ? "driveGridP" : "driveGridF", pics ? "1" : "0") === "1";
+  L.className = grid ? "g" : ""; $("looki").setAttribute("href", grid ? "#i-list" : "#i-grid"); $("look").setAttribute("aria-label", grid ? "Show as a list" : "Show as a grid");
   if (!items.length) return message(finding ? "Nothing found" : "This folder is empty", finding ? "Try another part of the name." : "");
   $("msg").hidden = true;
-  const az = new Intl.Collator(undefined, {numeric: true, sensitivity: "base"});
-  shown = [...items].sort((a, b) => b.d - a.d || (by === "new" ? b.t - a.t : by === "big" ? b.s - a.s : 0) || az.compare(a.n, b.n));
-  const f = document.createDocumentFragment();
-  for (const i of shown) {
-    const e = el("div", "it"), th = el("div", i.d ? "th f" : "th"), nm = el("div", "nm"), name = i.n.split("/").pop(), where = i.n.includes("/") ? i.n.slice(0, i.n.lastIndexOf("/")) : "";
-    e.setAttribute("role", "option"); e.tabIndex = 0; e.i = i;
-    const plain = () => i.d ? icon("folder") : document.createTextNode((name.includes(".") ? name.split(".").pop().slice(0, 4) : "file").toUpperCase());
-    if (PHOTO.test(name)) { const m = new Image(); m.loading = "lazy"; m.alt = ""; m.onerror = () => m.replaceWith(plain()); m.src = `${api}thumb&path=${enc(full(i.n))}&m=${i.t}-${i.s}`; th.append(m); } else th.append(plain());
-    nm.append(el("b", "", name), el("small", "", [where, i.d ? "" : size(i.s), day(i.t)].filter(Boolean).join(" · ")));
-    e.append(th, nm);
-    const g = el("button", "ib"); g.setAttribute("aria-label", "Download " + name); g.append(icon("down")); g.onclick = v => { v.stopPropagation(); sel.size ? pick(e) : save([i]); }; e.append(g);
-    e.onclick = () => { if (e.held) return void (e.held = false); sel.size ? pick(e) : i.d ? go(full(i.n)) : view(i); };
-    e.onkeydown = v => { if (v.target !== e) return; if (v.key === "Enter") e.click(); if (v.key === " ") { v.preventDefault(); pick(e); } };
-    e.onpointerdown = v => { e.held = false; const x = v.clientX, y = v.clientY; const off = () => { clearTimeout(e.w); removeEventListener("pointermove", mv); removeEventListener("pointerup", off); removeEventListener("pointercancel", off); }, mv = m => { if (Math.hypot(m.clientX - x, m.clientY - y) > 10) off(); };
-      clearTimeout(e.w); e.w = setTimeout(() => { e.held = true; try { navigator.vibrate && navigator.vibrate(15); } catch {} pick(e); }, 450); addEventListener("pointermove", mv); addEventListener("pointerup", off); addEventListener("pointercancel", off); };
-    e.oncontextmenu = v => v.preventDefault();
-    f.append(e);
-  }
-  L.append(f);
+  shown = [...items].sort((a, b) => b.d - a.d || (a.d && b.d && !finding ? 0 : by === "new" ? b.t - a.t : by === "big" ? b.s - a.s : 0) || az.compare(a.n, b.n));
+  more(); end.observe($("more"));
+}
+const end = new IntersectionObserver(l => { if (l.some(x => x.isIntersecting) && at < shown.length) { more(); end.unobserve($("more")); end.observe($("more")); } }, {root: document.querySelector("main"), rootMargin: "900px 0px"});      // long folders grow while scrolling
+function more() { const f = document.createDocumentFragment(), heads = all() && grid && $("sort").value === "new", from = at; for (; at < Math.min(shown.length, from + 90); at++) { const i = shown[at]; if (heads && (!at || month(shown[at - 1].t) !== month(i.t))) f.append(el("h2", "", month(i.t))); f.append(row(i)); } $("list").append(f); }
+function row(i) {
+  const name = i.n.split("/").pop(), where = i.n.includes("/") ? i.n.slice(0, i.n.lastIndexOf("/")).replace(/^@sd/, "SD card") : "", e = el("div", "it" + (isPic(i) ? " pic" : "")), th = el("div", "th" + (i.d ? " f" : VIDEO.test(name) ? " v" : "")), nm = el("div", "nm"), ck = icon("ok"); ck.classList.add("ck");
+  e.setAttribute("role", "option"); e.tabIndex = 0; e.i = th.i = i; e.setAttribute("aria-label", name); e.setAttribute("aria-selected", sel.has(i));
+  th.append(icon(i.d ? "folder" : PHOTO.test(name) || /\.heic$/i.test(name) ? "photo" : VIDEO.test(name) || /\.mkv$/i.test(name) ? "video" : SOUND.test(name) ? "song" : "doc")); if (!i.d && !isPic(i) && name.includes(".")) th.append(el("small", "", name.split(".").pop().slice(0, 4).toUpperCase())); th.append(ck);
+  if (isPic(i) || /\.mkv$/i.test(name)) eye.observe(th);
+  nm.append(el("b", "", name), el("small", "", [i.d ? "" : size(i.s), i.d && !finding ? "" : day(i.t), where].filter(Boolean).join(" · "))); if (!nm.lastChild.textContent) nm.lastChild.remove();
+  e.append(th, nm);
+  if (!i.d) { const g = el("button", "ib"); g.setAttribute("aria-label", "Download " + name); g.append(icon("down")); g.onclick = v => { v.stopPropagation(); sel.size ? pick(e) : save([i]); }; e.append(g); }
+  e.onclick = () => { if (e.held) return void (e.held = false); sel.size ? pick(e) : i.d ? go(full(i.n)) : view(i); };
+  e.onkeydown = v => { if (v.target !== e) return; if (v.key === "Enter") e.click(); if (v.key === " ") { v.preventDefault(); pick(e); } };
+  e.onpointerdown = v => { e.held = false; const x = v.clientX, y = v.clientY; const off = () => { clearTimeout(e.w); removeEventListener("pointermove", mv); removeEventListener("pointerup", off); removeEventListener("pointercancel", off); }, mv = m => { if (Math.hypot(m.clientX - x, m.clientY - y) > 10) off(); };
+    clearTimeout(e.w); e.w = setTimeout(() => { e.held = true; try { navigator.vibrate && navigator.vibrate(15); } catch {} pick(e); }, 450); addEventListener("pointermove", mv); addEventListener("pointerup", off); addEventListener("pointercancel", off); };
+  e.oncontextmenu = v => v.preventDefault();
+  return e;
 }
 function go(p) { finding = ""; $("q").value = ""; if (decodeURIComponent(location.hash.slice(1)) === p) load(); else location.hash = enc(p).replace(/%2F/g, "/"); }
 
 // ---- choosing several
 function pick(e) { const on = !sel.has(e.i); on ? sel.add(e.i) : sel.delete(e.i); mark(e, on); count(); }
-function mark(e, on) { e.setAttribute("aria-selected", on); const t = e.firstChild; t.querySelector("svg.ok")?.remove(); if (on) { const k = icon("ok"); k.classList.add("ok"); [...t.childNodes].forEach(n => { if (n.nodeType === 3) { t.x = n.data; n.data = ""; } else n.style.display = "none"; }); t.append(k); } else { [...t.childNodes].forEach(n => { if (n.nodeType === 3) n.data = t.x || n.data; else n.style.display = ""; }); } }
+function mark(e, on) { e.setAttribute("aria-selected", on); }
 function count() {
   const n = sel.size; document.body.classList.toggle("sel", !!n); $("bar").hidden = $("all").hidden = !n; $("look").hidden = !!n;
-  $("title").textContent = n ? n + " selected" : path ? path.split("/").pop() : NAME();
+  $("title").textContent = n ? n + " selected" : title();
   const l = [...sel]; $("gett").textContent = "Download" + (l.some(i => i.d) ? "" : " " + size(l.reduce((a, i) => a + i.s, 0)));
 }
 function stop() { document.querySelectorAll('[aria-selected="true"]').forEach(e => mark(e, false)); sel.clear(); count(); }
-$("all").onclick = () => { const every = sel.size === shown.length; document.querySelectorAll(".it").forEach(e => { if (sel.has(e.i) === every) { every ? sel.delete(e.i) : sel.add(e.i); mark(e, !every); } }); count(); };
+$("all").onclick = () => { const every = sel.size === shown.length; sel = new Set(every ? [] : shown); document.querySelectorAll(".it").forEach(e => mark(e, !every)); count(); };
 $("get").onclick = () => { const l = [...sel]; stop(); save(l); };
 
 // ---- downloading: one file as it is, a folder or several things as one zip
@@ -139,10 +181,10 @@ function save(l) {
   let u;
   if (l.length === 1 && !l[0].d) u = api + "file&path=" + enc(full(l[0].n));
   else {
-    const dirs = new Set(l.map(i => i.n.includes("/") ? i.n.slice(0, i.n.lastIndexOf("/")) : ""));
-    if (dirs.size > 1) return toast("Results from different folders: download them one at a time");
-    const dir = [...dirs][0], at = dir ? full(dir) : path, one = l.length === 1 ? l[0].n.split("/").pop() : at ? at.split("/").pop() : NAME();
-    u = api + "zip&path=" + enc((at ? at + "/" : "") + one + ".zip") + (l.length === items.length && !finding ? "" : l.map(i => "&n=" + enc(i.n.split("/").pop())).join(""));
+    const names = l.map(i => full(i.n)), sd = names.filter(n => n.startsWith("@sd/")).length;
+    if (sd && sd < names.length) return toast("Choose from the phone or from the SD card, not both at once");
+    const flat = !finding && !all(), root = flat ? path : sd ? "@sd" : "", one = l.length === 1 ? names[0].split("/").pop() : title();
+    u = api + "zip&path=" + enc((root ? root + "/" : "") + one + ".zip") + (flat && l.length === items.length && l.length > 1 ? "" : names.map(n => "&n=" + enc(n.slice(root ? root.length + 1 : 0))).join(""));
     if (u.length > 18000) return toast("That's too many at once. Choose fewer, or the whole folder");
   }
   const a = el("a"); a.href = u; a.download = ""; document.body.append(a); a.click(); a.remove(); toast(l.length === 1 && !l[0].d ? "Downloading " + l[0].n.split("/").pop() : "Downloading as one zip");
@@ -152,26 +194,32 @@ function save(l) {
 function view(i) {
   const n = i.n.split("/").pop(), u = api + "file&view=1&path=" + enc(full(i.n)), b = $("ovb"); if (!cur) history.pushState({view: 1}, ""); cur = i;
   b.textContent = ""; $("ovt").textContent = n; $("ovi").textContent = size(i.s) + " · " + day(i.t);
+  const wait = t => { let w = $("wait"); if (!t) return void w?.remove(); if (!w) { w = el("div"); w.id = "wait"; b.append(w); } w.textContent = t; };
   const none = () => { b.textContent = ""; b.append(el("div", "msg", "No preview for this file")); };
   const m = PHOTO.test(n) ? new Image() : VIDEO.test(n) ? el("video") : SOUND.test(n) ? el("audio") : null;
-  if (m) { m.onerror = none; if (m.tagName !== "IMG") { m.controls = true; m.autoplay = true; m.playsInline = true; } else m.alt = n; m.src = u; b.append(m); } else none();
+  if (!m) none();
+  else {
+    const mine = () => cur === i, big = i.s > 15e6 ? "Loading. " + size(i.s) + " through the USB cable takes a moment…" : "Loading…"; m.onerror = () => mine() && none();
+    if (m.tagName === "IMG") { m.alt = n; if (PHOTO.test(n)) { const s = new Image(); s.className = "pre"; s.alt = ""; s.src = pic(i); s.onerror = () => s.remove(); b.append(s); m.onload = () => { if (mine()) { s.remove(); wait(); b.append(m); } }; } wait(big); }
+    else { m.controls = true; m.autoplay = true; m.playsInline = true; m.preload = "auto"; if (VIDEO.test(n)) m.poster = pic(i, true); m.oncanplay = m.onplaying = () => mine() && wait(); m.onwaiting = () => mine() && wait(big); b.append(m); wait(big); }
+    m.src = u;
+  }
   $("ov").hidden = false;
 }
-function step(d) { const l = shown.filter(i => PHOTO.test(i.n)), k = l.indexOf(cur); if (k >= 0 && l[k + d]) view(l[k + d]); }
+function step(d) { $("ovb").querySelectorAll("video").forEach(m => { m.onerror = null; m.pause(); m.removeAttribute("src"); m.load(); }); const l = shown.filter(isPic), k = l.indexOf(cur); if (k >= 0 && l[k + d]) view(l[k + d]); }
 let sx = null; $("ovb").addEventListener("touchstart", e => sx = e.touches.length === 1 && (window.visualViewport?.scale || 1) < 1.05 ? e.touches[0].clientX : null, {passive: true});
-$("ovb").addEventListener("touchend", e => { if (sx === null || !cur || !PHOTO.test(cur.n)) return; const d = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(d) > 60) step(d < 0 ? 1 : -1); });
+$("ovb").addEventListener("touchend", e => { if (sx === null || !cur || !isPic(cur)) return; const d = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(d) > 60) step(d < 0 ? 1 : -1); });
 function shut() { cur = null; $("ov").hidden = true; $("ovb").querySelectorAll("video,audio").forEach(m => { m.onerror = null; m.pause(); m.removeAttribute("src"); m.load(); }); $("ovb").textContent = ""; }
 $("ovx").onclick = () => history.back(); $("ovg").onclick = () => cur && save([cur]);
 addEventListener("keydown", e => { if (e.key === "Escape") cur ? history.back() : sel.size && stop(); if (cur && e.key === "ArrowRight") step(1); if (cur && e.key === "ArrowLeft") step(-1); });
 addEventListener("popstate", () => { if (cur) shut(); });
 addEventListener("hashchange", () => { finding = ""; $("q").value = ""; load(); });
 
-$("back").onclick = () => { if (sel.size) return stop(); if (finding) { finding = ""; $("q").value = ""; return load(); } if (!path) return void (location.href = "/"); const up = path.split("/").slice(0, -1).join("/"); go(up); };
-$("look").onclick = () => { grid = !grid; store.set("driveGrid", grid ? "1" : "0"); if (items.length) draw(); };
-$("sort").onchange = () => { store.set("driveSort", $("sort").value); stop(); if (items.length) draw(); };
+$("back").onclick = () => { if (sel.size) return stop(); if (finding) { finding = ""; $("q").value = ""; return load(); } if (!path) return void (location.href = "/"); go(path.split("/").slice(0, -1).join("/")); };
+$("look").onclick = () => { store.set(pics ? "driveGridP" : "driveGridF", grid ? "0" : "1"); if (items.length) draw(); };
+$("sort").onchange = () => { store.set("driveSort2", $("sort").value); stop(); if (items.length) draw(); };
 $("q").oninput = () => { clearTimeout($("q").t); $("q").t = setTimeout(() => { const v = $("q").value.trim(); if (v === finding) return; finding = v; load(); }, 450); };
 $("q").onkeydown = e => { if (e.key === "Enter") $("q").blur(); };
-SHORT.forEach(([t, p]) => { const b = el("button", "chip", t); b.onclick = () => go(p); $("short").append(b); });
 load();
 </script>
 <script src="/speaker.js"></script><script src="/deck-remote.js"></script>
