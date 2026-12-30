@@ -13,7 +13,7 @@ const mroute=u=>{const[p,q]=u.split("#")[0].split("?");return isMono()&&p in MPG
 // true when this page is about to be replaced by the one that belongs to the current look
 function where(){const l=location,u=mroute(l.pathname+l.search);if(u!==l.pathname+l.search){l.replace(u);return true}if(l.pathname===MP&&!isMono()){const k=Object.keys(MPG).find(k=>MPG[k]&&"#"+MPG[k]===l.hash);l.replace(k||"/");return true}return false}
 window.monoLook=()=>isMono()?S.theme==="monodark"||SD?"dark":"light":"";
-window.setMono=v=>{if(v){const p={theme:v==="light"?"mono":"monodark",accent:null};if(!isMono()){p.themeBefore=S.theme;p.accentBefore=S.accent||null}if(v==="light"&&SD)setSuperDark(false);save(p)}else save({theme:S.themeBefore&&!MONO[S.themeBefore]?S.themeBefore:"midnight",accent:S.accentBefore||null});vars();native();document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}));where()};
+window.setMono=v=>{if(v){cache("monoLast",v);const p={theme:v==="light"?"mono":"monodark",accent:null};if(!isMono()){p.themeBefore=S.theme;p.accentBefore=S.accent||null}if(v==="light"&&SD)setSuperDark(false);save(p)}else save({theme:S.themeBefore&&!MONO[S.themeBefore]?S.themeBefore:"midnight",accent:S.accentBefore||null});vars();native();document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}));where()};
 const pal=()=>{const p=isMono()&&SD?P.monodark:P[S.theme]||P.midnight||Object.values(P)[0];return SD&&!isMono()?[p[0],"#000000","#070707","#101010","#c4c4c4","#686868",p[6]]:p};
 const dimc=h=>{const n=parseInt(h.slice(1),16),f=.78;return"#"+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*f).toString(16).padStart(2,"0")).join("")};
 function paint(h){if(SD&&!isMono()&&/^#[0-9a-f]{6}$/i.test(h))h=dimc(h);root.style.setProperty("--accent",h);root.style.setProperty("--on",lum(h)>.6?"#111":"#fff")}
@@ -35,7 +35,7 @@ html.mono body,html.mono button,html.mono input,html.mono select,html.mono texta
 function save(patch){Object.assign(S,patch);for(const k in patch)if(patch[k]===null||typeof patch[k]!=="object")cache(k,patch[k]);
   fetch("/api/settings",{method:"POST",body:JSON.stringify(patch)}).catch(()=>{})}
 window.setAccent=(h,temp)=>{paint(h);if(!temp){save({accent:h});native()}};
-window.PD={settings:()=>S,save};if(where())try{window.stop()}catch(e){}
+window.PD={settings:()=>S,save};if(location.pathname===MP&&!isMono()){let l;try{l=localStorage.monoLast}catch(e){}S.theme=l==="light"?"mono":"monodark"}if(where())document.documentElement.style.visibility="hidden";
  
 const SDCSS="html.sd body{background:#000!important}html.sd #pd-wall,html.sd #glow,html.sd #shade{display:none!important}html.sd *{text-shadow:none!important}html.sd .key,html.sd .wd{opacity:.78}html.sd body[data-m=stage] #stage,html.sd body[data-m=amb] #stage{opacity:.78}";
 function applySd(){root.classList.toggle("sd",SD);let e=document.getElementById("pd-sd");if(SD&&!e){e=document.createElement("style");e.id="pd-sd";e.textContent=SDCSS;document.head.append(e)}if(!SD&&e)e.remove()}
@@ -187,6 +187,25 @@ function waitPc(url){if(document.getElementById("pd-wait"))return;const o=docume
   o.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.86);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 18px system-ui";
   o.innerHTML="<div>Waiting for the PC…</div><div style='font:400 13px system-ui;opacity:.7'>It opens by itself when the PC is back · tap to cancel</div>";document.body.append(o);
   const t=setInterval(async()=>{if(await reach()){clearInterval(t);location.href=url}},1500);o.onclick=()=>{clearInterval(t);o.remove()}}
+// ---- swipe up on the deck: into the New look, and out of it again. The deck follows the finger; let go early and it falls back. A list that still has something below scrolls first, except from the bottom edge
+(()=>{const P=location.pathname;if(P!=="/"&&P!==MP)return;const B=()=>document.body,need=()=>Math.min(170,innerHeight*.26);let x0=null,y0,t0,m,on,go1=0,lab,busy=0;
+const below=el=>{for(;el&&el.nodeType===1;el=el.parentElement){const o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollTop+el.clientHeight<el.scrollHeight-3)return true}return false};
+const last=()=>{try{return localStorage.monoLast==="light"?"light":"dark"}catch(e){return"dark"}};
+const label=()=>{const l=document.createElement("div");l.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99;display:flex;flex-direction:column;align-items:center;gap:5px;padding-bottom:22px;pointer-events:none;color:var(--text,#fff);font:500 15px Geist,Inter,system-ui,sans-serif;opacity:0";l.innerHTML=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 6-6 6 6"/></svg><span></span>`;document.documentElement.append(l);return l};
+const free=()=>{const b=B();b.style.transition=b.style.transform=b.style.opacity="";lab&&lab.remove();lab=null};
+addEventListener("touchstart",e=>{x0=null;m=on=0;const f=document.getElementById("fm");if(busy||e.touches.length!==1||B().classList.contains("ov")||f&&getComputedStyle(f).display!=="none"||e.target.closest("input,select,textarea,.pdv,#volbar,[data-noswipe]"))return;const t=e.touches[0];if(below(e.target)&&t.clientY<innerHeight*.86)return;x0=t.clientX;y0=t.clientY;t0=performance.now()},{passive:true});
+addEventListener("touchmove",e=>{if(x0==null)return;if(window.__ringDrag||e.touches.length>1){if(on)B().animate([{transform:B().style.transform},{transform:"none"}],180);free();x0=null;return}const t=e.touches[0],dx=t.clientX-x0,up=y0-t.clientY;
+ if(!m){if(Math.abs(dx)<10&&Math.abs(up)<10)return;m=1;on=up>0&&up>Math.abs(dx)*1.5;if(!on){x0=null;return}lab=label();go1=-1}
+ if(e.cancelable)e.preventDefault();const u=Math.max(0,up),b=B(),q=u>=need()?1:0;b.style.transition="none";b.style.transform=`translateY(${-u*.5}px)`;b.style.opacity=1-Math.min(u/need(),1)*.55;lab.style.opacity=Math.min(1,u/need()*1.3);
+ if(q!==go1){if(go1>=0||q)window.buzz&&buzz(12);go1=q;lab.lastChild.textContent=q?"Let go for "+(isMono()?"Classic look":"New look"):isMono()?"Classic look":"New look"}},{passive:false});
+const end=e=>{if(x0==null||!on){x0=null;return}const u=Math.max(0,y0-(e.changedTouches?e.changedTouches[0].clientY:y0)),fast=u>70&&u/(performance.now()-t0)>.9,b=B(),o=b.style.opacity;x0=null;
+ if(e.type==="touchend"&&(u>=need()||fast)){busy=1;b.style.transition="transform .2s cubic-bezier(.4,0,1,1),opacity .2s";b.style.transform=`translateY(${-innerHeight*.6}px)`;b.style.opacity=0;lab.style.transition="opacity .2s";lab.style.opacity=0;
+  setTimeout(async()=>{if(!await reach()){free();busy=0;return toast("PC not reached")}try{sessionStorage.pdUp=1}catch(x){}setMono(isMono()?null:last());setTimeout(()=>{free();busy=0},1500)},200);return}
+ free();b.animate([{transform:`translateY(${-u*.5}px)`,opacity:o},{transform:"none",opacity:1}],{duration:240,easing:"cubic-bezier(.2,.8,.2,1)"})};
+addEventListener("touchend",end);addEventListener("touchcancel",end);
+// the other look comes in from below, the way you swiped
+try{if(sessionStorage.pdUp){delete sessionStorage.pdUp;const f=()=>document.body.animate([{transform:"translateY(26%)",opacity:0},{transform:"none",opacity:1}],{duration:340,easing:"cubic-bezier(.16,1,.3,1)"});document.body?f():addEventListener("DOMContentLoaded",f)}}catch(e){}
+})();
 // ---- slide down to leave an app and go home: pull the page down from anywhere that doesn't scroll, or from the top strip of the screen
 (()=>{const P=location.pathname;if(P==="/"||P==="/idle"||P===MP)return;let x0,y0,m,on,B=document.body;
 const scrolled=el=>{for(;el&&el.nodeType===1;el=el.parentElement){const o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll"||el===document.documentElement)&&el.scrollHeight>el.clientHeight+2&&el.scrollTop>0)return true}return false};
