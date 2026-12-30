@@ -159,26 +159,34 @@ window.HUB = (() => {
 
   const below = n => { for (; n && n.nodeType === 1; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === "auto" || o === "scroll") && n.scrollTop + n.clientHeight < n.scrollHeight - 3) return true; } return false; };
   const shut = e => !$("gate").hidden || !$("shade").hidden || !!$("hud") || !!e.target.closest(on && !run ? "#hcore" : "input,select,textarea,#stage,#pad,.hold,#ear");
-  let x0 = null, y0, moved, mine, base = 0, trail = [];
+  let x0 = null, y0, moved, mine, base = 0, trail = [], under = null;
+  // A finger's events go to what it touched first. When that is redrawn meanwhile (a button, a song title) they no longer reach the window, and the screen would stay half open: so listen there too
+  const once = f => e => { if (!e.hubSeen) { e.hubSeen = true; f(e); } }, watch = n => { if (under) { under.removeEventListener("touchmove", onMove); under.removeEventListener("touchend", onEnd); under.removeEventListener("touchcancel", onEnd); } under = n; if (n) { n.addEventListener("touchmove", onMove, {passive: false}); n.addEventListener("touchend", onEnd); n.addEventListener("touchcancel", onEnd); } };
+  const drop = () => { if (x0 !== null && mine) end({type: "touchcancel"}); x0 = null; };      // the finger is gone without a word: finish the movement
   addEventListener("touchstart", e => {
-    x0 = null; moved = mine = false; if (e.touches.length !== 1 || shut(e)) return; const t = e.touches[0]; if (!run && below(e.target) && t.clientY < innerHeight * .88) return;
+    if (e.touches.length > 1) return drop();
+    x0 = null; moved = mine = false; if (on && sliding && !run) { const y = y1, near = Math.abs(y) < innerHeight / 2; if (!near) { HOME.inert = false; mem(0); } return slide(y, near ? 0 : y > 0 ? innerHeight : -innerHeight, near ? settled : rest); }      // left half way after all
+    if (shut(e)) return; const t = e.touches[0]; if (!run && below(e.target) && t.clientY < innerHeight * .88) return;
     x0 = t.clientX; y0 = t.clientY; trail = [[performance.now(), y0]];
     if (run) { base = hold(); sliding = moved = true; mine = base > 0 ? "in" : "out"; }      // caught while it moves
+    watch(e.target);
   }, {passive: true});
   const spot = y => mine === "in" ? clamp(base - (y0 - y) * 1.35, 0, innerHeight) : Math.min(0, base - (y0 - y));
-  addEventListener("touchmove", e => {
+  const onMove = once(e => {
     if (x0 === null) return; const t = e.touches[0], dx = t.clientX - x0, up = y0 - t.clientY;
     if (!moved) { if (Math.abs(dx) < 10 && Math.abs(up) < 10) return; moved = true; if (!(up > 0 && up > Math.abs(dx) * 1.5)) { x0 = null; return; }
       mine = on ? "out" : "in"; y0 = t.clientY; base = on ? 0 : innerHeight; if (!on) wake(); el.classList.add("mv"); sliding = true; }
     if (e.cancelable) e.preventDefault(); trail.push([performance.now(), t.clientY]); if (trail.length > 6) trail.shift(); place(spot(t.clientY));
-  }, {passive: false});
+  });
   const end = e => {
     if (x0 === null || !mine) { x0 = null; return; } x0 = null; const now = performance.now(), l = trail.filter(p => now - p[0] < 110), a = l[0], b = l.at(-1), v = l.length > 1 && b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;      // px per ms, up is negative
     const y = y1, H = innerHeight, ok = e.type === "touchend";
     if (mine === "in") { if (ok && v < .3 && (v < -.45 || y < H * .72)) { buzz(12); store.set("hubUsed", "1"); HOME.inert = false; slide(y, 0, settled, v * 1350); } else { HOME.inert = false; mem(0); slide(y, H, rest, Math.max(0, v * 1350)); } }
     else if (ok && v < .2 && (y < -H * .16 || v < -.5 && y < -24)) { buzz(12); store.set("hubLeft", "1"); if (HOME.inert || history.state?.hub) close(y, true, v * 1000); else slide(y, -H, rest, v * 1000); } else slide(y, 0, settled, Math.max(0, v * 1000));
   };
-  addEventListener("touchend", end); addEventListener("touchcancel", end);
+  const onEnd = once(e => { if (mine && e.cancelable) e.preventDefault(); end(e); watch(null); });      // letting go after a swipe never presses a button
+  addEventListener("touchmove", onMove, {passive: false}); addEventListener("touchend", onEnd, {passive: false}); addEventListener("touchcancel", onEnd);
+  addEventListener("blur", drop); document.addEventListener("visibilitychange", drop);
 
   setInterval(music, 2000); setInterval(level, 140); setInterval(health, 4000); setInterval(() => { if (on) { head(); if (!S.deck || !sig) deck(); } }, 3000);
   // told until each has been used once
