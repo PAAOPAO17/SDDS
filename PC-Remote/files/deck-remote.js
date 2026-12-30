@@ -135,6 +135,9 @@ html.mono pre{font:13px/1.55 ui-monospace,monospace;border-radius:16px}html.mono
   // ---- the New look's PC health and Diagnose are shorter than the full pages: a button to everything else
   let report = "";
   if (page === "mono") {
+    const st = document.createElement("style"); st.id = "pcr-more";
+    st.textContent = ".rw:has([data-pcr]){flex-wrap:wrap}@media (orientation:portrait){.port .rw:has([data-pcr]) .pill{flex:1 1 auto;padding:0 6px;gap:5px;font-size:13px}.port .rw:has([data-pcr]) .pill .i{font-size:16px}}";
+    document.head.append(st);
     const more = () => {
       const R = document.querySelector("#ov .R"); if (!R) return;
       const here = location.hash.slice(1), b = document.createElement("button"); b.className = "pill f"; b.dataset.pcr = "1";
