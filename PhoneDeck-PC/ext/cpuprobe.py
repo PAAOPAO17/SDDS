@@ -39,6 +39,10 @@ def usb():
     return {"adb": st, "win": r.stdout.splitlines(), "err": r.stderr[:300], "adbs": ps, "me": psutil.Process().nice()}
 
 def handle(h, method):
+    if "act=again" in h.path:      # asks the running adb to greet an "offline" phone again, then watches for 30 s
+        import importlib.util; f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server.py"); sp = importlib.util.spec_from_file_location("server_try", f); V = importlib.util.module_from_spec(sp); sp.loader.exec_module(V); r = [str(V.adb_ask("host:reconnect-offline"))[:80]]
+        for _ in range(15): time.sleep(2); r.append([l.split("\t")[-1] for l in (V.adb_ask("host:devices") or "none").splitlines()])
+        return h.send(json.dumps(r))
     if "act=usb" in h.path: return h.send(json.dumps(usb(), default=str))
     if "act=log" in h.path: return h.send(json.dumps(log()))
     import psutil
