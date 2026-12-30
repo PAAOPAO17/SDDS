@@ -88,21 +88,42 @@ def job_kill(p):
     try: p.kill()
     except OSError: pass
 
+def open_up(folder=LIBS):
+    """pip leaves what it downloads readable for the account that ran it only. PhoneDeck runs as administrator and DECK does not, so give the files the normal rights of the PhoneDeck folder."""
+    if WIN and folder.is_dir(): subprocess.run(["icacls", str(folder / "*"), "/reset", "/t", "/c", "/q"], capture_output=True, stdin=subprocess.DEVNULL, timeout=120, creationflags=F.NOWIN)
+
+def ask_open_up():
+    """The same, done by the running PhoneDeck: it may change files that this window may not even read."""
+    import urllib.request
+    port = os.environ.get("PHONEDECK_PORT", "38765")
+    try: urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/api/x/convert", data=b'{"repair": 1}', headers={"X-PhoneDeck": "1"}, method="POST"), timeout=130).read()
+    except OSError: pass
+
 def need(job, mod):
     """A helper library: the installed one, else the copy in tools/convert, else it is fetched there once."""
-    if str(LIBS) not in sys.path: sys.path.append(str(LIBS))
-    importlib.invalidate_caches()
-    try: return importlib.import_module(mod)
-    except ImportError: pass
-    with ST.setup:
-        try: return importlib.import_module(mod)
-        except ImportError: pass
-        job.say("First time only: getting the converter")
-        LIBS.mkdir(parents=True, exist_ok=True)
-        code, err = call(job, [sys.executable.replace("pythonw", "python"), "-m", "pip", "install", "--disable-pip-version-check", "--no-deps", "--only-binary", ":all:", "--target", LIBS, PINS[mod]], timeout=900)
+    own = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / "PhoneDeck" / "convert"      # only when tools/convert stays closed to this account
+    def get():
+        for p in (LIBS, own):
+            if str(p) not in sys.path: sys.path.append(str(p))
         importlib.invalidate_caches()
         try: return importlib.import_module(mod)
-        except ImportError: raise RuntimeError("Could not download the converter this needs. Check the PC's internet and try again. " + err.strip()[-160:])
+        except ImportError as e:
+            if isinstance(e.__cause__ or e.__context__, PermissionError): raise PermissionError(str(e))
+            return None
+    folder = LIBS
+    with ST.setup:
+        try: m = get()
+        except PermissionError:
+            job.say("Repairing the converter"); ask_open_up()
+            try: m = get()
+            except PermissionError: m, folder = None, own; sys.path.remove(str(LIBS))
+        if m: return m
+        job.say("First time only: getting the converter")
+        folder.mkdir(parents=True, exist_ok=True)
+        code, err = call(job, [sys.executable.replace("pythonw", "python"), "-m", "pip", "install", "--disable-pip-version-check", "--no-deps", "--only-binary", ":all:", "--target", folder, PINS[mod]], timeout=900)
+        open_up(folder); m = get()
+        if not m: raise RuntimeError("Could not download the converter this needs. Check the PC's internet and try again. " + err.strip()[-160:])
+        return m
 
 def ffmpeg(job):
     for p in (ROOT / "tools" / "ffmpeg.exe", shutil.which("ffmpeg")):
@@ -361,8 +382,8 @@ def local(job, path, folder=None):
         try:
             if many:
                 new.mkdir()
-                for f in made: shutil.move(str(f), new / re.sub(r"^(in|text|table|page)-", "", f.name))
-            else: shutil.move(str(made[0]), new)
+                for f in made: shutil.copyfile(f, new / re.sub(r"^(in|text|table|page)-", "", f.name))
+            else: shutil.copyfile(made[0], new)
         except OSError as e: raise RuntimeError(f"Could not save in {folder}: {e.strerror}. Choose another folder")
         return str(new)
     finally: shutil.rmtree(work, ignore_errors=True)
@@ -384,6 +405,7 @@ def handle(h, method):
     if method == "POST":
         d = json.loads(h.rfile.read(int(h.headers.get("Content-Length", 0))) or b"{}")
         if h.headers.get("X-PhoneDeck") != "1": return h.send('{"error":"not allowed"}', code=403)      # another website cannot send this header
+        if "repair" in d: open_up(); return h.send('{"ok":true}')
         if "cancel" in d:
             j = ST.jobs.get(d["cancel"]); j and j.cancel(); return h.send('{"ok":true}')
         if d.get("to") not in [t for _, l in targets(split(posixpath.basename(d.get("path", "")))[1]) for t in l]: return h.send('{"error":"That conversion is not possible"}', code=400)
