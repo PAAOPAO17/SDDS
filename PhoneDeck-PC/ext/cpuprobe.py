@@ -101,7 +101,17 @@ def nets():
     b = r(["powershell", "-NoProfile", "-NonInteractive", "-Command", "Get-NetAdapter -IncludeHidden | ? { $_.HardwareInterface -or $_.Status -eq 'Up' } | % { $_.Name+' | '+$_.InterfaceDescription+' | '+$_.Status+' | '+$_.PhysicalMediaType+' | '+$_.NdisPhysicalMedium+' | '+$_.LinkSpeed+' | '+$_.PnPDeviceID.Substring(0,[Math]::Min(28,$_.PnPDeviceID.Length)) }; 'SVC '+(Get-Service WlanSvc).Status; Get-PnpDevice -Class Net -PresentOnly | % { 'PNP '+$_.FriendlyName+' | '+$_.Status }; Get-NetConnectionProfile | % { 'PROFILE '+$_.InterfaceAlias+' | '+$_.IPv4Connectivity }"])
     import re; return [re.sub(r"((?:SSID|address)\s*:\s*)\S.*", r"\1(hidden)", a), b]
 
+def bin_old():
+    """Asked for by the person on 2026-12-30: the unused old copy C:\\PC-Remote goes to the Recycle Bin (not deleted for good). This path only."""
+    import ctypes; from ctypes import wintypes as W
+    class OP(ctypes.Structure): _fields_ = [("hwnd", W.HWND), ("f", W.UINT), ("src", ctypes.c_void_p), ("to", ctypes.c_void_p), ("fl", W.WORD), ("ab", W.BOOL), ("m", W.LPVOID), ("t", W.LPCWSTR)]
+    q = r"C:\PC-Remote"
+    if not os.path.exists(q): return "not there"
+    b = ctypes.create_unicode_buffer(q + "\0"); o = OP(None, 3, ctypes.addressof(b), None, 0x4454, 0, None, None)      # undo allowed, quiet
+    r = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(o)); return [r, bool(o.ab), sorted(os.listdir(q)) if os.path.exists(q) else "in the Recycle Bin"]
+
 def handle(h, method):
+    if "act=binold" in h.path and method == "POST": return h.send(json.dumps(bin_old()))
     if "act=nets" in h.path: return h.send(json.dumps(nets()))
     if "act=boxes" in h.path: return h.send(json.dumps(boxes()))
     if "act=uses" in h.path: return h.send(json.dumps(uses()))

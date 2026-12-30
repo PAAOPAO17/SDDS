@@ -52,10 +52,20 @@ def wifi_parse(cur, nets, profs):
     return {"radio": bool(me) , "connected": on, "ssid": me.get("SSID", "") if on else "", "signal": int((me.get("Signal") or "0%").rstrip("%") or 0) if on else 0,
             "rate": me.get("Receive rate (Mbps)", "") if on else "", "networks": lst}
 
+def wifi_basic():
+    """Windows hides the Wi-Fi details from every program while Location is off (netsh then says "Access is denied"), also for a USB dongle. The adapter itself, the network it is on and its speed can still be asked."""
+    r = _ps("""@(Get-NetAdapter -Physical | ? { $_.NdisPhysicalMedium -eq 9 -or $_.PhysicalMediaType -match '802\\.11' } | % { $p = Get-NetConnectionProfile -InterfaceIndex $_.ifIndex -ErrorAction SilentlyContinue
+[pscustomobject]@{ adapter = $_.InterfaceDescription; up = ($_.Status -eq 'Up'); speed = $_.LinkSpeed; net = [string]$p.Name } }) | sort up -Descending | ConvertTo-Json -Compress""")
+    if not r: return {"radio": False, "connected": False, "networks": []}
+    a = r[0]; m = re.match(r"([\d.]+) (\w)bps", a.get("speed") or ""); up = bool(a.get("up"))
+    return {"radio": True, "limited": True, "adapter": a.get("adapter") or "", "connected": up, "ssid": (a.get("net") or "Connected") if up else "", "signal": None, "networks": [],
+            "rate": f"{float(m[1]) * {'K': .001, 'M': 1, 'G': 1000}.get(m[2], 1):g}" if up and m else ""}
+
 def wifi_list():
     cur = _run(["netsh", "wlan", "show", "interfaces"])
     if "There is no wireless interface" in cur or not cur.strip(): return {"radio": False, "connected": False, "networks": []}
-    w = wifi_parse(cur, _run(["netsh", "wlan", "show", "networks", "mode=bssid"]), _run(["netsh", "wlan", "show", "profiles"]))
+    if "Location" in cur or "error 5:" in cur or "Access is denied" in cur: w = wifi_basic()
+    else: w = wifi_parse(cur, _run(["netsh", "wlan", "show", "networks", "mode=bssid"]), _run(["netsh", "wlan", "show", "profiles"]))
     try: w["power"] = radio("wifi")["on"]
     except Exception: w["power"] = None      # unknown: the page then hides the switch
     return w
@@ -143,7 +153,7 @@ $out | ConvertTo-Json -Compress""", {"PD_NAME": name, "PD_ON": "1" if on else "0
         e = r.get("error") or "nothing to change"
         raise RuntimeError(("Needs administrator: use Run as administrator.bat. " if re.search(r"denied|privilege|administrator|0x80", e, re.I) else "") + e[:140])
 
-_PAGES = {"wifi": "ms-settings:network-wifi", "bt": "ms-settings:bluetooth", "sound": "ms-settings:sound"}
+_PAGES = {"wifi": "ms-settings:network-wifi", "bt": "ms-settings:bluetooth", "sound": "ms-settings:sound", "location": "ms-settings:privacy-location"}
 
 def handle(h, method):
     act = urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query).get("act", ["list"])[0]
