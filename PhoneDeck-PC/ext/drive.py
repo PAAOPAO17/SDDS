@@ -266,7 +266,7 @@ def send_zip(h, dev, rel, names):
     finally: src.close(); pr.close()
 
 # ---- putting a file on the phone
-MAKE = ("Download", "Pictures", "Movies")          # made when the phone doesn't have them
+MAKE = ("PhoneDeck/From 4a", "Download", "Pictures", "Movies")          # made when the phone doesn't have them
 
 def _spot(dev, rel, size):
     """The folder and its free bytes, after checking that the file can go there."""

@@ -51,6 +51,10 @@ button.on{background:var(--accent);color:var(--on)}.it.sel{outline:3px solid var
 .doc pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:calc(14px*var(--z,1))/1.55 ui-monospace,Consolas,monospace;color:#e8e8ee;-webkit-user-select:text;user-select:text}
 .doc .zr{display:flex;gap:14px;padding:9px 4px;border-bottom:1px solid #ffffff14;font-size:14px;color:#e8e8ee}.doc .zr span{flex:1;min-width:0;overflow-wrap:anywhere}.doc .zr em{font-style:normal;color:#a5a5b0;font-variant-numeric:tabular-nums}
 .vm{margin:auto;text-align:center;color:#e8e8ee;font-size:15px;line-height:1.5;padding:20px;max-width:44ch}.vm button{margin-top:14px}#ov .row{margin:0;flex:none}#ovt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+.og{width:100%;max-width:640px;margin:0 auto;max-height:min(84vh,560px);display:flex;flex-direction:column}.og b{font-size:16px}.og p{margin:3px 0 8px;font-size:13px;color:var(--muted);text-wrap:pretty}
+.ol{overflow-y:auto;overscroll-behavior:contain;min-height:0;flex:1}.ol label{display:flex;align-items:center;gap:12px;min-height:44px;font-size:14px}.ol input{width:20px;height:20px;padding:0;margin:0 2px;accent-color:var(--accent)}.ol span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ol em{font-style:normal;font-size:12px;color:var(--muted);text-align:right}
+body:has(#sheet[style*="flex"] .og) #fab{display:none!important}
+.ob{display:flex;gap:8px;align-items:center;padding-top:10px}.ob span{flex:1;font-size:13px;color:var(--muted)}.ob button{padding:10px 16px}.ob button:disabled{opacity:.4}
 </style><script src="/theme.js"></script></head><body>
 <header>
 <div class=row><button onclick="go('/')">← Deck</button><button id=up>⬆</button><span id=crumb></span><span id=free style="font-size:12px;color:var(--muted)"></span>
@@ -209,7 +213,16 @@ async function watch(){let err="",ok="";
   show(err);if(ok){if(!selMode)await load();toast("✅ Saved "+ok,4000);const n=document.querySelector(".it.new");n&&n.scrollIntoView({block:"nearest",behavior:"smooth"});setTimeout(()=>{fresh="";document.querySelectorAll(".it.new").forEach(k=>k.classList.remove("new"))},5000)}
   show(err);cvT=jobs.length?setTimeout(watch,700):0}
 $("#mk").onclick=async()=>{const n=prompt("Folder name");if(n){await post({op:"mkdir",path,name:n});load()}};
-$("#org").onclick=async()=>{if(confirm("Sort files here into Photos / Documents / Videos… folders?")){toast("Organizing…",0);await post({op:"organize",path});load()}};
+// Organize works only in the folders you tick. Nothing is ticked at the start except folders you had selected
+$("#org").onclick=async()=>{if(inTrash())return;const here=path,s=$("#sheet"),n={},R=[[here,"Loose files here"],...items.filter(i=>i.dir).sort((a,b)=>a.name.localeCompare(b.name)).map(i=>[rel(i.name),i.name])];
+  s.innerHTML='<div class=og><b>Which folders should be organized?</b><p>Files in a ticked folder move into Photos, Documents and so on inside it. The others stay exactly as they are.</p><div class=ol data-noswipe></div><div class=ob><span></span><button>Cancel</button><button class=on disabled>Organize</button></div></div>';s.style.display="flex";
+  const L=s.querySelector(".ol"),[no,yes]=s.querySelectorAll(".ob button"),say=s.querySelector(".ob span"),row={};
+  const pick=()=>R.map(r=>r[0]).filter(p=>row[p].c.checked&&n[p]),count=()=>{const c=pick(),k=c.reduce((a,p)=>a+n[p],0);yes.disabled=!c.length;say.textContent=c.length?`${k} file${k===1?"":"s"} will move`:"Nothing ticked yet"};
+  R.forEach(([p,name],k)=>{const l=document.createElement("label");l.innerHTML='<input type=checkbox disabled><span></span><em>Looking…</em>';const [c,t,e]=l.children;t.textContent=name;c.checked=k>0&&sel.has(name);c.onchange=count;row[p]={c,e};L.append(l)});count();
+  no.onclick=()=>s.style.display="none";
+  yes.onclick=async()=>{const c=pick();s.style.display="none";toast("Organizing…",0);let bad=0;for(const p of c)if((await post({op:"organize",path:p})).error)bad=1;SEEN.clear();if(path===here)await load();if(!bad)toast("Organized")};
+  const Q=[...R];await Promise.all([1,2,3].map(async()=>{while(Q.length&&L.isConnected){const [p]=Q.shift(),k={};let j=null;try{j=await(await fetch(api+"list?path="+enc(p))).json()}catch(e){}
+    if(j&&j.items)j.items.forEach(i=>{if(!i.dir&&i.cat!==p.split("/").pop())k[i.cat]=(k[i.cat]||0)+1});n[p]=Object.values(k).reduce((a,b)=>a+b,0);const r=row[p];r.e.textContent=!j||!j.items?"Couldn't look inside":n[p]?(z=>z.slice(0,3).map(([a,b])=>a+" "+b).join(", ")+(z.length>3?`, ${z.slice(3).reduce((a,b)=>a+b[1],0)} more`:""))(Object.entries(k).sort((a,b)=>b[1]-a[1])):"Nothing to sort";r.c.disabled=!n[p];if(!n[p])r.c.checked=false;count()}}))};
 $("#up").onclick=()=>load(path.split("/").slice(0,-1).join("/"));
 $("#upl").onclick=()=>$("#file").click();
 $("#file").onchange=async e=>{for(const f of e.target.files){toast("Uploading "+f.name,0);await fetch(api+"upload?path="+enc(path)+"&name="+enc(f.name),{method:"POST",body:f})}load()};
