@@ -9,8 +9,11 @@ GET /api/x/drive?act=thumb&path=..&m=..[&sharp=1]   small picture of a photo or 
 GET /api/x/drive?act=file&path=..[&view=1]   the file itself (view=1: photos, videos and sound open in the page). Can continue a stopped download
 GET /api/x/drive?act=zip&path=DCIM/x.zip&n=Camera&n=a.jpg    those things from the folder DCIM in one zip (no n = everything in it)
 GET /api/x/drive?act=room&path=Download&s=..  can that many bytes be put there? {"ok": true, "free": bytes}
-POST /api/x/drive?act=put&path=Download&n=a.jpg&s=bytes&t=seconds&id=..   the body becomes a new file in that folder: {"ok": true, "n": the name it got}
-     The same id again (the answer got lost on the way) gives the same answer and no second file
+GET /api/x/drive?act=part&id=..&run=..        how much of that upload is here already: {"at": bytes}, or the answer below when it is finished
+POST /api/x/drive?act=part&path=Download&n=a.jpg&s=bytes&t=seconds&id=..&run=..&at=bytes   the file from there on. It is collected on the PC, so an
+     upload that was cut off goes on where it stopped. With the last byte it becomes a new file in that folder: {"ok": true, "n": the name it got}
+     POST act=drop&id=..  = stopped: forget it
+     Asked again with the same id and run (the answer got lost on the way): the same answer, and no second file
 A path that starts with @sd is on the SD card."""
 import hashlib, io, json, mimetypes, os, posixpath, re, secrets, shutil, socket, struct, subprocess, tarfile, tempfile, threading, time, zipfile
 from pathlib import Path
@@ -24,7 +27,7 @@ KIND = {"photo": ("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic"), "video": 
 q = F.q
 dumps = lambda j: json.dumps(j, ensure_ascii=False, separators=(",", ":"))
 MEM = F.__dict__.setdefault("_drive", {"gate": threading.Semaphore(3), "sd": {}, "pick": {}})        # this file is read again for every call, files_api is not
-for k in ("was", "dev", "warm", "all", "put", "scan"): MEM.setdefault(k, {})
+for k in ("was", "dev", "warm", "all", "put", "scan", "now", "locks"): MEM.setdefault(k, {})
 WALK = MEM.setdefault("walk", threading.Lock())
 
 class Bad(Exception): pass
@@ -300,25 +303,77 @@ def _scan(dev):
             except (Bad, OSError): pass
     n = [0]; threading.Thread(target=go, daemon=True).start()
 
-def put(h, dev, a):
-    try: size, t = int(a.get("s", "")), int(a.get("t") or 0)
+# An upload is collected here first: a phone that goes to sleep or loses its connection continues where it stopped
+UP = F.CACHE / "uploads"
+
+def _key(a):
+    k = re.sub(r"[^a-z0-9]", "", a.get("id", ""))[:40]
+    if len(k) < 8: raise Bad("cut")
+    return k, UP / (k + ".part")
+
+def _here(f):
+    try: return f.stat().st_size
+    except OSError: return 0
+
+def _tidy():
+    for f in UP.glob("*.part"):
+        try:
+            if time.time() - f.stat().st_mtime > 2 * 86400: f.unlink()
+        except OSError: pass
+
+def part(h, dev, a):
+    try: size, t, at = int(a.get("s", "")), int(a.get("t") or 0), int(a.get("at") or 0)
     except ValueError: raise Bad("missing")
-    left = int(h.headers.get("Content-Length") or -1); key = re.sub(r"[^a-z0-9]", "", a.get("id", ""))[:32]
-    h.left = left
-    if left != size or size < 0 or not key: raise Bad("cut")
-    old = MEM["put"].get(key)
+    h.left = left = int(h.headers.get("Content-Length") or -1); key, f = _key(a); run = key + a.get("run", "")[:20]
+    if left < 0 or at < 0 or at + left > size: raise Bad("cut")
+    old = MEM["put"].get(run)
     if old: _drain(h, left); return h.send(dumps(old))
-    p, rel, _ = _spot(dev, a.get("path", ""), size); base, ext = _name(a.get("n", "")); tmp = f"{p}/.mcup-{key}-{secrets.token_hex(4)}"
+    p, rel, _ = _spot(dev, a.get("path", ""), size); UP.mkdir(parents=True, exist_ok=True)
+    if at == 0: _tidy()
+    if shutil.disk_usage(UP).free < size - at + (2 << 30): raise Bad("pcfull")
+    me = MEM["now"][key] = object()                          # the newest call goes on; one that still waits for a phone that went away stops
+    lock = MEM["locks"].setdefault(key, threading.Lock())
+    if _here(f) != at: _drain(h, left); return h.send(dumps({"at": _here(f)}))
+    h.connection.settimeout(60)
+    while left:
+        b = h.rfile.read1(min(left, 1 << 18))
+        if not b: raise Bad("cut")
+        with lock:
+            if MEM["now"].get(key) is not me or _here(f) != at: raise Bad("cut")
+            with f.open("ab") as o: o.write(b)
+            at += len(b)
+        left -= len(b); h.left = left
+    if at < size: return h.send(dumps({"at": at}))
+    with lock:                                                # asked twice for the end of it: the second one waits and gets the same answer
+        r = MEM["put"].get(run)
+        if not r:
+            if not size: f.write_bytes(b"")
+            elif _here(f) != size: raise Bad("cut")
+            r = _place(dev, p, rel, a.get("n", ""), f, size, t, lambda: MEM["now"].get(key)); MEM["put"][run] = r
+            while len(MEM["put"]) > 500: MEM["put"].pop(next(iter(MEM["put"])), None)
+            try: f.unlink()
+            except OSError: pass
+    MEM["now"].pop(key, None); h.send(dumps(r))
+
+def drop(h, a):
+    """Stopped: what was collected isn't needed."""
+    key, f = _key(a); MEM["now"].pop(key, None)
+    with MEM["locks"].setdefault(key, threading.Lock()):
+        try: f.unlink()
+        except OSError: pass
+    h.send('{"ok":true}')
+
+def _place(dev, p, rel, n, f, size, t, wanted):
+    """From the PC onto the phone, as a new file."""
+    base, ext = _name(n); tmp = f"{p}/.mcup-{secrets.token_hex(6)}"; done = False
     if not 0 < t < time.time() + 86400 or t > 0xffffffff: t = int(time.time())
-    h.connection.settimeout(90); done = False                  # the other phone went away: don't wait for it forever
     try:
-        with _dial(90) as s:
+        with _dial(90) as s, f.open("rb") as o:
             _ask(s, "host:transport:" + dev); _ask(s, "sync:"); w = f"{tmp},{0o100664}".encode(); s.sendall(b"SEND" + struct.pack("<I", len(w)) + w)
             try:
-                while left:
-                    b = h.rfile.read(min(left, 65536))
-                    if not b: raise Bad("cut")
-                    left -= len(b); h.left = left; s.sendall(b"DATA" + struct.pack("<I", len(b)) + b)
+                while b := o.read(65536):
+                    if not wanted(): raise Bad("cut")               # stopped
+                    s.sendall(b"DATA" + struct.pack("<I", len(b)) + b)
                 s.sendall(b"DONE" + struct.pack("<I", t))
             except (BrokenPipeError, ConnectionResetError): pass       # the phone gave up: it says why
             try: k = _exact(s, 8)
@@ -335,13 +390,11 @@ def put(h, dev, a):
         if not done:
             try: _sh(dev, f"rm -f {q(tmp)}", 10)
             except (Bad, OSError): pass
-    r = {"ok": True, "n": name}; MEM["put"][key] = r
-    while len(MEM["put"]) > 500: MEM["put"].pop(next(iter(MEM["put"])), None)
     w = MEM["all"].get(dev)
     if w: MEM["all"][dev] = (w[0], w[1] + [((rel + "/" if rel else "") + name, False, size, t)])          # Photos and the search know it at once
     l = MEM["scan"].setdefault(dev, []); l.append(f"{p}/{name}")
     if len(l) == 1: _scan(dev)
-    h.send(dumps(r))
+    return {"ok": True, "n": name}
 
 def _drain(h, left):
     """Take in the rest of what was sent, or the other side can't read the answer. Not for a large file: that one is cut off."""
@@ -468,10 +521,12 @@ def handle(h, method):
         return h.send('{"error":"refused"}', code=403)          # another website open on this PC
     a = parse_qs(urlsplit(h.path).query); h.q = {k: v[0] for k, v in a.items()}
     act, rel = h.q.get("act", "list"), h.q.get("path", "")
-    if (act == "put") != (method == "POST"): return h.send('{"error":"refused"}', code=403)
+    if method == "POST" and act not in ("part", "drop"): return h.send('{"error":"refused"}', code=403)
     try:
-        if act == "put":
-            try: return put(h, device(), h.q)
+        if act == "drop" and method == "POST": return drop(h, h.q)
+        if act == "part":
+            if method == "GET": k, f = _key(h.q); return h.send(dumps(MEM["put"].get(k + h.q.get("run", "")[:20]) or {"at": _here(f)}))
+            try: return part(h, device(), h.q)
             except Bad as e: _drain(h, 0 if str(e) == "cut" else getattr(h, "left", int(h.headers.get("Content-Length") or 0))); raise
         if act == "room": return h.send(dumps({"ok": True, "free": _spot(device(), rel, int(h.q.get("s") or 0))[2]}))
         if act == "thumb": return thumb(h, rel, h.q.get("m", ""), h.q.get("sharp") == "1")
@@ -485,7 +540,7 @@ def handle(h, method):
         if act == "file": return send_file(h, dev, rel, h.q.get("view") == "1")
         if act == "zip": return send_zip(h, dev, rel, a.get("n", []))
         h.send('{"error":"missing"}', code=404)
-    except Bad as e: h.send(json.dumps({"error": str(e)}), code={"missing": 404, "many": 400, "cut": 400, "nowrite": 403, "full": 507}.get(str(e), 503))
+    except Bad as e: h.send(json.dumps({"error": str(e)}), code={"missing": 404, "many": 400, "cut": 400, "nowrite": 403, "full": 507, "pcfull": 507}.get(str(e), 503))
     except (TimeoutError, subprocess.TimeoutExpired):
         if act in ("file", "zip"): h.close_connection = True            # the answer had started
         else: h.send('{"error":"slow"}', code=504)
