@@ -50,7 +50,19 @@ Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Windows Defender/Oper
 Get-Service WinDefend,WdNisSvc,mpssvc,wscsvc | % { $_.Name + ' ' + $_.Status }"""
     r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", c], capture_output=True, text=True, errors="replace", timeout=120, creationflags=0x08000000); return r.stdout + r.stderr[:500]
 
+def found():
+    """Where the virus protection found something, and what is left out of its checks. Read only."""
+    import subprocess
+    c = """$OutputEncoding=[Console]::OutputEncoding=[Text.Encoding]::UTF8
+Get-MpThreatDetection | sort InitialDetectionTime -desc | select -First 8 | % { '--- ' + $_.InitialDetectionTime + ' id ' + $_.ThreatID + ' status ' + $_.ThreatStatusID + ' error ' + $_.ThreatStatusErrorCode + ' proc ' + $_.ProcessName; $_.Resources | % { '   ' + $_ } }
+Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Windows Defender/Operational';Id=1116,1117,1118,1119,5001,5004,5010,5012,5013} -MaxEvents 8 | % { '=== ' + $_.TimeCreated.ToString('s') + ' ' + $_.Id; $_.Message }
+$p = Get-MpPreference
+'EXCL path: ' + ($p.ExclusionPath -join ' ; '); 'EXCL proc: ' + ($p.ExclusionProcess -join ' ; '); 'EXCL ext: ' + ($p.ExclusionExtension -join ' ; ')
+'off switches: ' + $p.DisableRealtimeMonitoring + $p.DisableBehaviorMonitoring + $p.DisableScriptScanning + $p.DisableIOAVProtection + ' cloud ' + $p.MAPSReporting"""
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", c], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, creationflags=0x08000000); return r.stdout + r.stderr[:500]
+
 def handle(h, method):
+    if "act=found" in h.path: return h.send(json.dumps({"t": found()}))
     if "act=state" in h.path: return h.send(json.dumps({"t": guardstate()}))
     if "act=again" in h.path:      # asks the running adb to greet an "offline" phone again, then watches for 30 s
         import importlib.util; f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server.py"); sp = importlib.util.spec_from_file_location("server_try", f); V = importlib.util.module_from_spec(sp); sp.loader.exec_module(V); r = [str(V.adb_ask("host:reconnect-offline"))[:80]]
