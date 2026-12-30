@@ -11,8 +11,15 @@ def rust():
         worst = max(worst, max(abs(i - j) for i, j in zip(array.array("h", x), array.array("h", y))))
     return {"rust": True, "difference": worst, "python_ms": round(tp * 1000, 1), "rust_ms": round(tr * 1000, 2)}
 
+def link():
+    """The new phone check of server.py, asked once: counts, yes or no, and milliseconds only."""
+    import importlib.util; f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server.py"); sp = importlib.util.spec_from_file_location("server_try", f); V = importlib.util.module_from_spec(sp); sp.loader.exec_module(V); out = {}
+    def do(n, fn): t = time.perf_counter(); r = fn(); out[n] = [r, round((time.perf_counter() - t) * 1000, 1)]
+    do("devices", lambda: (V.adb_ask("host:devices") or "none").count("\tdevice")); s = V.only(); do("list", lambda: str(V.PORT) in (V.adb_ask("reverse:list-forward", s) or "")); do("again", lambda: V.adb_ask(f"reverse:forward:tcp:{V.PORT};tcp:{V.PORT}", s) == ""); do("list2", lambda: V.tunnel_ok()); do("app_missing", V.app_missing); return out
+
 def handle(h, method):
     import psutil
+    if "act=link" in h.path: return h.send(json.dumps(link()))
     if "act=rust" in h.path: return h.send(json.dumps(rust()))
     s = min(20, max(2, float(urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query).get("s", ["8"])[0]))); n = psutil.cpu_count() or 1; root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).lower()
     def snap():
