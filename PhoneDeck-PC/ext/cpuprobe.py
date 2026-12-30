@@ -38,7 +38,20 @@ def usb():
     ps = [[p.info["name"], p.info["nice"], (p.info["cmdline"] or [])[1:4]] for p in psutil.process_iter(["name", "nice", "cmdline"]) if (p.info["name"] or "").lower() in ("adb.exe", "scrcpy.exe")]
     return {"adb": st, "win": r.stdout.splitlines(), "err": r.stderr[:300], "adbs": ps, "me": psutil.Process().nice()}
 
+def guardstate():
+    """Is the virus protection on, and did it find something? Read only, nothing is changed."""
+    import subprocess
+    c = """Get-MpComputerStatus | select AMRunningMode,AMServiceEnabled,AntivirusEnabled,RealTimeProtectionEnabled,BehaviorMonitorEnabled,IoavProtectionEnabled,OnAccessProtectionEnabled,NISEnabled,IsTamperProtected,AntivirusSignatureLastUpdated,AntivirusSignatureAge,DefenderSignaturesOutOfDate,QuickScanEndTime,FullScanStartTime,FullScanEndTime | fl
+'AV: ' + ((Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct | % { $_.displayName + ' ' + ('{0:X}' -f $_.productState) }) -join ', ')
+'THREATS: ' + @(Get-MpThreat).Count
+Get-MpThreat | select -First 10 ThreatName,IsActive,SeverityID,DidThreatExecute | fl
+Get-MpThreatDetection | sort InitialDetectionTime -desc | select -First 10 InitialDetectionTime,ThreatID,ActionSuccess,CurrentThreatExecutionStatusID,ThreatStatusID | fl
+Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Windows Defender/Operational';Id=1000,1001,1002,1005,1006,1007,1008,1015,1116,1117,1118,1119,5001,5010,5012} -MaxEvents 10 | % { $_.TimeCreated.ToString('s') + ' ' + $_.Id }
+Get-Service WinDefend,WdNisSvc,mpssvc,wscsvc | % { $_.Name + ' ' + $_.Status }"""
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", c], capture_output=True, text=True, errors="replace", timeout=120, creationflags=0x08000000); return r.stdout + r.stderr[:500]
+
 def handle(h, method):
+    if "act=state" in h.path: return h.send(json.dumps({"t": guardstate()}))
     if "act=again" in h.path:      # asks the running adb to greet an "offline" phone again, then watches for 30 s
         import importlib.util; f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server.py"); sp = importlib.util.spec_from_file_location("server_try", f); V = importlib.util.module_from_spec(sp); sp.loader.exec_module(V); r = [str(V.adb_ask("host:reconnect-offline"))[:80]]
         for _ in range(15): time.sleep(2); r.append([l.split("\t")[-1] for l in (V.adb_ask("host:devices") or "none").splitlines()])
