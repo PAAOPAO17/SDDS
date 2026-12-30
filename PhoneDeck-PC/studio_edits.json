@@ -1,0 +1,42 @@
+[
+[
+"bar.add(sf, True)\n        self.q.trace_add(\"write\", lambda *a: self.fill())\n",
+"bar.add(sf, True)\n        self.q.trace_add(\"write\", lambda *a: self.fill())\n        tabs = ttk.Frame(bar); self.tabs = {}; bar.it.insert(-1, (tabs, False)); tabs.bind(\"<Configure>\", lambda e: bar.after_idle(bar.flow), add=\"+\")\n        for p in (\"\", FROM): self.tabs[p] = b = Btn(tabs, text=p or \"All files\", command=lambda p=p: self.go(p)); b.pack(side=\"left\", padx=(12, 4) if not p else 0)\n        self.lit()\n"
+],
+[
+"        self.arrange(); self.after(300, self.refresh)\n",
+"        self.none = ttk.Label(box, style=\"CardMuted.TLabel\", justify=\"center\", wraplength=300); self.arrange(); self.after(300, self.refresh)\n"
+],
+[
+"    def go(self, p): self.path = p; self.refresh()\n",
+"    def go(self, p): self.path = p; self.lit(); self.refresh()\n    def sent(self): return (self.path + \"/\").startswith(FROM + \"/\")      # in the folder with the files that came from the other phone\n    def lit(self):\n        on = FROM if self.sent() else \"\"\n        for p, b in self.tabs.items(): b.configure(style=\"Accent.TButton\" if p == on else \"Ghost.TButton\" if MONO else \"TButton\")\n"
+],
+[
+"        rows = sorted(self.items, key=lambda i: (not i[\"dir\"], i[\"name\"].lower()))\n",
+"        rows = sorted(self.items, key=lambda i: (not i[\"dir\"], i[\"name\"].lower())); top = self.path == FROM\n        if top: rows.sort(key=lambda i: i[\"mtime\"], reverse=True)      # what was sent last comes first\n        if top and self.items == []: self.none.configure(text=\"Nothing here yet.\\nFiles you upload with Master Control on your Nothing Phone (4a) show up here.\"); self.none.place(relx=.5, rely=.42, anchor=\"center\")\n        else: self.none.place_forget()\n"
+],
+[
+"        if self.path: self.tree.insert(\"\", \"end\", iid=\"up\"",
+"        if self.path and not top: self.tree.insert(\"\", \"end\", iid=\"up\""
+],
+[
+"[(\"up\", back, None)] * bool(self.path) +",
+"[(\"up\", back, None)] * bool(self.path and not top) +"
+],
+[
+"        def work(): return [F.push(f, dest, move) for f in files]\n",
+"        def work():\n            if dest.endswith(\"/\" + FROM + \"/\"): F.sh(\"mkdir -p \" + F.q(dest))\n            return [F.push(f, dest, move) for f in files]\n"
+],
+[
+"class FilesTab(ttk.Frame):\n",
+"FROM = \"From 4a\"      # the folder that Master Control on the other phone uploads into\nclass FilesTab(ttk.Frame):\n"
+],
+[
+"    def organize(self):\n        if messagebox.askyesno(\"Organize\", \"Sort files in this folder into Photos / Documents / Videos… folders?\", parent=self):\n            self.ops([None], lambda it: {\"op\": \"organize\", \"path\": self.path}, \"Organizing…\")\n",
+"    def organize(self):\n        if self.trash(): return messagebox.showinfo(\"DECK\", \"Leave the Trash first.\", parent=self)\n        OrganizeDialog(self)\n"
+],
+[
+"def converter():\n    \"\"\"ext/convert.py",
+"class OrganizeDialog(tk.Toplevel):\n    \"\"\"Sorts loose files into Photos, Documents and so on, only in the folders that are ticked here. Nothing is ticked at the start except folders that were selected in the list.\"\"\"\n    def __init__(self, files):\n        super().__init__(files); self.files, self.vars, self.n = files, {}, {}; self.title(\"Organize\"); self.configure(bg=BG); self.geometry(\"620x560\"); self.minsize(480, 360); self.transient(files)\n        ttk.Label(self, text=\"Which folders should be organized?\", font=(FUI, pt(13), \"bold\")).pack(anchor=\"w\", padx=20, pady=(18, 4))\n        wrap(ttk.Label(self, text=\"The files in a ticked folder move into Photos, Documents, Videos and so on inside that same folder. Folders you don't tick stay exactly as they are.\", style=\"Muted.TLabel\", justify=\"left\")).pack(fill=\"x\", padx=20)\n        bar = ttk.Frame(self); bar.pack(side=\"bottom\", fill=\"x\", padx=20, pady=16); self.go = Btn(bar, text=\"Organize\", style=\"Accent.TButton\", command=self.run); self.go.pack(side=\"right\"); Btn(bar, text=\"Cancel\", command=self.destroy).pack(side=\"right\", padx=8)\n        self.sum = ttk.Label(bar, style=\"Muted.TLabel\"); self.sum.pack(side=\"left\")\n        o = ttk.Frame(self, style=\"Panel.TFrame\"); o.pack(fill=\"both\", expand=True, padx=20, pady=(12, 0)); a = ScrollArea(o, True); a.pack(fill=\"both\", expand=True, padx=14, pady=12); picked = {i[\"name\"] for i in files.selected() if i[\"dir\"]}\n        self.rows = [(files.path, \"Loose files here\")] + [(files.rel(i), i[\"name\"]) for i in sorted(files.items, key=lambda i: i[\"name\"].lower()) if i[\"dir\"]]\n        for p, name in self.rows:\n            r = ttk.Frame(a.body, style=\"Card.TFrame\"); r.pack(fill=\"x\", pady=3); v = tk.BooleanVar(value=p != files.path and name in picked); b = Chk(r, text=mid(name, 34), variable=v, command=self.count); b.pack(side=\"left\"); b.state([\"disabled\"]); l = ttk.Label(r, text=\"Looking…\", style=\"CardMuted.TLabel\"); l.pack(side=\"right\", padx=(8, 4)); self.vars[p] = (v, b, l)\n        self.count(); self.bind(\"<Escape>\", lambda e: self.destroy()); threading.Thread(target=self.look, args=(list(files.items),), daemon=True).start()\n    def look(self, here):      # what would move, folder by folder\n        for p, _ in self.rows:\n            try: r = F.to_sort(p, here if p == self.files.path else None)\n            except Exception: r = None\n            try: self.after(0, self.found, p, r)\n            except (tk.TclError, RuntimeError): return\n    def found(self, p, r):\n        v, b, l = self.vars[p]; n = sum(r.values()) if r else 0; self.n[p] = n\n        l.config(text=\"Couldn't look inside\" if r is None else \", \".join(f\"{k} {c}\" for k, c in sorted(r.items(), key=lambda x: -x[1])[:3]) + (f\", {sum(sorted(r.values())[:-3])} more\" if len(r) > 3 else \"\") if n else \"Nothing to sort\")\n        if n: b.state([\"!disabled\"])\n        else: v.set(False)\n        self.count()\n    def chosen(self): return [p for p, _ in self.rows if self.vars[p][0].get() and self.n.get(p)]\n    def count(self):\n        c = self.chosen(); n = sum(self.n[p] for p in c); self.go.state([\"!disabled\" if c else \"disabled\"]); self.sum.config(text=f\"{n} file{'s' * (n != 1)} will move\" if c else \"Nothing ticked yet\")\n    def run(self):\n        c = self.chosen(); self.destroy()\n        def work():\n            for p in c: F.op({\"op\": \"organize\", \"path\": p})\n        c and self.files.run(work, lambda r: self.files.refresh(f\"   ·   {len(c)} folder{'s' * (len(c) != 1)} organized\" if c != [self.files.path] else \"   ·   organized\"), \"Organizing…\")\n\ndef converter():\n    \"\"\"ext/convert.py"
+]
+]

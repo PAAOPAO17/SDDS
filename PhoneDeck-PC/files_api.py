@@ -259,6 +259,15 @@ def convert(rel, to):
     shutil.rmtree(work)
     return out.name
 
+def sortable(rel, items=None):
+    """The files that Organize would move in this one folder. Its folders stay, and so do photos that already are in a folder named Photos."""
+    return [i for i in (listing(rel)["items"] if items is None else items) if not i["dir"] and i["cat"] != posixpath.basename(rel)]
+
+def to_sort(rel, items=None):      # how many of each kind
+    n = {}
+    for i in sortable(rel, items): n[i["cat"]] = n.get(i["cat"], 0) + 1
+    return n
+
 def op(d):
     o = d["op"]; p, rel = full(d.get("path", "")); base = posixpath.basename(p)
     if o == "mkdir": sh(f"mkdir -p {q(p + '/' + d['name'])}")
@@ -286,13 +295,12 @@ def op(d):
         t[rel] = cur; TAGS.write_text(json.dumps(t))
     elif o == "organize":
         by = {}
-        for i in listing(rel)["items"]:
-            if not i["dir"]: by.setdefault(i["cat"], []).append(q(p + "/" + i["name"]))
+        for i in sortable(rel): by.setdefault(i["cat"], []).append(q(p + "/" + i["name"]))
         for c, fs in by.items():      # many files in one command
             while fs:
                 n, L = 0, 0
                 while n < len(fs) and n < 60 and (not n or L + len(fs[n]) < 5000): L += len(fs[n]) + 1; n += 1
-                sh(f"mkdir -p {q(p + '/' + c)}; mv {' '.join(fs[:n])} {q(p + '/' + c + '/')}"); fs = fs[n:]
+                sh(f"mkdir -p {q(p + '/' + c)}; mv -n {' '.join(fs[:n])} {q(p + '/' + c + '/')}"); fs = fs[n:]
     elif o == "convert": return {"ok": True, "name": convert(rel, d["to"])}
     return {"ok": True}
 
