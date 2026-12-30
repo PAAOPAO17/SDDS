@@ -9,19 +9,19 @@ window.HUB = (() => {
   const ico = k => `<svg class="i" viewBox="0 0 24 24">${IC[k]}</svg>`, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const calm = matchMedia("(prefers-reduced-motion:reduce)");
   const css = document.createElement("style"); css.textContent = `
-#hub{position:fixed;inset:0;z-index:15;background:radial-gradient(circle,#1b1b1b 1px,transparent 1.4px) 50% 0/18px 18px #000;display:grid;grid-template:48px auto auto minmax(0,1fr)/minmax(0,1fr);padding:calc(var(--top) + 10px) 0 calc(var(--bot) + 14px);will-change:transform;touch-action:none}
+#hub{position:fixed;inset:0;z-index:15;background:radial-gradient(circle,#1b1b1b 1px,transparent 1.4px) 50% 0/18px 18px #000;display:grid;grid-template:40px auto auto minmax(0,1fr)/minmax(0,1fr);padding:calc(var(--top) + 10px) 0 calc(var(--bot) + 14px);will-change:transform;touch-action:none}
 #hub .ht{display:flex;justify-content:space-between;align-items:center;padding:0 24px;font:500 12px ui-monospace,"Roboto Mono",Menlo,monospace;letter-spacing:.14em;color:rgb(${ICE});text-transform:uppercase}#hub .ht span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;padding-right:12px}
-#hcore{position:relative;width:min(100vw - 28px,41vh,470px);aspect-ratio:1;margin:0 auto;touch-action:none}#hcore canvas{position:absolute;inset:0;width:100%;height:100%}
+#hcore{position:relative;width:min(100vw - 28px,var(--core,41vh),470px);aspect-ratio:1;margin:0 auto;touch-action:none}#hcore canvas{position:absolute;inset:0;width:100%;height:100%}
 #hmid{position:absolute;inset:27%;border-radius:50%}
 #hsong{text-align:center;padding:4px 28px 0;min-width:0}#hsong b,#hsong span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hsong b{font-size:20px;font-weight:600;line-height:1.25}#hsong span{color:var(--muted);font-size:14px;min-height:20px}
 #hctl{display:flex;justify-content:center;align-items:center;gap:26px;margin-top:8px}#hctl button{width:52px;height:52px;display:grid;place-items:center;border-radius:50%}#hctl button:active{background:var(--s2)}#hctl #hpp{width:58px;height:58px;background:var(--red);color:#000}#hctl #hpp:active{background:#ff7a7a}#hctl .i{fill:currentColor}
 #hdeck{min-height:0;display:flex;flex-direction:column;margin-top:14px}
 #htabs{display:flex;justify-content:center;gap:4px;flex:none;overflow-x:auto;scrollbar-width:none;padding:0 12px}#htabs button{height:44px;padding:0 15px;color:var(--muted);font-size:15px;font-weight:500;position:relative;white-space:nowrap}#htabs button[aria-pressed=true]{color:var(--text)}#htabs button[aria-pressed=true]::after{content:"";position:absolute;left:50%;bottom:4px;width:18px;height:3px;margin-left:-9px;border-radius:2px;background:var(--red)}
-#hgrid{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;touch-action:pan-y;padding:8px 0 10px;--w:min(23vw,96px);--g:4px}
+#hgrid{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;touch-action:pan-y;padding:8px 0 10px;--w:min(22vw,92px);--g:4px}
 .hr{display:flex;justify-content:center;gap:var(--g)}.hr+.hr{margin-top:calc(var(--w) * -.2)}
 .hx{width:var(--w);height:calc(var(--w) * 1.1);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#2c2c2c;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:11.5px;font-weight:500;line-height:1.1;flex:none}
 .hx::before{content:"";position:absolute;inset:1.2px;clip-path:inherit;background:#101010;transition:background .15s}.hx>*{position:relative}.hx:active,.hx.ok{color:#000;background:rgb(${ICE})}.hx:active::before,.hx.ok::before{background:rgb(${ICE})}.hx.no,.hx.no::before{background:var(--red);color:#000}
-.hx .i{width:25px;height:25px;stroke-width:1.5}.hx img{width:27px;height:27px;object-fit:contain;filter:grayscale(1)}.hx em{font-style:normal;font-size:22px;line-height:27px;filter:grayscale(1)}.hx .l{max-width:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hx .i{width:25px;height:25px;stroke-width:1.5}.hx img{width:27px;height:27px;object-fit:contain;filter:grayscale(1)}.hx em{font-style:normal;font-size:22px;line-height:27px;filter:grayscale(1)}.hx .l{max-width:88%;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hx .k{position:absolute;top:13%;width:11px!important;height:11px!important;color:var(--red)}
 #hnone{margin:auto;padding:20px 40px;text-align:center;color:var(--muted)}
 @media (orientation:landscape){#hub{grid-template:32px auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1.15fr);column-gap:8px}#hub .ht{grid-column:1/-1}#hcore{grid-area:2/1/3/2;width:min(44vw,100vh - 175px)}#hsong{grid-area:3/1/4/2}#hsong span{display:none}#hctl{margin-top:2px}#hctl button{width:44px;height:44px}#hctl #hpp{width:46px;height:46px}#hdeck{grid-area:2/2/4/3;margin-top:0}#hgrid{--w:min(11.5vw,96px)}}`;
@@ -90,7 +90,7 @@ window.HUB = (() => {
       g.fillStyle = "#9b9b97"; g.font = `500 ${R * .075}px system-ui,sans-serif`; g.fillText(t.toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short"}), 0, oy + 9.6 * q);
     }
   }
-  let last = 0; const loop = n => { if (!on) return; requestAnimationFrame(loop); if (document.hidden || n - last < 30) return; draw(Math.min(.1, (n - last) / 1000)); last = n; };
+  let last = 0, sliding = false, drawnOnce = false; const loop = n => { if (!on) return; requestAnimationFrame(loop); if (document.hidden || n - last < 30 || (sliding && drawnOnce)) return; drawnOnce = true; draw(Math.min(.1, (n - last) / 1000)); last = n; };
 
   // ---- PhoneDeck's buttons
   let page = store.get("hubPage", ""), sig = "";
@@ -98,7 +98,8 @@ window.HUB = (() => {
   const face = b => { const l = (b.label || "").toLowerCase(), w = WORDS.find(x => new RegExp(x[0]).test(l)); return w ? ico(w[1]) : MAP[b.id] ? ico(MAP[b.id][1]) : null; };
   const SHORT = {"Keyboard lights": "Key lights", "Eye + hand control": "Eye + hand", "Phone webcam": "Webcam", "Gesture volume": "Gestures"};
   const name = (b, L) => { const p = (b.label || "").split(" / "); return SHORT[b.label] || (/cinematic/.test(b.id) && "Cinematic") || (p[1] && L.some(o => o !== b && (o.label || "").split(" / ")[0] === p[0]) ? p[1] : p[0]); };      // two called "Music": the second part tells them apart
-  function deck(force) {
+  function deck(force) { draws(force); fit(); }
+  function draws(force) {
     if (!on) return;
     if (!S.deck || !cfg) { sig = ""; $("htabs").textContent = ""; $("hgrid").innerHTML = `<p id="hnone">${S.deck ? "Loading your buttons…" : "PhoneDeck isn't running. Open it on your PC and your buttons show up here."}</p>`; return; }
     const list = cfg.buttons.filter(visible), want = ["Apps", "PC", "Controls", "Hands"], rank = x => want.includes(x) ? want.indexOf(x) : 9, tabs = [...new Set(list.map(group))].sort((a, b) => rank(a) - rank(b));
@@ -118,18 +119,26 @@ window.HUB = (() => {
     }));
     const short = rows.length > 1 && rows.at(-1).length % 2 !== (rows.length % 2 ? 0 : 1); if (short) { const f = document.createElement("i"); f.style.cssText = "width:var(--w);flex:none"; $("hgrid").lastChild.append(f); }        // the last row stays in the honeycomb
   }
+  // the ring gets what is left over, so that the page with the most buttons fits without scrolling
+  function fit() {
+    if (!on || !cfg || innerWidth > innerHeight) return el.style.removeProperty("--core");
+    const n = {}; cfg.buttons.filter(visible).forEach(b => { const k = group(b); n[k] = (n[k] || 0) + 1; }); let rows = 1; for (let k of Object.values(n)) { let r = 0; for (let w = 4; k > 0; w = 7 - w) { k -= w; r++; } rows = Math.max(rows, r); }
+    const st = getComputedStyle(el), w = Math.min(innerWidth * .22, 92), need = w * 1.1 + (rows - 1) * w * .9 + 20, free = innerHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom) - 40 - $("hsong").offsetHeight - 14 - $("htabs").offsetHeight - need;
+    el.style.setProperty("--core", Math.round(clamp(free, innerWidth * .56, innerHeight * .41)) + "px");
+  }
+  addEventListener("resize", () => fit());
   function pick(t) { page = t; store.set("hubPage", t); buzz(8); deck(); $("hgrid").scrollTop = 0; }
   let gx = null, gy; $("hgrid").addEventListener("touchstart", e => { gx = e.touches[0].clientX; gy = e.touches[0].clientY; }, {passive: true});
   $("hgrid").addEventListener("touchend", e => { if (gx === null) return; const dx = e.changedTouches[0].clientX - gx, dy = e.changedTouches[0].clientY - gy; gx = null; if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return; const t = [...$("htabs").children], k = t.findIndex(b => b.textContent === page) + (dx < 0 ? 1 : -1); if (t[k]) pick(t[k].textContent); }, {passive: true});
 
   // ---- opening and closing. It follows the finger: from below on the way in, over the top on the way out
   const head = () => { $("hpc").textContent = $("pc").textContent; $("hck").textContent = art || !S.deck ? new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : `CPU ${Math.round(load.cpu * 100)}  MEM ${Math.round(load.ram * 100)}`; };
-  const place = y => { el.style.transform = y ? `translateY(${y}px)` : ""; const k = clamp(1 - Math.abs(y) / innerHeight, 0, 1); HOME.style.transform = y > 0 || !y ? `scale(${1 - k * .07})` : ""; HOME.style.opacity = y > 0 ? 1 - k * .8 : 1; };
+  const place = y => { sliding = !!y; el.style.transform = y ? `translateY(${y}px)` : ""; const k = clamp(1 - Math.abs(y) / innerHeight, 0, 1); HOME.style.transform = y > 0 || !y ? `scale(${1 - k * .07})` : ""; HOME.style.opacity = y > 0 ? 1 - k * .8 : 1; };
   const slide = (from, to, done) => { const t0 = performance.now(), ms = calm.matches ? 1 : 170 + 170 * Math.abs(to - from) / innerHeight; let over = false; const fin = () => { if (over) return; over = true; place(to); done && done(); }; const f = n => { if (over) return; const k = clamp((n - t0) / ms, 0, 1); if (k === 1) return fin(); place(from + (to - from) * (1 - (1 - k) ** 3)); requestAnimationFrame(f); }; requestAnimationFrame(f); setTimeout(fin, ms + 300); };
   const mem = v => { try { v ? sessionStorage.setItem("hub", "1") : sessionStorage.removeItem("hub"); } catch {} };
-  function wake() { if (on) return; on = true; boot = 0; sig = ""; el.hidden = false; vol = S.vol / 100; head(); music(); health(); deck(); loadDeck(); last = performance.now(); requestAnimationFrame(loop); }
-  function rest() { on = false; el.hidden = true; el.style.transform = ""; HOME.style.transform = HOME.style.opacity = ""; }
-  function settled() { HOME.style.transform = HOME.style.opacity = ""; HOME.inert = true; mem(1); if (!history.state?.hub) history.pushState({hub: 1}, ""); }
+  function wake() { if (on) return; on = true; boot = 0; drawnOnce = false; HOME.style.willChange = "transform,opacity"; sig = ""; el.hidden = false; vol = S.vol / 100; head(); music(); health(); deck(); loadDeck(); last = performance.now(); requestAnimationFrame(loop); }
+  function rest() { on = false; el.hidden = true; el.style.transform = ""; HOME.style.transform = HOME.style.opacity = HOME.style.willChange = ""; }
+  function settled() { HOME.style.transform = HOME.style.opacity = HOME.style.willChange = ""; HOME.inert = true; mem(1); if (!history.state?.hub) history.pushState({hub: 1}, ""); }
   function open(from = innerHeight) { wake(); place(from); slide(from, 0, settled); }
   function close(from = 0, up) { if (!on) return; HOME.inert = false; mem(0); if (history.state?.hub) { quiet = true; history.back(); } slide(from, up ? -innerHeight : innerHeight, rest); }
   let quiet = false; addEventListener("popstate", () => { if (quiet) { quiet = false; return; } if (on && !history.state?.hub) { HOME.inert = false; mem(0); slide(0, innerHeight, rest); } });

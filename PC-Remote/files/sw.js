@@ -17,7 +17,7 @@ self.addEventListener("fetch", e => {
 self.addEventListener("push", e => {
   const d = e.data ? e.data.json() : {};
   e.waitUntil(self.registration.showNotification(d.title || "Master Control", {
-    body: d.body || "", icon: "/icon-192.png", badge: "/icon-192.png", tag: d.tag || "pc-status", renotify: true
+    body: d.body || "", icon: "/icon-192.png", badge: "/icon-192.png", tag: d.tag || "pc-status", renotify: true, ...(d.alarm ? {requireInteraction: true, vibrate: [400, 150, 400, 150, 800]} : {})
   }));
 });
 

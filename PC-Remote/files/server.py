@@ -51,11 +51,12 @@ vapid = Vapid.from_file(VAPID_DB)
 VAPID_PUB = e(vapid.public_key.public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
 
 
-def notify(title, body, targets=None, tag="pc-status"):
+def notify(title, body, targets=None, tag="pc-status", alarm=False):
     ok = False
     for sub in list(targets or subs):
         try:
-            webpush(subscription_info=sub, data=json.dumps({"title": title, "body": body, "tag": tag}),
+            webpush(subscription_info=sub, data=json.dumps({"title": title, "body": body, "tag": tag, "alarm": alarm}),
+                    **({"ttl": 86400, "headers": {"Urgency": "high"}} if alarm else {}),        # wakes a sleeping phone, and waits a day for one that is off
                     vapid_private_key=vapid, vapid_claims={"sub": VAPID_SUB})
             ok = True
         except WebPushException as ex:
@@ -93,6 +94,7 @@ try: settings = json.load(open(SETTINGS_DB))
 except Exception: settings = {}
 settings.setdefault("activity_alerts", True)
 settings.setdefault("idle_minutes", 5)
+settings.setdefault("danger_alerts", True)
 def save_settings(): json.dump(settings, open(SETTINGS_DB, "w"))
 
 def write_config():   # tells the Windows helper how long "idle" is
@@ -166,6 +168,23 @@ def _activity_loop():
         time.sleep(2)
 
 
+# ---- alarms: a virus, protection switched off, a crash, a failing or full disk (the Windows helper finds them and writes one file each)
+def _send_alarm(a):
+    for _ in range(30):
+        if not subs or notify("⚠ " + str(a.get("title", "Your PC needs you"))[:80], str(a.get("body", ""))[:240], tag="pc-alarm-" + str(a.get("kind", ""))[:20], alarm=True): return
+        time.sleep(20)
+
+def _alarm_loop():
+    while True:
+        try:
+            for f in sorted(x for x in os.listdir("/trigger") if x.startswith("alarm-") and x.endswith(".json")):
+                try: a = json.loads(open("/trigger/" + f, encoding="utf-8-sig").read())
+                finally: os.remove("/trigger/" + f)
+                if settings["danger_alerts"]: threading.Thread(target=_send_alarm, args=(a,), daemon=True).start()
+        except Exception as ex: print("alarm error:", ex, flush=True)
+        time.sleep(3)
+
+
 KEYS = ("enter", "backspace", "escape", "tab", "delete", "up", "down", "left", "right", "start", "switch", "copy", "paste", "undo", "selectall", "closetab", "newtab")
 
 
@@ -226,7 +245,7 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/files?old": self.path = "/files"; deck.proxy(self, "GET", self.rp()[1])      # the deck's own page for them, made for its small screen
         elif page == "/files" and deck.unlocked(self): self.out(302, extra={"Location": "/drive#PhoneDeck"})
         elif self.path == "/api/push/key": self.out(200, json.dumps({"key": VAPID_PUB}).encode())
-        elif self.path == "/api/ping": self.out(200, json.dumps({"v": BUILD, "enrolled": bool(creds), "watcher": watcher_alive(), "alerts": settings["activity_alerts"], "idle": settings["idle_minutes"], "deck": deck.alive(), "unlocked": deck.unlocked(self), "pc": _info().get("pc", "") if deck.unlocked(self) else "", "typing": _info().get("platform") != "mac", **(_locks() if deck.unlocked(self) else {}), "message": os.path.exists("/trigger/message.on"), **_audio()}).encode())
+        elif self.path == "/api/ping": self.out(200, json.dumps({"v": BUILD, "enrolled": bool(creds), "watcher": watcher_alive(), "alerts": settings["activity_alerts"], "alarms": settings["danger_alerts"], "idle": settings["idle_minutes"], "deck": deck.alive(), "unlocked": deck.unlocked(self), "pc": _info().get("pc", "") if deck.unlocked(self) else "", "typing": _info().get("platform") != "mac", **(_locks() if deck.unlocked(self) else {}), "message": os.path.exists("/trigger/message.on"), **_audio()}).encode())
         elif self.path.startswith("/api/stream?"):
             qs = parse_qs(urlsplit(self.path).query)
             exp = vtokens.get(qs.get("t", [""])[0], 0)
@@ -378,6 +397,14 @@ class H(BaseHTTPRequestHandler):
                 if not self.allowed(): return self.out(401)
                 settings["activity_alerts"] = bool(json.loads(self.body()).get("on")); save_settings()
                 self.out(200, json.dumps({"on": settings["activity_alerts"]}).encode())
+            elif p == "/api/alarms":
+                if not self.allowed(): return self.out(401)
+                settings["danger_alerts"] = bool(json.loads(self.body()).get("on")); save_settings()
+                self.out(200, json.dumps({"on": settings["danger_alerts"]}).encode())
+            elif p == "/api/alarms/test":
+                if not self.allowed(): return self.out(401)
+                if not subs: return self.out(409)
+                self.out(200 if notify("⚠ Test alarm", "Your PC is fine. A real alarm looks like this.", tag="pc-alarm-test", alarm=True) else 502)
             elif p == "/api/view/start":
                 if not self.allowed(): return self.out(401)
                 if not watcher_alive(): return self.out(503)   # helper on the PC isn't running
@@ -400,4 +427,5 @@ if __name__ == "__main__":
     write_config()
     threading.Thread(target=_poll_alive, daemon=True).start()
     threading.Thread(target=_activity_loop, daemon=True).start()
+    threading.Thread(target=_alarm_loop, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 8080), H).serve_forever()

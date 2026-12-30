@@ -175,6 +175,43 @@ while ($true) { Update-Info; Start-Sleep -Seconds 20 }
 $infoThread = [powershell]::Create()
 $infoThread.AddScript($infoCode.ToString()).AddArgument($dir) | Out-Null
 $infoThread.BeginInvoke() | Out-Null
+# Looks for serious trouble in Windows' own logs and leaves a file for each: the container sends it to your phone. Reads only.
+$alarmCode = {
+param($dir)
+$seen = @{}; $told = @{}; $mark = "$dir\alarms-seen.txt"; $since = (Get-Date).AddMinutes(-2)
+try { $t = [datetime]::Parse([System.IO.File]::ReadAllText($mark), $null, "RoundtripKind"); if ($t -lt $since) { $since = $t } } catch { }     # what happened while the PC was restarting counts too
+if ($since -lt (Get-Date).AddHours(-12)) { $since = (Get-Date).AddHours(-12) }
+function Send-Alarm($kind, $title, $body) {
+    $k = "$kind|$body"; if ($told[$k] -and ((Get-Date) - $told[$k]).TotalHours -lt 6) { return }
+    $told[$k] = Get-Date; $n = "$dir\alarm-$([datetime]::UtcNow.Ticks)-$kind"
+    [System.IO.File]::WriteAllText("$n.tmp", (@{ kind = $kind; title = $title; body = $body } | ConvertTo-Json -Compress)); Move-Item "$n.tmp" "$n.json" -Force
+}
+function Get-New($filter) {
+    $filter.StartTime = $since.AddSeconds(-60)
+    foreach ($e in @(Get-WinEvent -FilterHashtable $filter -MaxEvents 40 -ErrorAction SilentlyContinue)) { $k = "$($e.LogName)|$($e.RecordId)"; if (-not $seen[$k]) { $seen[$k] = 1; $e } }
+}
+function Get-Field($e, $name) { try { [string](([xml]$e.ToXml()).Event.EventData.Data | Where-Object { $_.Name -eq $name } | Select-Object -First 1).'#text' } catch { "" } }
+function Find-Trouble {
+    $start = Get-Date
+    $av = @(Get-New @{ LogName = "Microsoft-Windows-Windows Defender/Operational"; Id = 1006, 1116, 1117, 1118, 1119, 5001, 5010, 5012 } | Sort-Object TimeCreated)
+    foreach ($g in @($av | Where-Object { $_.Id -lt 2000 } | Group-Object { Get-Field $_ "Threat Name" })) {
+        $ids = @($g.Group | ForEach-Object { $_.Id }); $file = Split-Path (((Get-Field $g.Group[0] "Path") -split ";")[0] -replace "^\w+:_", "") -Leaf -ErrorAction SilentlyContinue
+        $what = $g.Name + $(if ($file) { " in $file" })
+        if ($ids -contains 1118 -or $ids -contains 1119) { Send-Alarm "virus" "A virus could not be removed" "$what. Open Windows Security on your PC." }
+        elseif ($ids -contains 1117) { Send-Alarm "virus" "Virus found and dealt with" "$what. Windows Defender took care of it." }
+        else { Send-Alarm "virus" "Virus found on your PC" "$what. Open Windows Security on your PC." }
+    }
+    if (@($av | Where-Object { $_.Id -ge 5000 }).Count) { Send-Alarm "shield" "Virus protection was switched off" "Windows Defender's protection is off. If that wasn't you, look at your PC." }
+    if (@(Get-New @{ LogName = "System"; ProviderName = "Microsoft-Windows-Kernel-Power"; Id = 41 }).Count) { Send-Alarm "crash" "Your PC stopped without shutting down" "It crashed or lost power, and has started again." }
+    if (@(Get-New @{ LogName = "System"; ProviderName = "disk"; Id = 7, 51, 52 }).Count) { Send-Alarm "disk" "A disk in your PC has errors" "Windows reported a disk problem. Copy your important files soon." }
+    try { $c = New-Object System.IO.DriveInfo $env:SystemDrive; if ($c.AvailableFreeSpace -lt 2GB) { Send-Alarm "space" "Your PC is almost full" "Less than 2 GB is free on $env:SystemDrive." } } catch { }
+    $script:since = $start; try { [System.IO.File]::WriteAllText($mark, $start.ToString("o")) } catch { }
+}
+while ($true) { try { Find-Trouble } catch { }; Start-Sleep -Seconds 15 }
+}
+$alarmThread = [powershell]::Create()
+$alarmThread.AddScript($alarmCode.ToString()).AddArgument($dir) | Out-Null
+$alarmThread.BeginInvoke() | Out-Null
 # started by Windows' task scheduler it would only get the processor time that other programs leave over
 try { [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = "Normal" } catch { }
 

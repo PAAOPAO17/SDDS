@@ -216,6 +216,8 @@ select option{background:#141414}
       <div class="list">
         <button class="li" id="alerts" role="switch" aria-checked="false"><div>Activity alerts<small>Tells you when someone uses your PC after it sat idle</small></div><span class="sw"></span></button>
         <label class="li"><div>Idle time<small>How long it must sit idle first</small></div><select id="idle" aria-label="Idle time"><option value="1">1 min</option><option value="2">2 min</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select></label>
+        <button class="li" id="alarms" role="switch" aria-checked="true"><div>PC alarms<small>A virus, protection switched off, a crash, or a failing or full disk</small></div><span class="sw"></span></button>
+        <button class="li" id="alarmt"><div>Send a test alarm<small>Then add it to your phone's Essential Notifications for the light</small></div><svg class="i"><use href="#i-go"/></svg></button>
         <button class="li" id="notify"><div>Notifications on this phone<small id="nstate">Needed for alerts and "your PC is on"</small></div><svg class="i"><use href="#i-go"/></svg></button>
       </div>
       <div class="list">
@@ -357,7 +359,7 @@ async function ping() {
       let tried; try { tried = sessionStorage.getItem("pcr_v"); sessionStorage.setItem("pcr_v", j.v); } catch { tried = j.v; }
       if (tried !== j.v) return location.reload();
     }
-    Object.assign(S, {online: true, enrolled: j.enrolled, unlocked: j.unlocked, deck: j.deck, helper: j.watcher, msg: j.message, alerts: j.alerts, idle: j.idle, typing: j.typing, lock: j.lock ?? null, winlock: !!j.winlock});
+    Object.assign(S, {online: true, enrolled: j.enrolled, unlocked: j.unlocked, deck: j.deck, helper: j.watcher, msg: j.message, alerts: j.alerts, alarms: j.alarms !== false, idle: j.idle, typing: j.typing, lock: j.lock ?? null, winlock: !!j.winlock});
     if (j.unlocked && !known()) known(true);
     if (j.pc) $("pc").textContent = j.pc;
     if (!volBusy && typeof j.volume === "number") { S.vol = j.volume; S.muted = !!j.muted; }
@@ -370,7 +372,7 @@ function paint() {
   paintSpk();
   const bad = !S.online || !S.helper; $("head").classList.toggle("bad", bad);
   $("state").textContent = !S.online ? "Offline" : !S.helper ? "Helper not running" : S.deck ? "Connected" : "PhoneDeck closed";
-  $("clear").hidden = !S.msg; $("alerts").setAttribute("aria-checked", S.alerts);
+  $("clear").hidden = !S.msg; $("alerts").setAttribute("aria-checked", S.alerts); $("alarms").setAttribute("aria-checked", S.alarms !== false);
   if (document.activeElement !== $("idle")) $("idle").value = S.idle;
   const open = S.lock === true; $("lkt").textContent = open ? "Unlock PC" : S.winlock ? "Windows locked" : "Lock PC"; setUse($("lki"), open ? "open" : "lock"); $("lock").classList.toggle("up", open);
   $("files").hidden = !S.deck; if (store.get("phone", "")) $("filest").textContent = store.get("phone") + " files";
@@ -641,6 +643,8 @@ $("typer").onsubmit = e => { e.preventDefault(); const t = $("text").value; if (
   const b = document.createElement("button"); b.className = "chip"; b.textContent = t; if (n) b.setAttribute("aria-label", n); b.onclick = () => { buzz(8); type({key: k}); }; $("keys").append(b); });
 
 // ---- settings
+$("alarms").onclick = attempt(async () => { S.alarms = (await check(await post("/api/alarms", {on: S.alarms === false}), "Couldn't change it").json()).on; paint(); });
+$("alarmt").onclick = attempt(async () => { const r = await post("/api/alarms/test", {}); if (r.status === 409) throw new Error("Turn on Notifications on this phone first"); check(r, "The alarm couldn't be sent"); toast("Alarm sent"); });
 $("alerts").onclick = attempt(async () => { S.alerts = (await check(await post("/api/alerts", {on: !S.alerts}), "Couldn't change it").json()).on; paint(); });
 $("idle").onchange = attempt(async () => { S.idle = (await check(await post("/api/idle", {minutes: +$("idle").value}), "Couldn't change it").json()).minutes; $("idle").blur(); paint(); });
 const canPush = secure && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
