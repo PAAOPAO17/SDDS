@@ -52,9 +52,20 @@ def already_running():
     _mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "PhoneDeck-single-instance")
     return ctypes.windll.kernel32.GetLastError() == 183      # ERROR_ALREADY_EXISTS
 
+def crash_log():
+    """If the program ends with a memory error, cache/deck-crash.log says which code was running. The one before is kept."""
+    global _crash
+    try:
+        import faulthandler, time
+        f = DATA / "cache" / "deck-crash.log"; f.parent.mkdir(exist_ok=True)
+        if f.exists() and "Fatal" in f.read_text(encoding="utf-8", errors="replace"): f.replace(f.with_name("deck-crash-before.log"))
+        _crash = open(f, "w", encoding="utf-8"); _crash.write(time.strftime("PhoneDeck started %Y-%m-%d %H:%M:%S\n")); _crash.flush(); faulthandler.enable(_crash)
+    except Exception: pass
+
 def main():
     try:
         if already_running(): raise OSError
+        crash_log()
         server.start(block=False)
     except OSError:
         msg("PhoneDeck is already running (look for its icon near the clock, click the ^ arrow).\n"

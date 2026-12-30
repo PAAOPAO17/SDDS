@@ -5,7 +5,7 @@ from paths import ROOT, DATA
 import sync_api
 
 LY = DATA / "cache" / "lyrics"; LY.mkdir(parents=True, exist_ok=True)
-S = {"id": "", "key": "", "art": b"", "artv": 0, "meta": {}, "prev_hash": "", "since": 0.0, "pending": False}
+S = {"sure": False, "look": 0.0, "cand": "", "id": "", "key": "", "art": b"", "artv": 0, "meta": {}, "prev_hash": "", "since": 0.0, "pending": False}
 LOOP = asyncio.new_event_loop()                      # one long-lived loop: no per-request setup delay
 threading.Thread(target=LOOP.run_forever, daemon=True).start()
 _M = {}
@@ -109,6 +109,26 @@ def lookup_art(m):
         pass
     return b""
 
+def _queue_art(key):
+    """(cover, known): the cover YouTube Music itself has for this song, sent by the browser extension (ext/upnext.py). It names the song it belongs to, so a video in another tab can't get in between.
+    known: the extension knows this song, so its cover is on its way."""
+    b = getattr(S.get("srv"), "upnext", None)
+    if not b or time.time() - b["at"] > 90: return b"", False      # a tab in the background only reports about once a minute
+    i = b.get("keys", {}).get(key)
+    return (b["art"].get(i) or b"", True) if i else (b"", False)
+
+def _cover(key, b, now=None):
+    """Takes over the player's picture b, at the right moment. A browser hands out a picture that belongs to another tab, or to the song before, until it has fetched the right one,
+    so the first new picture is shown but looked at again for as long as the song plays. Returns when to read the player's picture next."""
+    now = now or time.time(); age = now - S["since"]; h = hashlib.md5(b).hexdigest() if b else ""
+    if S["pending"]:
+        if b and (h != S["prev_hash"] or age > 1.8): S.update(art=b, pending=False, artv=S["artv"] + 1, cand="")
+    elif b and h != hashlib.md5(S["art"]).hexdigest():
+        if S.get("cand") == h: S.update(art=b, artv=S["artv"] + 1, cand="")      # seen twice, so it is not the next song's picture arriving a moment early
+        else: S["cand"] = h; return now + 1
+    else: S["cand"] = ""
+    return now + (0 if S["pending"] else 2 if age < 12 else 5 if age < 40 else 20)
+
 TR = {"id": "", "o": [], "bad": 0}
 def _track(tid, raw, playing, rate=1.0, now=None):
     """Players republish their position in small, uneven steps (and a browser tab does it late), so one raw reading can be 0.2-0.5 s off.
@@ -142,15 +162,16 @@ async def _now():
     if tid != S["id"]:   # new song: forget the old cover straight away
         S.update(id=tid, key=key, meta={"title": title, "artist": artist, "album": p.album_title or "", "dur": dur},
                  prev_hash=hashlib.md5(S["art"]).hexdigest() if S["art"] else S["prev_hash"],
-                 art=b"", pending=True, since=time.time(), artv=S["artv"] + 1)
+                 art=b"", pending=True, sure=False, cand="", look=0.0, since=time.time(), artv=S["artv"] + 1)
         prefetch(key, S["meta"])
         threading.Thread(target=lambda m=dict(S["meta"]), k=key: genre(m, k), daemon=True).start()   # look the genre up now, so the style is known before the first line
         _listen(key)
-    if S["pending"]:     # players update the thumbnail a moment after the title: only accept a NEW image
-        b, age = await _art(p), time.time() - S["since"]
-        if b and (hashlib.md5(b).hexdigest() != S["prev_hash"] or age > 1.8):
-            S.update(art=b, pending=False, artv=S["artv"] + 1)
-        elif not b and age > 2.5:
+    age = time.time() - S["since"]; own, known = _queue_art(key)
+    if own:
+        if not S["sure"]: S.update(art=own, pending=False, sure=True, artv=S["artv"] + 1)
+    elif not S["sure"] and time.time() >= S["look"] and not (known and age < 2.5):     # players update the thumbnail a moment after the title: only accept a NEW image
+        b = await _art(p); S["look"] = _cover(key, b)
+        if not b and S["pending"] and age > 2.5:
             c = await asyncio.get_running_loop().run_in_executor(None, lookup_art, S["meta"])
             S.update(art=c, pending=False, artv=S["artv"] + 1)
     S["app"] = s.source_app_user_model_id or ""
@@ -371,55 +392,86 @@ def doctor():
     listen_sync.diagnose({"title": m.get("title", ""), "artist": m.get("artist", ""), "dur": m.get("dur", 0), "ver": ver, "vers": vers, "diff": diff},
                          lambda: _lines(key), _pos, lambda pts: _add_points(key, pts), all_versions, set_pick)
 
-def _heard(key):
-    try: return json.loads((LY / f"{key}.heard.json").read_text(encoding="utf-8"))
-    except Exception: return []
 
-def _fit(obs, usual=0.0):
-    """Readings [time, offset, confidence] -> the timing curve. One reading can be wrong by seconds, so a reading only counts when another agrees
-    with it, or when it is very clear and close to what this player usually needs. A later part of the song may have its own offset."""
-    obs = sorted(obs); near = lambda a, b: abs(a[1] - b[1]) <= .3
-    ok = [a for a in obs if any(b is not a and near(a, b) for b in obs)] or [a for a in obs if a[2] >= 4.5 and abs(a[1] - usual) <= .6][:1]
-    if not ok: return []
-    parts = []
-    for a in ok:
-        if parts and abs(a[1] - sorted(x[1] for x in parts[-1])[len(parts[-1]) // 2]) <= .4: parts[-1].append(a)
-        else: parts.append([a])
-    solid = [p for p in parts if len(p) >= 2] or [max(parts, key=lambda p: max(x[2] for x in p))]
-    if len(solid) > 1 and solid[1][0][0] - solid[0][-1][0] < 0: solid = solid[:1]
-    out = []
-    for p in solid:
-        m = round(sorted(x[1] for x in p)[len(p) // 2], 2); out.append([p[0][0], m])
-        if p[-1][0] != p[0][0]: out.append([p[-1][0], m])
+
+def _heard(key):
+    """{line time: [offsets]}: how far each line's time is from the moment it is really sung. Readings of the first versions (a list) don't count."""
+    try: d = json.loads((LY / f"{key}.heard.json").read_text(encoding="utf-8")); return {float(k): v for k, v in d["lines"].items()} if isinstance(d, dict) else {}
+    except Exception: return {}
+
+def _mid(x): x = sorted(x); n = len(x); return (x[n // 2] + x[(n - 1) // 2]) / 2
+
+def _fit(heard):
+    """Offsets per line -> the song's own offset, as a curve [[time, offset], ..]. Lines that don't agree with the rest were misheard. When the
+    lyrics belong to another cut of the song, a later part can have another offset."""
+    obs = sorted((t, _mid(v)) for t, v in heard.items() if v)
+    def one(o):
+        if len(o) < 2: return None
+        c = max((x for _, x in o), key=lambda c: (sum(abs(x - c) < .4 for _, x in o), -abs(c))); g = [x for _, x in o if abs(x - c) < .4]
+        if len(o) == 2: return (_mid(g), len(g)) if len(g) == 2 and abs(g[0] - g[1]) <= .25 and abs(g[0]) < 3 else None
+        return (_mid(g), len(g)) if len(g) >= max(3 if len(o) > 3 else 2, len(o) * .5) else None
+    whole = one(obs); best = None
+    for i in range(4, len(obs) - 3):
+        a, b = one(obs[:i]), one(obs[i:])
+        if a and b and a[1] >= 4 and b[1] >= 4 and abs(a[0] - b[0]) > .45 and (not best or a[1] + b[1] > best[0]): best = (a[1] + b[1], obs[i - 1][0], a[0], obs[i][0], b[0])
+    if best and best[0] >= .75 * len(obs) and best[0] >= (whole[1] if whole else 0) + 4: return [[best[1], round(best[2], 2)], [best[3], round(best[4], 2)]]
+    return [[0, round(whole[0], 2)]] if whole else []
+
+def _curve(key): return _fit(_heard(key))
+
+def _exact(key, lines):
+    """The lines, each moved to where it was heard. Lyrics from the internet are often a few tenths off from line to line."""
+    h, c = _heard(key), _curve(key)
+    if not c or not lines: return lines
+    out = [list(l) for l in lines]
+    for l in out:
+        v = h.get(float(l[0]))
+        if not v: continue
+        d = _mid(v) - (c[0] if l[0] <= c[0][0] else c[-1])[1]
+        if len(v) == 1 and abs(d) > .4 or len(v) == 2 and abs(v[0] - v[1]) > .4: continue      # far from the rest and heard only once, or two answers: more likely misheard than a line that is so far off
+        if .06 < abs(d) <= .9: l[0] = max(0.0, round(l[0] - d * (.75 if len(v) == 1 else .9), 2))
+    for i in range(1, len(out)):
+        if out[i][0] < out[i - 1][0] + .1: return lines if out[i][0] < out[i - 1][0] - .5 else _apart(out)
     return out
 
-def _curve(key): return _fit(_heard(key), (sync_api.read().get("appOff") or {}).get(S.get("app", ""), 0))
+def _apart(out):
+    for i in range(1, len(out)): out[i][0] = max(out[i][0], round(out[i - 1][0] + .1, 2))
+    return out
 
-def _add_points(key, pts):
-    lead = sync_api.read().get("lyricLead", 0.1)       # the normal small lead is added on top by the phone
-    new = [[p[0], round(p[1] - lead, 2), p[2] if len(p) > 2 else 0] for p in pts]
-    obs = sorted([c for c in _heard(key) if all(abs(c[0] - n[0]) > 5 for n in new)] + new)[-16:]
-    (LY / f"{key}.heard.json").write_text(json.dumps(obs), encoding="utf-8")
-    cur = _curve(key); S["curve"] = (key, cur)
+def lyrics(pick=None):
+    d = _lyrics(pick)
+    if d.get("synced"): d["synced"] = _exact(d.get("key") or S.get("key"), d["synced"])
+    return d
+
+def _add_points(key, got):
+    h = _heard(key)
+    for t, off, n in got: h[float(t)] = (h.get(float(t), []) + [off])[-5:]
+    (LY / f"{key}.heard.json").write_text(json.dumps({"v": 2, "lines": {str(t): v for t, v in sorted(h.items())}}), encoding="utf-8")
+    cur, was = _fit(h), (S.get("curve") or (None, []))[1]
+    if S.get("key") == key and not (len(cur) == len(was) and all(abs(a[1] - b[1]) < .04 for a, b in zip(cur, was))): S["curve"] = (key, cur)
     if cur: _learn(S.get("app", ""), key, cur[0][1])
 
 def _learn(app, key, val):
-    """What this player usually needs: the middle of the last songs, one value per song."""
+    """What this player usually needs, for the first seconds of a new song: the middle of the last songs, one value per song."""
     if not app or abs(val) > 1.5: return
-    f = LY / "usual.json"
+    f = LY / "usual2.json"
     try: d = json.loads(f.read_text(encoding="utf-8"))
     except Exception: d = {}
     l = [x for x in d.get(app, []) if x[0] != key][-20:] + [[key, val]]; d[app] = l; f.write_text(json.dumps(d), encoding="utf-8")
-    v = sorted(x[1] for x in l)
-    if len(v) >= 3: sync_api.update({"appOff": {app: round(v[len(v) // 2], 2)}})
+    v = [x[1] for x in l]
+    if len(v) >= 3: sync_api.update({"appOff": {app: round(_mid(v), 2)}})
+
+def _usual(key):
+    """What the lyrics of this song are off by, as far as known: from this song, else from the last songs in this player."""
+    c = _curve(key); return c[-1][1] if c else (sync_api.read().get("appOff") or {}).get(S.get("app", ""), 0)
 
 def _listen(key):
     S["curve"] = (key, _curve(key))
-    if len(_heard(key)) >= 6 or not sync_api.read().get("listenSync", True): return
-    if not (LY / "usual.json").exists():          # the first version's values were read too early: begin again
-        try: (LY / "usual.json").write_text("{}", encoding="utf-8"); sync_api.update({"appOff": {a: 0 for a in sync_api.read().get("appOff") or {}}})
+    if not sync_api.read().get("listenSync", True): return
+    if not (LY / "usual2.json").exists():          # the first versions heard every word too early: begin again
+        try: (LY / "usual2.json").write_text("{}", encoding="utf-8"); sync_api.update({"appOff": {a: 0 for a in sync_api.read().get("appOff") or {}}})
         except Exception: pass
-    try: import listen_sync; listen_sync.start(key, lambda: _lines(key), _pos, lambda pts: _add_points(key, pts))
+    try: import listen_sync; listen_sync.start(key, lambda: _lines(key), _pos, lambda got: _add_points(key, got), lambda: set(_heard(key)), lambda: _usual(key))
     except Exception: pass
 
 _FEAT = re.compile(r"\s*[\(\[].*?[\)\]]|\s+(feat\.?|ft\.?|featuring|with|prod\.?)\s.*|\s+[-|–]\s+(official|lyric|audio|video|remaster|topic|visuali).*", re.I)
@@ -567,7 +619,7 @@ def genre(m, key=None):
         ev.set()
         with _GL: _GJ.pop(key, None)
 
-def lyrics(pick=None):
+def _lyrics(pick=None):
     m = S["meta"]
     if not m: return {"synced": [], "plain": "", "key": "", "offset": 0, "lead": 0.1, "approx": False}
     key = S["key"]; f = _ly_file(key)
@@ -580,6 +632,7 @@ def lyrics(pick=None):
     cs = data["cands"]
     if cs and pick is not None:                         # "other version" button: next synced version, remembered for this song
         data["pick"] = int(pick) % len(cs); f.write_text(json.dumps(data), encoding="utf-8")
+        (LY / f"{key}.heard.json").unlink(missing_ok=True); S["curve"] = (key, [])      # the readings belonged to the lines of the other version
     c = cs[data["pick"]] if cs else {}
     cfg = sync_api.read()
     wm = c.get("wm") or {}
@@ -636,6 +689,7 @@ def _dev():
     return DEV["n"]
 
 def handle(h, method):
+    S["srv"] = h.server
     r = urllib.parse.urlparse(h.path).path.rsplit("/", 1)[-1]
     try:
         if method == "GET":
@@ -653,7 +707,7 @@ def handle(h, method):
             if r == "art":
                 b = S["art"]
                 q = urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query); same = b and q.get("k") == [S["id"]] and q.get("v") == [str(S["artv"])]      # the cover of the song that was asked for: the phone may keep it for a while
-                return h.send(b, "image/png" if b[:4] == b"\x89PNG" else "image/jpeg", cache="private, max-age=600" if same else "no-store")
+                return h.send(b, "image/png" if b[:4] == b"\x89PNG" else "image/webp" if b[8:12] == b"WEBP" else "image/jpeg", cache="private, max-age=600" if same else "no-store")
             if r == "level":
                 import audio_api
                 return h.send(json.dumps(audio_api.level()))

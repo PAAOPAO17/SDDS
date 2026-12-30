@@ -18,6 +18,38 @@ def adb(*a):
     except Exception:
         return ""
 
+def adb_ask(q, serial=""):
+    """One question to the adb that is already running, on its own port, so no program has to be started for it. None when it does not answer: then adb.exe is used as before."""
+    import socket
+    def take(s, n):
+        b = b""
+        while len(b) < n:
+            x = s.recv(n - len(b))
+            if not x: raise OSError("closed")
+            b += x
+        return b
+    try:
+        with socket.create_connection(("127.0.0.1", int(os.environ.get("ANDROID_ADB_SERVER_PORT") or 5037)), 2) as s:
+            s.settimeout(8)
+            for m in ([f"host:tport:serial:{serial}"] if serial else []) + [q]:
+                b = m.encode(); s.sendall(b"%04x" % len(b) + b)
+                if take(s, 4) != b"OKAY": return None
+                if m.startswith("host:tport"): take(s, 8)
+                elif "forward:" in m and take(s, 4) != b"OKAY": return None      # making or removing a link is confirmed once more
+            return "" if q.startswith(("reverse:forward", "reverse:killforward")) else take(s, int(take(s, 4), 16)).decode("utf-8", "replace")
+    except (OSError, ValueError): return None
+
+def only():
+    """The serial number of the phone, when there is exactly one."""
+    one = [l.split("\t")[0] for l in (devices() or "").splitlines() if l.endswith("\tdevice")]
+    return one[0] if len(one) == 1 else ""
+
+def devices():
+    """The list of phones, or None when adb gave no answer at all (a very busy PC): that says nothing about the phone."""
+    r = adb_ask("host:devices")
+    if r is None: r = adb("devices"); r = r if "List of devices" in r else None
+    return r
+
 def adbe(*a):
     """Like adb() but also returns what adb complained about (for the link log)."""
     try:
@@ -262,9 +294,28 @@ class H(BaseHTTPRequestHandler):
 PKG = "com.phonedeck.app"
 APK = next((p for d in (PHONE, ROOT, INSTALL) for n in ("PhoneDeckapp.apk", "PhoneDeck-Phone.apk", "phonedeck.apk") if (p := d / n).exists()), PHONE / "PhoneDeck-Phone.apk")
 
-def tunnel_ok(): return f"tcp:{PORT}" in adb("reverse", "--list")
+def tunnel_ok():
+    """Is the phone's way to this PC there? None when adb gives no answer (a very busy PC): then a link that works must not be touched."""
+    s = only(); r = adb_ask("reverse:list-forward", s) if s else None
+    if r is None:
+        r = adbe("reverse", "--list")
+        if "TimeoutExpired" in r: return None
+    return f"tcp:{PORT}" in r
 
-def phone_up(): return "\tdevice" in adb("devices")
+def tunnel():
+    """Makes the way to this PC (again). Asked from the running adb first, which is quick also when the PC is busy. -> what adb complained about"""
+    s = only()
+    return "" if s and adb_ask(f"reverse:forward:tcp:{PORT};tcp:{PORT}", s) is not None else adbe("reverse", f"tcp:{PORT}", f"tcp:{PORT}")
+
+def phone_up(): return "\tdevice" in (devices() or "")
+
+def app_missing():
+    """True only when the phone itself says that the PhoneDeck app is not on it. No answer in time (a very busy PC) is not a no."""
+    for _ in range(2):
+        r = adb("shell", f"pm list packages {PKG}; echo pd-end")
+        if PKG in r: return False
+        if "pd-end" in r and "rror" not in r and "xception" not in r: return True
+    return False
 
 def restart_adb(wait=20):
     """Restart adb and wait for the phone to come back. This finds a phone that adb lost while the cable stayed in ("adb reconnect" does the opposite: this phone vanishes from adb until a re-plug or an adb restart)."""
@@ -285,19 +336,22 @@ def launch_phone(fresh=False):
     """Tunnel, wake, install the PhoneDeck app if needed, then open it (browser as fallback). fresh: drop the old tunnel first (one left over from a dead session can look fine in the list and carry nothing)."""
     adb("start-server")
     for _ in range(6):                      # right after the PC boots adb can need a few seconds before the tunnel sticks
-        if fresh: adb("reverse", "--remove", f"tcp:{PORT}")
-        r = adbe("reverse", f"tcp:{PORT}", f"tcp:{PORT}")
+        if fresh:
+            s = only(); fresh = False       # once: a busy PC must not take away the link that was just made
+            if not s or adb_ask(f"reverse:killforward:tcp:{PORT}", s) is None: adb("reverse", "--remove", f"tcp:{PORT}")
+        r = tunnel()
         if tunnel_ok(): break
         note("tunnel not up yet: " + r[:120])
         if "no devices" in r: return        # the phone is gone: the watcher looks for it
         time.sleep(1)
     adb("shell", "input", "keyevent", "224")  # wake
-    has = lambda: PKG in adb("shell", "pm", "list", "packages", PKG)
-    if not has() and APK.exists():
-        adb("install", "-r", str(APK))
-    if has():
+    gone = app_missing()
+    if gone and APK.exists():
+        adb("install", "-r", str(APK)); gone = app_missing()
+    if not gone:
         r = adbe("shell", "am", "start", "-S", "-n", f"{PKG}/.DeckActivity", "--es", "url", f"http://localhost:{PORT}")   # -S: restart the app, so it never keeps a black page it loaded before the tunnel was up
-    else:
+    else:                                   # the browser is only for a phone that really has no PhoneDeck app
+        note("the PhoneDeck app is not on the phone: opening the browser")
         r = adbe("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", f"http://localhost:{PORT}")
     if "rror" in r: note("opening the app: " + r[:160])
 
@@ -322,19 +376,33 @@ def usb_seen():
         return r.stdout.strip()[:120] or "nothing"
     except Exception as e: return type(e).__name__
 
+def normal_priority():
+    """Started by a scheduled task, Windows runs PhoneDeck below normal, so a virus scan could keep the deck waiting for seconds. Programs started from here (adb) get the same."""
+    try:
+        import ctypes; k = ctypes.windll.kernel32; k.GetCurrentProcess.restype = ctypes.c_void_p; p = ctypes.c_void_p(k.GetCurrentProcess())
+        if k.GetPriorityClass(p) in (0x4000, 0x40): k.SetPriorityClass(p, 0x20)
+    except Exception: pass
+
 def watcher():
     """Keeps the phone linked: opens the deck when the phone appears (also after a PC restart), re-opens the tunnel if it is lost, and restarts adb when it has lost the phone, so unplugging is never needed for that."""
     seen, last, pend = False, 0, None      # pend: [when the deck was last opened, tries] until the phone has really asked us for something
     gone, tries = time.time(), 0           # since when adb has no usable phone (or the last adb restart), and how many restarts so far
+    mute = 0                               # since when adb gives no answer
     hold, why = 0, ""                      # since when a phone that has just been switched on is not ready yet, and why
     while True:
         try:
-            out = adb("devices"); up = "\tdevice" in out; now = time.time()
+            out = devices(); now = time.time()
+            if out is None:                # no answer: the PC is busy. The deck stays as it is; after a minute adb counts as stuck
+                mute = mute or now
+                if now - mute < 60: time.sleep(TICK); continue
+                out = ""
+            else: mute = 0
+            up = "\tdevice" in out
             if up:
                 if tries: note(f"adb sees the phone again (after {tries} restart(s))")
                 gone, tries = 0, 0
-                if seen and not tunnel_ok():         # the phone changed its USB mode or was re-plugged between two checks: put the link back at once, the open page then continues by itself
-                    adb("reverse", f"tcp:{PORT}", f"tcp:{PORT}")
+                if seen and tunnel_ok() is False:         # the phone changed its USB mode or was re-plugged between two checks: put the link back at once, the open page then continues by itself
+                    tunnel()
                     if tunnel_ok(): note("phone tunnel lost: put back"); last = now; pend = [now, 0]
                     else: seen = False
                 elif not seen:
@@ -356,8 +424,9 @@ def watcher():
                 if "\tunauthorized" in out: gone = now      # the phone is asking to allow this PC: a restart would only close that question
                 elif now - gone > LOST_WAIT[min(tries, len(LOST_WAIT) - 1)]:
                     tries += 1
-                    if tries <= 4: note(f"adb has no phone (Windows sees on USB: {usb_seen()}): restarting adb (try {tries})")
-                    restart_adb(8); gone = time.time()
+                    usb = usb_seen(); busy = "TimeoutExpired" in usb      # a very busy PC: the phone needs longer to come back, and restarts close together would keep it away
+                    if tries <= 4: note(f"adb has no phone (Windows sees on USB: {usb}): restarting adb (try {tries})")
+                    restart_adb(40 if busy else 8); gone = time.time() + (90 if busy else 0)
         except Exception as e: note("watcher: " + f"{type(e).__name__}: {e}"[:140])      # it must never stop
         time.sleep(TICK)
 
@@ -367,6 +436,7 @@ def sleep_phone():
 def start(block=True):
     ThreadingHTTPServer.allow_reuse_address = False      # on Windows reuse lets a 2nd copy bind the same port (duplicate tray icons)
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)    # raises OSError if PhoneDeck is already running
+    normal_priority()
     threading.Thread(target=watcher, daemon=True).start()
     try: btn_trash.migrate_mute()
     except Exception: pass

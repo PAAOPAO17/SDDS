@@ -192,7 +192,7 @@ def _phone_update(z):
     if not n: return "Phone app files were already up to date."
     return f"Phone app: {n} file(s) saved. " + git_sync.sync("Phone app update") + " When the build finishes, install the new APK on the phone."
 
-KEEP = {"layouts", "logos.json", "buttons.json", "settings.json", "widgets.json", "features.json", "icons", "wallpapers", "cache", "tv", "backup", "plugins", "dist", "build", "phonedeck.log", ".git", "__pycache__"}
+KEEP = {"layouts", "logos.json", "buttons.json", "settings.json", "widgets.json", "features.json", "icons", "wallpapers", "cache", "tv", "backup", "locked", "plugins", "dist", "build", "phonedeck.log", ".git", "__pycache__"}
 NOTE = " Restart PhoneDeck to apply the Python changes (DECK does it for you)."
 
 def _core_py(p):

@@ -1,5 +1,5 @@
-"""Keeps your GitHub repo up to date: after you add or change features, mirror them into your local clone, commit and push.
-Only a fixed list of feature/layout files is ever copied: pairing keys, caches and settings never leave this PC."""
+"""Keeps your GitHub repo up to date: after you add or change features or DECK itself is updated, mirror the files into your local clone, commit and push.
+Only feature/layout files and the files DECK's own program is made of are ever copied: pairing keys, caches and settings never leave this PC."""
 import hashlib, os, re, shutil, subprocess, threading, time
 from pathlib import Path
 from paths import ROOT, where
@@ -21,8 +21,22 @@ def _git(repo, *a):
                        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     return r.returncode, (r.stdout + r.stderr).strip()
 
+_prog = {"at": None, "files": []}
+def _program():
+    """The files the program itself is made of (publish.py finds them by following its imports). Worked out again only when a .py was added, removed or changed."""
+    at = sorted((p.name, p.stat().st_mtime_ns) for d in (ROOT, ROOT / "ext", ROOT / "plugins") if d.is_dir() for p in d.glob("*.py"))
+    if at != _prog["at"]:
+        try:
+            import publish
+            out = [m + ".py" for m in set(publish.modules(ROOT)) | publish.OWNER] + list(publish.WEB) + list(getattr(publish, "EXTRA", ()))
+            out += [p.relative_to(ROOT).as_posix() for f in publish.FOLDERS if (ROOT / f).is_dir() for p in (ROOT / f).rglob("*") if p.is_file() and "__pycache__" not in p.parts]
+            _prog.update(at=at, files=[f for f in out if (ROOT / f).is_file()])
+        except Exception: pass      # a .py that is being written right now: the list from before is used
+    return _prog["files"]
+
 def _paths():
     out = [f for f in FILES if where(f).is_file()]
+    if where("index.html") == ROOT / "index.html": out = list(dict.fromkeys(out + _program()))
     for d in DIRS:
         if where(d).is_dir():
             out += [d + "/" + p.relative_to(where(d)).as_posix() for p in where(d).rglob("*") if p.is_file() and "__pycache__" not in p.parts]

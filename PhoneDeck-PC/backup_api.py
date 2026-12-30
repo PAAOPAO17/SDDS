@@ -5,7 +5,7 @@ import json, shutil, sys, time, zipfile
 from pathlib import Path
 from paths import ROOT, DATA, BACKUPS
 
-SKIP = {"cache", "backup", "phonedeck.log", "phonedeck-link.log", "scrcpy", "buttons.json.bak"}     # rebuilt or temporary
+SKIP = {"cache", "backup", "locked", "phonedeck.log", "phonedeck-link.log", "scrcpy", "buttons.json.bak"}     # rebuilt or temporary
 MARK = "phonedeck-backup.json"
 
 def backup(dest=None):

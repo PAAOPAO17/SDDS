@@ -96,36 +96,81 @@ def _record(secs):
     x = np.interp(np.arange(0, len(x) / sr, 1 / 16000), np.arange(len(x)) / sr, x)
     return np.concatenate([np.zeros(int(max(0.0, first[0]) * 16000)), x]).astype(np.float32)
 
-def _words(audio):
+def _words(audio, lines=None, p0=0, usual=None):
     """Speech -> words runs in its own process at the lowest priority on ONE core: PhoneDeck itself (lyrics, buttons) never waits for it."""
     import json, os, tempfile, numpy as np
     d = tempfile.mkdtemp(); f = os.path.join(d, "a.npy"); np.save(f, audio)
+    if lines: json.dump({"lines": lines, "p0": p0, "usual": usual}, open(f + ".in", "w", encoding="utf-8"))
     exe = sys.executable.replace("pythonw.exe", "python.exe")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | (0x40 if os.name == "nt" else 0)        # 0x40 = IDLE priority
     try:
         subprocess.run([exe, os.path.abspath(__file__), "--worker", f], creationflags=flags, timeout=900, check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return [tuple(w) for w in json.load(open(f + ".json", encoding="utf-8"))]
+        r = json.load(open(f + ".json", encoding="utf-8")); ws = [tuple(w) for w in r["words"]]
+        return (ws, [tuple(x) for x in r["got"]]) if lines else ws
     finally:
-        for x in (f, f + ".json"):
+        for x in (f, f + ".json", f + ".in"):
             try: os.unlink(x)
             except OSError: pass
         try: os.rmdir(d)
         except OSError: pass
 
 def _worker(f):
-    import json, numpy as np
+    import json, os, numpy as np
     from faster_whisper import WhisperModel
     m = WhisperModel("base", device="cpu", compute_type="int8", cpu_threads=1)
-    segs, _ = m.transcribe(np.load(f), word_timestamps=True, vad_filter=False, beam_size=1, condition_on_previous_text=False)
-    json.dump([(w.start, w.word) for s in segs for w in (s.words or [])], open(f + ".json", "w", encoding="utf-8"))
+    ws, got = [], []
+    a = np.load(f); segs, info = m.transcribe(a, word_timestamps=True, vad_filter=False, beam_size=1, condition_on_previous_text=False)
+    ws = [(float(w.start), w.word) for s in segs for w in (s.words or [])]
+    if os.path.exists(f + ".in"):
+        j = json.load(open(f + ".in", encoding="utf-8")); lines, p0 = [tuple(x) for x in j["lines"]], j["p0"]; free = line_offsets(ws, lines, p0)
+        try: got = both(free, known_words(m, a, info.language, lines, p0, decide_near(free, j["usual"])))
+        except Exception: got = free      # another version of the speech model: as before
+    json.dump({"words": ws, "got": got}, open(f + ".json", "w", encoding="utf-8"))
+
+def decide_near(free, usual):
+    """How far the lyrics are off around here: what most lines just heard say, else what the song needed so far."""
+    if len(free) >= 3:
+        c = max((x[1] for x in free), key=lambda c: (sum(abs(x[1] - c) < .4 for x in free), -abs(c))); g = [x[1] for x in free if abs(x[1] - c) < .4]
+        if len(g) >= 3: return statistics.median(g)
+    return usual
+
+def known_words(m, audio, lang, lines, p0, off):
+    """The words are known, so the model only has to say when each of them is sung. This finds the beginning of nearly every line, also of those it would
+    have written down wrong. Same result as line_offsets(), third value: how sure the model is of the words (0 to 1). off: what the lyrics are off by (None: not known)."""
+    if off is None: return []
+    from faster_whisper.tokenizer import Tokenizer
+    import numpy as np
+    dur = len(audio) / 16000; here = [(t, x) for t, x in lines if p0 + .2 < t - off < p0 + dur - 1.2 and norm(x)]
+    if not here: return []
+    mel = m.feature_extractor(audio); mel = mel[:, :3000] if mel.shape[1] >= 3000 else np.pad(mel, ((0, 0), (0, 3000 - mel.shape[1])))
+    tk = Tokenizer(m.hf_tokenizer, True, task="transcribe", language=lang); toks = tk.encode(" " + " ".join(" ".join(x.split()) for _, x in here))[:220]
+    al = [(float(w["start"]), w["word"], float(w["probability"])) for w in m.find_alignment(tk, [toks], m.encode(mel), int(dur * 100))[0]]; out, i = [], 0
+    for t, x in here:
+        ws = x.split(); s = al[i:i + len(ws)]; nx = al[i + 1][0] if i + 1 < len(al) else None; i += len(ws)
+        if len(s) < len(ws) or norm(s[0][1]) != norm(ws[0]) or norm(s[-1][1]) != norm(ws[-1]): break      # the model cut the words up differently: the rest cannot be told apart
+        if nx is None or len(ws) == 1 and nx - s[0][0] > 1.2: continue
+        at = max(s[0][0], nx - .1 - .02 * len(ws[0]))      # the model lets a word begin right after the one before; a first word is about this long (measured on 40 songs)
+        if at < dur - .3: out.append([t, round(t - (p0 + at), 2), sum(w[2] for w in s) / len(s)])
+    return out
+
+def both(free, known):
+    """Two ways of hearing the same line. The known words are right more often, so their time is used; where the other way agrees it counts twice. Known
+    words the model hardly recognised count for nothing. (40 songs with known times: lines more than 0.3 s off went from 15 to 6 in 100.)"""
+    a, out = {x[0]: x for x in free}, []
+    if not known: return free
+    for y in known:
+        x = a.get(y[0])
+        if x and abs(x[1] - y[1]) < .25: out += [[y[0], y[1], 2]] * 2
+        elif y[2] > .2: out.append([y[0], y[1], 1])
+    return out
 
 def _calm(limit=85):
     import psutil; return psutil.cpu_percent(1) < limit
 
-def start(key, get_lines, get_pos, apply):
+def start(key, get_lines, get_pos, apply, heard=lambda: set(), usual=lambda: None):
     """Line the words of this song up by listening to it. One worker; a new song takes over from the last one instead of being skipped."""
-    ST["next"] = None if key in ST["done"] else (key, get_lines, get_pos, apply)
+    ST["next"] = None if key in ST["done"] else (key, get_lines, get_pos, apply, heard, usual)
     if ST["busy"] or not ST["next"]: return
     ST["busy"] = True
     def work():
@@ -138,33 +183,58 @@ def start(key, get_lines, get_pos, apply):
         finally: ST["busy"] = False
     threading.Thread(target=work, daemon=True).start()
 
-def _follow(key, get_lines, get_pos, apply):
+# The speech model puts the start of a word right after the word before it, so the first word of a line is heard too early, and more so the longer
+# it takes until the next word. Measured on 79 songs with known times (median, by seconds until the next heard word):
+GAP, EARLY = (0, .1, .2, .32, .5, .8, 1.2), (0, .01, .07, .2, .35, .58, .8)
+
+def line_offsets(words, lines, p0):
+    """[line time, how much its time is after the moment it is really sung, words matched] for every line whose beginning was heard."""
+    hw = [(t, x[0]) for t, w in words if (x := norm(w))]; a, ix = [], []
+    for lt, tx in lines:
+        if p0 - 15 < lt < p0 + SECS + 15:
+            for k, w in enumerate(norm(tx)): a.append(w); ix.append((lt, k))
+    m = {b.a + j: b.b + j for b in difflib.SequenceMatcher(None, a, [w for _, w in hw], autojunk=False).get_matching_blocks() for j in range(b.size)}
+    out = []
+    for i, (lt, k) in enumerate(ix):
+        if k or i not in m or m[i] + 1 >= len(hw): continue
+        size = sum(1 for q in range(i, len(ix)) if ix[q][0] == lt); n = 0
+        while n < min(size, 6) and m.get(i + n) == m[i] + n: n += 1
+        t, gap = hw[m[i]][0], hw[m[i] + 1][0] - hw[m[i]][0]
+        if n < min(2, size) or gap > 1.2: continue
+        g = next(j for j in range(1, len(GAP)) if gap <= GAP[j]); early = EARLY[g - 1] + (EARLY[g] - EARLY[g - 1]) * (gap - GAP[g - 1]) / (GAP[g] - GAP[g - 1])
+        out.append([lt, round(lt - (p0 + t + early), 2), n])
+    return out
+
+def _follow(key, get_lines, get_pos, apply, heard, usual=lambda: None):
     """True when this song needs no more listening, False when another song took its place."""
-    nxt, tries, found = 4, 0, 0
-    while tries < 16 and found < 8:
+    if not _model(): return True
+    nxt, tries, last = 0, 0, 0
+    while tries < 14:
         while True:
             k, pos, pl = get_pos()
             if k != key or ST.get("next"): return False
-            if pl and get_lines() and pos >= nxt and _calm(): break
-            if pos < nxt - 60: nxt = 4            # the song started again
+            lines, known = get_lines(), heard()
+            if lines and pl:
+                if pos < last - 30: nxt = 0           # the song started again
+                last = pos; left = [t for t, x in lines if t not in known and norm(x) and t > max(pos, nxt) + 1]      # lines not heard yet, still to come
+                if not left:
+                    if len(known) >= .7 * len(lines): return True
+                elif pos >= max(2, left[0] - 3): break
+            time.sleep(1)
+        while not _calm():
             time.sleep(1.5)
-        lines = get_lines(); k, p0, _ = get_pos(); ST["msg"] = f"listening from {p0:.0f}s"; audio = _record(SECS)
-        k, p1, pl = get_pos()
+            if get_pos()[0] != key: return False
+        k, p0, _ = get_pos()
         if k != key: return False
-        tries += 1
-        if not pl or abs(p1 - p0 - SECS) > 1.5: nxt = p1; continue       # paused or moved while listening: this one says nothing
-        off, sure = None, 0
-        try: r = onset_offset(audio, lines, p0)
-        except Exception: r = None
-        if r: off, sure = r; ST["msg"] = f"heard the line starts at {p0:.0f}s (confidence {sure})"
-        elif _model():
-            ST["msg"] = "reading the words (background, lowest priority)"
-            ws = _words(audio); offs = offsets(ws, lines, p0); off = decide(offs)
-            ST["msg"] = f"heard {len(ws)} words, {len(offs)} line matches" + ("" if off is not None else ": no clear match here")
-        else: ST["msg"] = "no clear match here"
-        if off is not None: found += 1; apply([(round(p0 + SECS / 2, 1), off, sure)])
-        nxt = p0 + 25
+        ST["msg"] = f"listening from {p0:.0f}s"; audio = _record(SECS); k, p1, pl = get_pos()
+        if k != key: return False
+        nxt = max(p1 - 1, p0)
+        if not pl or abs(p1 - p0 - SECS) > 1: continue        # paused or moved while listening: this one says nothing
+        tries += 1; ws, got = _words(audio, lines, p0, usual())
+        ST["msg"] = f"heard {len(ws)} words and the beginning of {len({g[0] for g in got})} lines at {p0:.0f}s"
+        apply(got)
     return True
+
 
 def selftest():
     try: import numpy, pyaudiowpatch, psutil
@@ -215,7 +285,7 @@ def diagnose(info, get_lines, get_pos, apply=None, get_all=None, set_pick=None):
                 elif abs(off) < .5: say("ok", f"Timing is right: the lyrics are within {abs(off):.1f} s of the singing.")
                 else:
                     say("bad", f"The lyrics are {abs(off):.1f} s {'late (shown after it is sung)' if off > 0 else 'early (shown before it is sung)'}.")
-                    if apply: apply([(round(p0 + SECS / 2, 1), off)]); say("ok", "Corrected for this part of the song (check again later in the song to cover the rest).")
+                    if apply and (got := line_offsets(ws, lines, p0)): apply(got); say("ok", "Corrected for this part of the song (check again later in the song to cover the rest).")
                 if p0 < 25 and ws and lines[0][0] < p0 + ws[0][0] - 3 and len(norm(first[1])) > 6:
                     say("warn", f"The first lyric line is timed {_mm(first[0])} but singing is first heard at about {_mm(p0 + ws[0][0])}: the opening shows too early.")
         except Exception as e: say("bad", f"The check failed: {e}")

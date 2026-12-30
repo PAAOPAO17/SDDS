@@ -1,13 +1,17 @@
 """DECK guard: watches this PC for signs of malware, next to Windows Defender and never instead of it.
 It looks at what starts with Windows, what is running, what lands in the usual download places, what Defender writes in its log, and whether your documents are being scrambled.
-It only READS. It never deletes, moves, blocks or uploads anything and changes no Windows setting. A file that looks odd is shown to the Defender on this PC with "take no action".
-Runs as one quiet thread inside the PhoneDeck tray app (server.start). Results: cache/guard.json (stays on this PC). Web side: ext/guard.py -> handle()
-GET /api/x/guard   POST (header X-PhoneDeck) act=ok {id} | show {id} | check {paths} | pause {on}"""
-import base64, csv, io, json, os, re, struct, subprocess, sys, threading, time, traceback, urllib.parse
+It only READS, uploads nothing and changes no Windows setting. A file that looks odd is shown to the Defender on this PC with "take no action".
+The one thing it can change: when the person presses "Lock it away", lock() stops that program and moves its file, scrambled, into locked/. unlock() puts it back.
+Runs as one quiet thread inside the PhoneDeck tray app (server.start), with deck-watch.exe (Rust, source in SDDS) telling it when something happens; without that program it looks by itself every 15 seconds.
+Results: cache/guard.json (stays on this PC). Web side: ext/guard.py -> handle()
+GET /api/x/guard   POST (header X-PhoneDeck) act=ok {id} | show {id} | check {paths} | pause {on} | lock {id} | unlock {lid}"""
+import base64, collections, csv, hashlib, io, json, os, re, struct, subprocess, sys, threading, time, traceback, urllib.parse
 from pathlib import Path
 from paths import ROOT, DATA
 
 STATE = DATA / "cache" / "guard.json"
+VAULT = DATA / "locked"                    # files the person locked away: every byte changed, so nothing in here can run
+HELPER = ROOT / "deck-watch.exe"
 NT = os.name == "nt"
 NOWIN, IDLE = getattr(subprocess, "CREATE_NO_WINDOW", 0), 0x40 if NT else 0      # helpers run at the lowest priority
 AWAY = 0x1000 | 0x40000 | 0x400000        # content is not on this PC (OneDrive online-only, a linked phone): opening it would download it
@@ -24,7 +28,9 @@ def ours(p): return low(ROOT) in low(p)
 # ---------------------------------------------------------------- judging (no Windows needed, so it can be tested anywhere)
 RUNS = (".exe", ".scr", ".com", ".pif", ".msi", ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".lnk", ".jar", ".dll")
 SYSTEM = {"svchost.exe", "lsass.exe", "csrss.exe", "winlogon.exe", "services.exe", "smss.exe", "wininit.exe", "explorer.exe", "dwm.exe", "taskhostw.exe", "runtimebroker.exe", "spoolsv.exe", "sihost.exe", "fontdrvhost.exe", "audiodg.exe", "ctfmon.exe", "lsm.exe"}
-HOSTS = {"powershell.exe", "pwsh.exe", "cmd.exe", "mshta.exe", "rundll32.exe", "regsvr32.exe", "wscript.exe", "cscript.exe", "certutil.exe", "bitsadmin.exe", "vssadmin.exe", "wmic.exe", "bcdedit.exe", "wbadmin.exe"}      # Windows' own tools that malware borrows
+HOSTS = {"powershell.exe", "pwsh.exe", "cmd.exe", "mshta.exe", "rundll32.exe", "regsvr32.exe", "wscript.exe", "cscript.exe", "certutil.exe", "bitsadmin.exe", "vssadmin.exe", "wmic.exe", "bcdedit.exe", "wbadmin.exe", "msiexec.exe", "curl.exe", "schtasks.exe"}      # Windows' own tools that malware borrows
+INTERP = {"python.exe", "pythonw.exe", "node.exe", "java.exe", "javaw.exe", "autohotkey.exe", "autoit3.exe"} | {"powershell.exe", "pwsh.exe", "cmd.exe", "wscript.exe", "cscript.exe", "mshta.exe", "rundll32.exe"}      # run other people's files: what matters is what they were given
+BROWSERS = {"chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe", "firefox.exe", "msedgewebview2.exe", "chromium.exe", "launcher.exe", "opera_autoupdate.exe", "update.exe", "crashpad_handler.exe", "notification_helper.exe"}
 DOUBLE = re.compile(r"\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|mp[34]|avi|txt|zip|rar)[\s_]*\.(exe|scr|com|pif|bat|cmd|js|jse|vbs|vbe|hta|lnk|wsf)$", re.I)
 
 def place(p):
@@ -38,11 +44,12 @@ def place(p):
     if "\\appdata\\" in q: return 10, "in your own settings folder"
     return 0, ""
 
-def judge_file(p, sig=None):
-    """p: a program or script; sig: (status, signer) from Windows, or None when not asked -> (points, [reasons])"""
+def judge_file(p, sig=None, packed=False):
+    """p: a program or script; sig: (status, signer) from Windows, or None when not asked; packed: its inside is squeezed or scrambled -> (points, [reasons])"""
     n, q, s, why = str(p).replace("/", "\\").rsplit("\\", 1)[-1], low(p), 0, []
     def add(a, t): nonlocal s; s += a; why.append(t)
     if n.lower() in SYSTEM and not q.startswith(low(WIN) + "\\"): add(75, f"It has the name of a Windows program ({n}) but is not in the Windows folder")
+    if packed and not (sig and sig[0] == "Valid"): add(15, "Its inside is packed, which hides what it does")
     if DOUBLE.search(n): add(70, "Its name pretends to be a document, but it is a program")
     if "\u202e" in n: add(90, "Its name has a hidden character that turns the ending around")
     a, t = place(p)
@@ -85,6 +92,40 @@ def judge_cmd(cmd, deep=0):
         if a: add(a + 10, "It starts a script that is " + t)
     return s, why
 
+def judge_paste(cmd):
+    """A command that was typed or pasted into the Run box or the address bar of a folder. Fake "I'm not a robot" pages make people do that. -> (points, [reasons])"""
+    c = str(cmd).lower(); s, why = judge_cmd(cmd); tool = re.match(r"\s*[\x22]?([a-z]:\\[^\x22]*\\|%\w+%\\[^\x22]*)?(powershell|pwsh|cmd|mshta|curl|msiexec|rundll32|regsvr32|wscript|cscript|certutil|bitsadmin|conhost|wt|ssh|python)(\.exe)?[\x22]?\s+\S", c)
+    if not tool: return 0, []
+    if re.search(r"captcha|robot|human|verif|cloudflare|ray.?id", c): s += 80; why.append("It carries a text such as “I am not a robot”, to look harmless")
+    if re.search(r"https?:|\\\\[\w.-]+@|\\\\\d+\.\d+", c) and s < BAD: s = max(s, 75); why.append("It fetches something from the internet")
+    elif len(c) > 180 and s < WARN: s = WARN; why.append("It is unusually long for something typed by hand")
+    return s, why
+
+def judge_ext(m, store):
+    """m: the manifest of a browser extension -> (points, [reasons])"""
+    P = {str(x) for k in ("permissions", "host_permissions") for x in m.get(k) or []}; every = any(re.match(r"(<all_urls>|\*://\*/|https?://\*/)", x) for x in P); s, why = 0, []
+    deep = [w for k, w in (("cookies", "your logins"), ("debugger", "everything inside a page"), ("proxy", "where your traffic goes"), ("nativeMessaging", "programs on this PC"), ("clipboardRead", "what you copy")) if k in P]
+    if every: s += 15; why.append("It can read and change every website you open")
+    if deep: s += 15 * bool(every) + 10; why.append("It can also get at " + ", ".join(deep))
+    if not store: s += 45; why.append("It did not come from the browser's own store")
+    else: s = min(s, WARN - 5)      # half of all well-known extensions ask for this much: worth a line in History, not an alarm
+    return s, why
+
+SKIPNAME = re.compile(r"^(setup|install(er)?|update(r)?|uninstall(er)?|launcher|main|app|run|start|python|node|java)[\W\d_]*\.", re.I)
+def domains(t): return {d.lower() for d in re.findall(r"https?://([\w.-]+\.[a-z]{2,}|\d+\.\d+\.\d+\.\d+)", str(t), re.I)}
+def recall(mem, name="", info=None, cmd="", sig=None):
+    """Compares something new with what was caught on this PC before -> (points, [reasons])"""
+    info = info or {}; best, why = 0, ""
+    for m in mem:
+        d = time.strftime("%d %b", time.localtime(m.get("t", 0))); a, w = 0, ""
+        if info.get("sha") and info["sha"] == m.get("sha"): a, w = 100, f"It is the same file as {m['name']}, caught on {d}"
+        elif cmd and domains(cmd) & set(m.get("net", [])): a, w = 60, f"It uses the same internet address as {m['name']}, caught on {d}"
+        elif sig and sig[0] == "Valid" and sig[1] and sig[1] == m.get("signer") and "microsoft" not in sig[1].lower(): a, w = 100, f"It has the same maker ({sig[1]}) as {m['name']}, caught on {d}"      # a stolen signature counts for nothing
+        elif info.get("like") and info["like"] == m.get("like"): a, w = 30, f"It is built like {m['name']}, caught on {d}"
+        elif name and name.lower() == m.get("name", "").lower() and not SKIPNAME.match(name): a, w = 25, f"It has the same name as something caught on {d}"
+        if a > best: best, why = a, w
+    return best, [why] if why else []
+
 def program(cmd):
     """The program inside a startup command."""
     c = os.path.expandvars(str(cmd)).strip()
@@ -96,6 +137,15 @@ def program(cmd):
     if p.lower().startswith("system32"): p = WIN + "\\" + p
     return p[4:] if p.startswith("\\??\\") else p
 
+def culprit(cmd):
+    """The file behind a command: the script for a tool such as wscript or python, else the program itself. '' when there is no such file."""
+    p = program(cmd)
+    if os.path.basename(p.replace("\\", "/")).lower() in HOSTS | INTERP:
+        for f in re.findall(r"(?i)[a-z]:\\[^\"*?<>|]+?\.(?:vbs|vbe|js|jse|wsf|bat|cmd|ps1|hta|py|pyw|jar|dll|exe|msi|ahk|au3)\b", str(cmd)):
+            if low(f) != low(p) and os.path.isfile(f): return f
+        return ""
+    return p if os.path.isfile(p) else ""
+
 def judge_start(e, sig=None):
     """e: {where, name, cmd}: something Windows starts by itself -> (points, [reasons])"""
     w, cmd = e["where"], e["cmd"]
@@ -105,6 +155,7 @@ def judge_start(e, sig=None):
     if w == "winlogon":
         std = {"shell": ("explorer.exe",), "userinit": (low(WIN) + "\\system32\\userinit.exe", "userinit.exe")}.get(e["name"].lower(), ())
         return (0, []) if all(x.strip() in std for x in cmd.lower().split(",") if x.strip()) else (90, ["It changed what Windows runs when you sign in"])
+    if w == "ext": return e["score"], e["why"]
     if w == "appinit": return 60, ["It loads itself into every program you open"]
     if w == "proxy": return 45, ["Your web traffic now goes through this address. Fine if you set it yourself, for example for a VPN or a testing tool"]
     if w == "hosts":
@@ -168,10 +219,25 @@ def defender_events(xml):
 def run(cmd, timeout=60):
     return subprocess.run(cmd, capture_output=True, timeout=timeout, creationflags=NOWIN | IDLE)
 
+def look(files):
+    """Fingerprint, signature and inside of these files: {path: {sig: (status, signer), sha, like, packed}}. One short helper run for the whole batch."""
+    files = [f for f in files if os.path.isfile(f) and not away(f) and os.path.getsize(f) < 400 << 20]; out = {}
+    if not files or not NT: return out
+    busy = set()
+    if HELPER.is_file():
+        try:
+            r = subprocess.run([str(HELPER), "look"], input="\n".join(files).encode(), capture_output=True, timeout=240, creationflags=NOWIN | IDLE)
+            for l in r.stdout.decode("utf-8", "replace").splitlines():
+                j = json.loads(l)
+                if "sha" in j: out[j["path"]] = {"sig": (j["sig"], j["signer"]), "sha": j["sha"], "like": j.get("like", ""), "packed": bool(j.get("packed"))}
+                else: busy.add(j["path"])      # still being written, or not ours to read
+        except Exception: pass
+    ask = [f for f in files if f not in busy and (f not in out or out[f]["sig"][0] == "NotTrusted")]      # Windows may first have to fetch the maker's root certificate: its own tool does that
+    for f, s in (signatures(ask) if ask else {}).items(): out.setdefault(f, {"sha": "", "like": "", "packed": False})["sig"] = s
+    return out
+
 def signatures(files):
-    """Who signed these files, according to Windows: {path: (status, signer)}. One helper for the whole batch."""
-    files = [f for f in files if os.path.isfile(f) and not away(f) and os.path.getsize(f) < 400 << 20]
-    if not files or not NT: return {}
+    """Who signed these files, asked with PowerShell (slower): {path: (status, signer)}"""
     lst = STATE.with_name("guard-files.txt"); lst.write_text("\n".join(files), encoding="utf-8-sig"); out = {}
     try:
         r = run(["powershell", "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;Get-Content -LiteralPath '%s' -Encoding UTF8|ForEach-Object{$s=Get-AuthenticodeSignature -LiteralPath $_;$n='';if($s.SignerCertificate){$n=$s.SignerCertificate.GetNameInfo('SimpleName',$false)};\"$($s.Status)|$n|$_\"}" % str(lst).replace("'", "''")], 240)
@@ -286,6 +352,46 @@ def startup_deep():
             if len(r) > 1 and r[0].startswith("\\") and not r[0].lower().startswith("\\microsoft\\"): out["task||" + r[0]] = {"where": "task", "name": r[0][1:], "cmd": ""}
     return out
 
+def profiles():
+    """Folders of the browser profiles on this PC: [(browser, folder)]. Only names are read."""
+    L, R = Path(os.environ.get("LOCALAPPDATA", "?")), Path(os.environ.get("APPDATA", "?")); out = []
+    for n, d in (("Chrome", L / "Google/Chrome/User Data"), ("Edge", L / "Microsoft/Edge/User Data"), ("Brave", L / "BraveSoftware/Brave-Browser/User Data"), ("Vivaldi", L / "Vivaldi/User Data"), ("Opera", R / "Opera Software/Opera Stable"), ("Opera GX", R / "Opera Software/Opera GX Stable")):
+        try: out += [(n, p) for p in [d, *(x for x in d.iterdir() if x.is_dir())] if (p / "Preferences").is_file()]
+        except OSError: pass
+    return out
+
+def login_files():
+    out = [str(p / f) for _, p in profiles() for f in ("Login Data", "Network/Cookies", "Web Data") if (p / f).is_file()]
+    try: out += [str(f / "logins.json") for f in (Path(os.environ.get("APPDATA", "?")) / "Mozilla/Firefox/Profiles").iterdir() if (f / "logins.json").is_file()]
+    except OSError: pass
+    return [f.replace("/", "\\") for f in out][:24]
+
+_man = {}
+def extensions():
+    """The extensions in your browsers: {id: {where, name, cmd, score, why}}"""
+    out = {}
+    for b, p in profiles():
+        try: ids = [x for x in (p / "Extensions").iterdir() if re.fullmatch(r"[a-p]{32}", x.name)]
+        except OSError: continue
+        for x in ids:
+            try:
+                v = max((d for d in x.iterdir() if (d / "manifest.json").is_file()), key=lambda d: d.stat().st_mtime); k = str(v)
+                if k not in _man:
+                    m = json.loads((v / "manifest.json").read_text("utf-8-sig")); n = str(m.get("name", "?")); g = re.fullmatch(r"__MSG_(\w+)__", n)
+                    if g:
+                        try: M = {a.lower(): c for a, c in json.loads((v / "_locales" / m.get("default_locale", "en") / "messages.json").read_text("utf-8-sig")).items()}; n = M[g[1].lower()]["message"]
+                        except Exception: n = x.name
+                    _man[k] = (n[:80], *judge_ext(m, "update_url" in m))
+                n, s, w = _man[k]; out[f"ext|{b}|{x.name}"] = {"where": "ext", "name": n, "cmd": f"{b} extension {x.name}", "score": s, "why": w}
+            except (OSError, ValueError): pass
+    return out
+
+def pasted():
+    """What was last typed into the Run box and into the address bar of a folder window."""
+    import winreg as W
+    k = r"Software\Microsoft\Windows\CurrentVersion\Explorer"
+    return [str(v).removesuffix("\\1") for n, v in _values(W.HKEY_CURRENT_USER, k + r"\RunMRU").items() if len(n) == 1] + [str(v) for v in _values(W.HKEY_CURRENT_USER, k + r"\TypedPaths").values()]
+
 def task_command(name):
     """The command of one task that the registry would not show."""
     try: t = run(["schtasks", "/query", "/tn", "\\" + name, "/xml"], 20).stdout; t = t.decode("utf-16" if t[:2] in (b"\xff\xfe", b"\xfe\xff") else "mbcs", "replace")
@@ -299,33 +405,35 @@ def defender_log(after, n=60):
     return defender_events(run(["wevtutil", "qe", LOG, "/q:" + q, f"/c:{n}", "/rd:true", "/f:xml", "/uni:true"], 30).stdout.decode("utf-16-le", "replace"))[::-1]
 
 # ---------------------------------------------------------------- the watcher
-WORD = {"run": "Starts with Windows", "folder": "Startup folder", "service": "Service", "task": "Scheduled task", "ifeo": "Takes the place of a program", "winlogon": "Sign-in", "appinit": "Loads into every program", "proxy": "Web traffic", "hosts": "Website names"}
+WORD = {"run": "Starts with Windows", "folder": "Startup folder", "service": "Service", "task": "Scheduled task", "ifeo": "Takes the place of a program", "winlogon": "Sign-in", "appinit": "Loads into every program", "proxy": "Web traffic", "hosts": "Website names", "ext": "Browser extension"}
 
 class Guard:
     def __init__(self):
-        self.lock = threading.RLock(); self.S = {"v": VER, "since": time.time(), "known": {}, "files": {}, "events": [], "ok": [], "rec": -1, "paused": False, "n": 0}
+        self.lock_ = threading.RLock(); self.S = {"v": VER, "since": time.time(), "known": {}, "files": {}, "events": [], "ok": [], "rec": -1, "paused": False, "n": 0}
         try:
             j = json.loads(STATE.read_text(encoding="utf-8"))
             if j.get("v") == VER: self.S.update(j)
         except Exception: pass
         self.seen, self.dirs, self.queue, self.sample, self.err = set(), {}, {}, {}, {}
-        self.beat = self.busy = self.took = 0; self.prot = None; self.checking = ""; self.dirty = False; self.counts = {}; self.jobs = []; self.first = not self.S["known"]; self.wake = threading.Event()
+        self.beat = 0; self.used = collections.deque(); self.prot = None; self.checking = ""; self.dirty = False; self.counts = {}; self.jobs = []; self.first = not self.S["known"]; self.wake = threading.Event()
+        for k in ("mem", "fine", "good"): self.S.setdefault(k, [])
+        self.box, self.proc, self.tries, self.logd, self.net, self.info, self.later = collections.deque(maxlen=2000), None, [], False, {}, {}, {}; self.told = set()
 
     def save(self):
-        with self.lock: self.S["events"] = self.S["events"][-300:]; self.S["ok"] = self.S["ok"][-500:]; t = json.dumps(self.S); self.dirty = False
+        with self.lock_: self.S["events"] = self.S["events"][-300:]; self.S["ok"] = self.S["ok"][-500:]; self.S["mem"] = self.S["mem"][-400:]; self.S["fine"] = self.S["fine"][-400:]; t = json.dumps(self.S); self.dirty = False
         STATE.parent.mkdir(exist_ok=True); tmp = STATE.with_suffix(".tmp"); tmp.write_text(t, encoding="utf-8"); os.replace(tmp, STATE)
 
-    def event(self, key, lvl, title, why=(), path="", quiet=False):
+    def event(self, key, lvl, title, why=(), path="", quiet=False, info=None, cmd=""):
         """Notes something once. Only a real alert pops up, everything else waits on the page."""
-        with self.lock:
+        with self.lock_:
             if key in self.S["ok"] or any(e["key"] == key and not e.get("done") for e in self.S["events"]): return
-            self.S["n"] += 1; self.S["events"].append({"id": self.S["n"], "key": key, "t": time.time(), "level": lvl, "title": title, "why": list(why)[:8], "path": str(path)}); self.dirty = True
+            self.S["n"] += 1; self.S["events"].append({"id": self.S["n"], "key": key, "t": time.time(), "level": lvl, "title": title, "why": list(why)[:8], "path": str(path), "info": {k: v for k, v in (info or {}).items() if k in ("sha", "like", "sig")}, "net": sorted(domains(cmd))[:5]}); self.dirty = True
         if lvl == "bad" and not quiet and POP:
             try: POP(title[:200], "DECK guard: please look at this")
             except Exception: pass
 
     def close(self, test, note):
-        with self.lock:
+        with self.lock_:
             for e in self.S["events"]:
                 if not e.get("done") and test(e): e["done"] = note; self.dirty = True
 
@@ -337,23 +445,194 @@ class Guard:
     def programs(self):
         """Programs that started since the last look. Each file is judged once, until it changes."""
         import psutil
-        pids = set(psutil.pids()); new = pids - self.seen; self.seen = pids; me = os.getpid()
+        pids = set(psutil.pids()); new = pids - self.seen; self.seen = pids
         for pid in new:
-            try:
-                p = psutil.Process(pid); exe = p.exe()
-                if not exe or away(exe): continue
-                n = os.path.basename(exe).lower()
-                if n in HOSTS and pid != me and p.ppid() != me:
-                    c = p.cmdline(); cmd = " ".join(c); s, why = judge_cmd(cmd)
-                    if s >= WARN and not ours(cmd):
-                        try: par = p.parent().name()
-                        except Exception: par = ""
-                        self.event("cmd|" + cmd[:400], level(s), f"{os.path.basename(exe)} ran a suspicious command", why + ([f"Started by {par}"] if par else []) + ["Command: " + cmd[:300]], exe)
-                if low(exe).startswith((low(WIN) + "\\", low(os.environ.get("ProgramFiles", "?")), low(os.environ.get("ProgramFiles(x86)", "?")))) or ours(exe): continue
-                k = self.key(exe)
-                if k and k not in self.S["files"]: self.queue.setdefault(exe, "running")
+            try: exe = exe_of(pid); self.program(pid, psutil.Process(pid).ppid(), exe) if exe else None
             except (psutil.Error, OSError): pass
         self.counts["programs"] = len(pids)
+
+    def program(self, pid, ppid, exe, cmd="", first=False):
+        import psutil
+        me = os.getpid()
+        n = os.path.basename(exe).lower()
+        if away(exe) or pid == me or ppid == me and n in HOSTS: return      # its own helpers
+        if n in HOSTS:
+            if not cmd:
+                try: cmd = " ".join(psutil.Process(pid).cmdline())
+                except (psutil.Error, OSError): pass
+            s, why = judge_cmd(cmd); a, w = recall(self.S["mem"], cmd=cmd); s += a; why += w
+            if s >= WARN and not ours(cmd):
+                try: par = psutil.Process(ppid).name()
+                except (psutil.Error, OSError): par = ""
+                self.event("cmd|" + cmd[:400], level(s), f"{os.path.basename(exe)} ran a suspicious command", why + ([f"Started by {par}"] if par else []) + ["Command: " + cmd[:300]], culprit(cmd), cmd=cmd)
+        if self.known_place(exe): return
+        k = self.key(exe)
+        if k and k not in self.S["files"]: self.queue.setdefault(exe, "running")
+        elif k in self.S["good"]: self.trust(exe)
+
+    def known_place(self, exe):
+        E = os.environ.get
+        return low(exe).startswith((low(WIN) + "\\", low(E("ProgramFiles", "?")) + "\\", low(E("ProgramFiles(x86)", "?")) + "\\")) or ours(exe) or low(exe).startswith(low(E("ProgramData", "?")) + "\\microsoft\\windows defender\\")
+
+    # -- deck-watch.exe tells, this side judges
+    def helper(self):
+        """Keeps the watcher program running. True while it does."""
+        if self.proc and self.proc.poll() is None: return True
+        if self.proc: self.proc = None; self.logd = False
+        now = time.time(); self.tries = [t for t in self.tries if now - t < 3600]
+        if not HELPER.is_file() or len(self.tries) >= 3: return False
+        self.tries.append(now); E = os.environ.get
+        L = ["S " + x + "\\" for x in (WIN, E("ProgramFiles"), E("ProgramFiles(x86)"), str(ROOT)) if x] + ["D " + d for d, _ in self.places()] + ["R " + str(d) for d in {folder("Personal", "Documents"), folder("My Pictures", "Pictures"), folder("Desktop", "Desktop")} if d.is_dir()] + ["L " + f for f in login_files()]
+        cv, nt = r"Software\Microsoft\Windows\CurrentVersion", r"SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+        L += [f"U run {cv}\\Run", f"U run {cv}\\RunOnce", f"M run {cv}\\Run", f"M run {cv}\\RunOnce", rf"M run SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", f"M run {nt}\\Winlogon", f"U run {cv}\\Internet Settings", f"U paste {cv}\\Explorer\\RunMRU", f"U paste {cv}\\Explorer\\TypedPaths"]
+        p = self.proc = subprocess.Popen([str(HELPER), "watch", str(os.getpid())], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NOWIN)
+        p.stdin.write(("\n".join(L) + "\nGO\n").encode("utf-8")); p.stdin.flush(); self.told = set()
+        def listen():
+            for l in p.stdout:
+                try: self.box.append(json.loads(l))
+                except ValueError: continue
+                self.wake.set()
+            self.wake.set()
+        threading.Thread(target=listen, daemon=True, name="guard-listen").start(); return True
+
+    def trust(self, exe):
+        """A program with a good signature needs no closer look at what it opens."""
+        if self.proc and low(exe) not in self.told and os.path.basename(exe).lower() not in INTERP:
+            self.told.add(low(exe))
+            try: self.proc.stdin.write(f"T {exe}\n".encode("utf-8")); self.proc.stdin.flush()
+            except OSError: pass
+
+    def heard(self):
+        """Everything the watcher told since the last time."""
+        todo = set()
+        while self.box:
+            e = self.box.popleft(); t = e.get("t")
+            if t == "p": self.step("programs", self.program, e["pid"], e["ppid"], e["exe"], e.get("cmd", ""), e.get("first"))
+            elif t == "f": tell = next((w for d, w in self.places() if low(os.path.dirname(e["path"])) == low(d)), "quiet"); (tell == "quiet" and e["path"].lower().endswith((".lnk", ".dll", ".url"))) or self.queue.setdefault(e["path"], tell)
+            elif t == "l": self.step("logins", self.thief, e["pid"], e["exe"])
+            elif t == "log": self.logd = bool(e.get("on"))
+            elif t == "ready": self.counts["programs"] = e["programs"]
+            elif t == "d": todo.add("defender")
+            elif t == "r": todo.add("documents")
+            elif t == "k": todo.add(e.get("tag"))
+        if "run" in todo: self.step("startup", self.startup)
+        if "paste" in todo: self.step("pasted", self.paste)
+        if "defender" in todo: self.step("defender", self.defender)
+        if "documents" in todo: self.step("documents", self.documents)
+
+    def paste(self):
+        first = "paste" not in self.S.setdefault("based", [])
+        for c in pasted():
+            s, why = judge_paste(c); a, w = recall(self.S["mem"], cmd=c); s += a; why += w
+            if s >= WARN: self.event("paste|" + hashlib.sha256(c.encode()).hexdigest()[:24], level(s), ("Earlier, a" if first else "A") + " harmful command was pasted into Windows", why + ["Fake “I'm not a robot” pages ask people to press Win+R and Ctrl+V", "If you did this: disconnect the internet, run a full scan, and change your passwords from another device", "Command: " + c[:300]], culprit(c), quiet=first, cmd=c)
+        if first: self.S["based"].append("paste"); self.dirty = True
+
+    def thief(self, pid, exe):
+        """A new program has the file open in which a browser keeps your logins."""
+        import psutil
+        n = os.path.basename(exe).lower()
+        if n in BROWSERS or ours(exe): return
+        try: cmd = " ".join(psutil.Process(pid).cmdline())
+        except (psutil.Error, OSError): cmd = ""
+        if ours(cmd): return
+        i = look([exe]).get(exe, {}); sg = i.get("sig"); good = bool(sg and sg[0] == "Valid"); tool = n in INTERP; f = culprit(cmd) if tool else exe
+        s = 75 if tool else 45 if good else 90
+        self.event("login|" + (low(f) or cmd[:300]), level(s), f"{os.path.basename(f) or n} opened your saved browser logins", (["Password thieves do this. Browsers do not need another program for it"] if not good or tool else [f"Signed by {sg[1]}. Fine if you are moving passwords to another browser or a password manager"]) + (["If you do not know it: lock it away, then change your passwords from another device"] if s >= BAD else []) + (["Command: " + cmd[:300]] if tool else []), f, info=i)
+
+    def online(self):
+        """Programs from outside the usual places that talk to the internet."""
+        import ipaddress, psutil
+        now = {}
+        for c in psutil.net_connections("tcp"):
+            if c.pid and c.raddr and c.status == "ESTABLISHED":
+                try:
+                    if ipaddress.ip_address(c.raddr.ip).is_global: now.setdefault(c.pid, set()).add(c.raddr.ip)
+                except ValueError: pass
+        for pid, ips in now.items():
+            try: exe = exe_of(pid)
+            except (psutil.Error, OSError): continue
+            if not exe or self.known_place(exe) or away(exe): continue
+            r = self.net.setdefault(exe, {"name": os.path.basename(exe), "path": exe, "first": time.time()}); r["last"], r["to"] = time.time(), len(ips)
+        new = [e for e, r in self.net.items() if "signer" not in r]
+        for e, i in (look(new) if new else {}).items():
+            st, who = i["sig"]; r = self.net[e]; r["signer"] = who if st == "Valid" else ""; a, t = place(e)
+            if st == "Valid": self.trust(e)
+            elif a >= 25: s = max(WARN, judge_file(e, i["sig"], i["packed"])[0]); self.event("net|" + low(e), level(s), f"{r['name']} talks to the internet", ["It is " + t, "Nobody signed it, so its maker is unknown"], e, info=i)
+        for e in new: self.net[e].setdefault("signer", None)
+        for e in sorted(self.net, key=lambda e: self.net[e]["last"])[:-60]: self.net.pop(e)
+
+    # -- the only part that changes something, and only when the person pressed the button
+    def lock(self, e):
+        import psutil
+        p = e["path"]; n = os.path.basename(p)
+        if not p or not os.path.isfile(p) or os.path.islink(p) or away(p): return {"ok": False, "msg": "The file is not there any more"}
+        if low(p).startswith(low(WIN) + "\\") or ours(p) or low(p).startswith(low(os.path.dirname(sys.executable)) + "\\"): return {"ok": False, "msg": "This belongs to Windows or to DECK itself, so I won't lock it away. Open Windows Security instead."}
+        size = os.path.getsize(p)
+        import shutil
+        if shutil.disk_usage(DATA).free < size + (200 << 20): return {"ok": False, "msg": "There is not enough free space to lock it away safely"}
+        stopped = 0
+        for pid in psutil.pids():
+            try:
+                if pid in (0, 4, os.getpid()): continue
+                q = psutil.Process(pid); x = exe_of(pid); hit = x and low(x) == low(p)
+                if not hit and os.path.basename(x).lower() in HOSTS | INTERP: hit = any(low(p) in low(c) for c in q.cmdline()[1:])
+                if hit: q.kill(); q.wait(5); stopped += 1
+            except (psutil.Error, OSError): pass
+        VAULT.mkdir(parents=True, exist_ok=True); i = f"{int(time.time() * 1000):x}"; box, note = VAULT / (i + ".locked"), VAULT / (i + ".json"); h = hashlib.sha256()
+        try:
+            with open(p, "rb") as a, open(box, "xb") as b:
+                while c := a.read(1 << 20): h.update(c); b.write(c.translate(FLIP))
+                b.flush(); os.fsync(b.fileno())
+            if fingerprint(box, FLIP) != h.hexdigest(): raise OSError("the copy is not right")
+            note.write_text(json.dumps({"id": i, "name": n, "from": p, "sha": h.hexdigest(), "size": size, "t": time.time(), "why": e["title"]}), encoding="utf-8")
+            for k in range(12):
+                try: os.unlink(p); break
+                except PermissionError:
+                    if k == 11: raise
+                    time.sleep(.3)
+        except OSError as x:
+            for f in (box, note): f.unlink(missing_ok=True)
+            return {"ok": False, "msg": (f"I stopped {n}, but Windows" if stopped else "Windows") + f" would not let me move the file ({x.strerror or x}). Nothing was lost. Try Windows Security."}
+        self.learn(e, sha=h.hexdigest())
+        with self.lock_:
+            for x in self.S["events"]:
+                if not x.get("done") and low(x["path"]) == low(p): x["done"] = "Locked away"
+        self.save(); return {"ok": True, "msg": f"{n} is locked away" + (" and was stopped" if stopped else "") + ". It can't run any more. You can put it back under Locked away."}
+
+    def unlock(self, i):
+        m = next((m for m in self.vault() if m["id"] == i), None)
+        if not m: return {"ok": False, "msg": "That is not in the list any more"}
+        box, p = VAULT / (m["id"] + ".locked"), m["from"]; tmp = p + ".deck-part"
+        if os.path.exists(p): return {"ok": False, "msg": f"There is a new file with that name in the old place, so I left both alone: {p}"}
+        try:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(box, "rb") as a, open(tmp, "xb") as b:
+                while c := a.read(1 << 20): b.write(c.translate(FLIP))
+            if fingerprint(tmp) != m["sha"]: raise OSError("the locked copy is damaged")
+            with self.lock_: self.S["mem"] = [x for x in self.S["mem"] if x.get("sha") != m["sha"]]; self.S["fine"].append(m["sha"])
+            os.rename(tmp, p)
+        except OSError as x:
+            try: os.unlink(tmp)
+            except OSError: pass
+            return {"ok": False, "msg": f"I could not put it back ({x.strerror or x}). It is still locked away."}
+        for f in (box, VAULT / (m["id"] + ".json")): f.unlink(missing_ok=True)
+        self.save(); return {"ok": True, "msg": f"{m['name']} is back where it was, and Guard won't warn about it again."}
+
+    def vault(self):
+        out = []
+        for f in VAULT.glob("*.json") if VAULT.is_dir() else ():
+            try:
+                m = json.loads(f.read_text(encoding="utf-8"))
+                if m["id"] == f.stem and re.fullmatch(r"[0-9a-f]+", m["id"]) and f.with_suffix(".locked").is_file(): out.append(m)
+            except (OSError, ValueError, KeyError): pass
+        return sorted(out, key=lambda m: -m["t"])
+
+    def learn(self, e, sha=""):
+        """Remembers something bad, so the same or something alike is recognised at once."""
+        i = e.get("info") or {}; sg = i.get("sig") or ("", ""); sha = sha or i.get("sha", "")
+        m = {"name": os.path.basename(e["path"]) or e["title"][:60], "sha": sha, "like": i.get("like", ""), "signer": sg[1] if sg[0] == "Valid" else "", "net": e.get("net", []), "t": time.time()}
+        with self.lock_:
+            if (sha or m["net"]) and not any(x.get("sha") == sha and x.get("net") == m["net"] for x in self.S["mem"]): self.S["mem"].append(m); self.dirty = True
 
     def newfiles(self):
         """New programs in the folders where downloads and droppers land. A folder is only read again when Windows says it changed."""
@@ -378,41 +657,50 @@ class Guard:
         """Looks at the waiting files: signature first, then Defender for the ones that still look odd. Waits while the PC is busy, unless the name alone is an alarm."""
         q = {p: w for p, w in self.queue.items() if not busy or judge_file(p)[0] >= BAD}
         if not q: return
-        q = dict(list(q.items())[:60]); [self.queue.pop(p) for p in q]; sig = signatures(list(q))
+        q = dict(list(q.items())[:60]); [self.queue.pop(p, None) for p in q]; keys = {p: self.key(p) for p in q}; I = look(list(q))
         for p, how in q.items():
             k = self.key(p)
             if not k or k in self.S["files"]: continue
-            sg = sig.get(p); s, why = judge_file(p, sg); n = os.path.basename(p)
-            if s >= WARN:
+            if (p not in I or k != keys[p]) and self.later.get(p, (0, 0, 0))[1] < 6: self.later[p] = (time.time() + 2, self.later.get(p, (0, 0, 0))[1] + 1, how, None); continue      # still being written: look again in a moment
+            self.later[p] = (time.time() + 4, 0, how, k)
+            i = I.get(p, {}); sg = i.get("sig"); s, why = judge_file(p, sg, i.get("packed")); n = os.path.basename(p); a, w = recall(self.S["mem"], n, i, sig=sg); s += a; why = w + why
+            if i.get("sha") and i["sha"] in self.S["fine"]: s, why = 0, ["You said it's fine"]
+            if s >= WARN and a < 100:
                 r, t = ask_defender(p)
                 if r == "threat": s = 100; why.insert(0, f"Windows Defender calls it {t}")
                 elif r == "clean": s -= 15 if s < BAD else 0; why.append("Windows Defender looked at it and found nothing")
-            self.S["files"][k] = s; self.dirty = True
-            if s >= WARN: self.event("file|" + k, level(s), f"{n} looks suspicious" + (" and is running" if how == "running" else ""), why, p)
-            elif how == "new" and n.lower().endswith((".exe", ".msi", ".scr", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".hta", ".jar")): self.event("file|" + k, "info", f"New program: {n}", why, p)
+            else: r = ""
+            if sg and sg[0] == "Valid" and s < WARN: self.trust(p); self.S["good"] = [*self.S["good"][-1500:], k]
+            self.S["files"][k] = s; self.dirty = True; bad = s >= WARN
+            was = next((x for x in self.S["events"] if x["path"] == p and not x.get("done") and x["key"].startswith("file|") and time.time() - x["t"] < 600), None)
+            if was and (was["level"] == level(s) or not bad): was.update(key="file|" + k, info={x: i[x] for x in ("sha", "like", "sig") if x in i})      # the same file, now complete
+            elif bad: self.event("file|" + k, level(s), f"{n} looks suspicious" + (" and is running" if how == "running" else ""), why, p, info=i)
+            elif how == "new" and n.lower().endswith((".exe", ".msi", ".scr", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".hta", ".jar")): self.event("file|" + k, "info", f"New program: {n}", why, p, info=i)
+            if r == "threat": self.learn({"path": p, "title": n, "info": i})
         if len(self.S["files"]) > 4000: self.S["files"] = dict(list(self.S["files"].items())[-3000:])
 
-    def startup(self, deep=False):
-        """What starts by itself, compared with last time."""
-        now = startup_deep() if deep else startup_quick(); kinds = ("service", "task") if deep else ("run", "folder", "ifeo", "winlogon", "appinit", "proxy", "hosts"); K = self.S["known"]; base = "deep" if deep else "quick"; first = base not in self.S.setdefault("based", [])
+    def startup(self, deep=False, ext=False):
+        """What starts by itself (ext: what is in your browsers), compared with last time."""
+        now = extensions() if ext else startup_deep() if deep else startup_quick(); kinds = ("ext",) if ext else ("service", "task") if deep else ("run", "folder", "ifeo", "winlogon", "appinit", "proxy", "hosts"); K = self.S["known"]; base = "ext" if ext else "deep" if deep else "quick"; first = base not in self.S.setdefault("based", [])
         old = {i: c for i, c in K.items() if i.split("|")[0] in kinds}; new = {i: e for i, e in now.items() if i not in old or (e["cmd"] and old[i] != e["cmd"])}
         for i, e in new.items():
             if e["where"] == "task" and not e["cmd"] and not first: e["cmd"] = task_command(e["name"])
         if deep: new = {i: e for i, e in new.items() if first or i not in old or e["cmd"]}
-        files = {program(e["cmd"]) for e in new.values() if e["cmd"] and e["where"] in ("run", "folder", "service", "task")}; sig = signatures(sorted(files)) if files else {}
+        files = {program(e["cmd"]) for e in new.values() if e["cmd"] and e["where"] in ("run", "folder", "service", "task")}; I = look(sorted(files)) if files else {}; sig = {f: i["sig"] for f, i in I.items()}
         for i, e in new.items():
-            s, why = judge_start(e, sig.get(program(e["cmd"]))); w = WORD[e["where"]]; p = program(e["cmd"])
+            s, why = judge_start(e, sig.get(program(e["cmd"]))); w = WORD[e["where"]]; p = program(e["cmd"]); a, m = recall(self.S["mem"], os.path.basename(p) if e["where"] != "ext" else "", I.get(p), e["cmd"], sig.get(p)); s += a; why = m + why
             if s >= WARN and e["where"] in ("run", "folder", "service", "task") and os.path.isfile(p) and not low(p).startswith(low(WIN) + "\\"):
                 r, t = ask_defender(p)
                 if r == "threat": s = 100; why.insert(0, f"Windows Defender calls it {t}")
                 elif r == "clean": s -= 15 if s < BAD else 0; why.append("Windows Defender looked at it and found nothing")
-            if not first or s >= WARN: self.event(f"start|{i}|{e['cmd']}", level(s), ("Already there: " if first else "Changed: " if i in old else "New: ") + e["name"], [w] + why + [e["cmd"][:300]], p if os.path.isfile(p) else "", quiet=first)
+            if not first or s >= WARN: self.event(f"start|{i}|{e['cmd']}", level(s), ("Already there: " if first else "Changed: " if i in old else "New: ") + e["name"], [w] + why + [e["cmd"][:300]], culprit(e["cmd"]) if e["where"] != "ext" else "", quiet=first, info=I.get(p), cmd=e["cmd"])
             K[i] = e["cmd"]
         for i in set(old) - set(now): K.pop(i)
         if new or set(old) - set(now) or first: self.dirty = True
         self.close(lambda e: e["key"].startswith("start|") and e["key"].split("|")[1] in kinds and not any(e["key"] == f"start|{i}|{x['cmd'] or K.get(i, '')}" for i, x in now.items()), "It is gone")
         if first: self.S["based"].append(base)
-        self.counts["deep" if deep else "quick"] = len(now); self.counts["startup"] = self.counts.get("deep", 0) + self.counts.get("quick", 0)
+        if ext: self.close(lambda e: e["key"].startswith("start|ext|") and now.get("|".join(e["key"].split("|")[1:4]), {}).get("score", BAD) < WARN, "It comes from the browser's own store")
+        self.counts[base] = len(now); self.counts["startup"] = self.counts.get("deep", 0) + self.counts.get("quick", 0)
 
     def defender(self):
         """New lines in Windows Defender's log: threats, protection switched off, folders it was told to skip."""
@@ -451,6 +739,7 @@ class Guard:
                         if got >= 20 or seen > 2000: break
                     if got >= 20 or seen > 2000: break
             self.counts["documents"] = len(self.sample); return
+        if not self.sample: return
         hit = scrambled(self.sample)
         if len(hit) >= 4: self.event("scrambled|" + time.strftime("%Y-%m-%d"), "bad", "Your documents may be getting scrambled", [f"{len(hit)} of {len(self.sample)} documents I keep an eye on no longer hold what their name says. Ransomware does this", "Switch the PC off now if you did not do this yourself, and do not pay anyone", "For example " + hit[0]], hit[0])
 
@@ -458,9 +747,10 @@ class Guard:
         """You asked for this one."""
         self.checking = path; n = os.path.basename(path.rstrip("\\/")) or path
         try:
-            isf = os.path.isfile(path); r, t = ask_defender(path, 1800); s, why = judge_file(path, signatures([path]).get(path)) if isf and path.lower().endswith(RUNS) else (0, [])
+            isf = os.path.isfile(path); r, t = ask_defender(path, 1800); i = look([path]).get(path, {}) if isf else {}; s, why = judge_file(path, i.get("sig"), i.get("packed")) if isf and path.lower().endswith(RUNS) else (0, []); a, w = recall(self.S["mem"], n, i); s += a; why = w + why
             res = {"clean": "Windows Defender says: " + t, "threat": f"Windows Defender calls it {t}", "unknown": "Windows Defender could not check it: " + t}[r]
-            self.event(f"check|{path}|{time.time()}", "bad" if r == "threat" else "warn" if r == "unknown" or s >= WARN else "info", f"Checked {n}: " + ("threat found" if r == "threat" else "not checked" if r == "unknown" else "looks suspicious" if s >= WARN else "nothing found"), [res] + why, path, quiet=True)
+            self.event(f"check|{path}|{time.time()}", "bad" if r == "threat" else "warn" if r == "unknown" or s >= WARN else "info", f"Checked {n}: " + ("threat found" if r == "threat" else "not checked" if r == "unknown" else "looks suspicious" if s >= WARN else "nothing found"), [res] + why, path, quiet=True, info=i)
+            if r == "threat" and isf: self.learn({"path": path, "title": n, "info": i})
         finally: self.checking = ""
 
     def step(self, name, fn, *a):
@@ -474,17 +764,34 @@ class Guard:
     def loop(self):
         import psutil
         time.sleep(0 if self.first else 20)             # let the PC finish starting first
-        slow = deep = 0; waited = 0
+        slow = deep = log = 0; waited = 0
         while True:
-            if self.S["paused"]: self.beat = 0; self.wake.wait(5); self.wake.clear(); continue
+            if self.S["paused"]:
+                if self.proc:
+                    try: self.proc.kill()
+                    except OSError: pass
+                    self.proc = None; self.tries = []; self.box.clear()
+                self.beat = 0; self.wake.wait(30); self.wake.clear(); continue
             t0, c0 = time.time(), time.thread_time(); busy = psutil.cpu_percent(None) > 70 and waited < 40; waited = waited + 1 if busy else 0      # a busy PC postpones the heavier looks, for 10 minutes at most
-            self.step("programs", self.programs); self.step("files", self.newfiles)
-            if t0 - slow >= SLOW: slow = t0; self.step("protection", self.protection); self.step("defender", self.defender); self.step("startup", self.startup); self.step("documents", self.documents); self.close(lambda e: e["key"].startswith("file|") and e["level"] != "info" and not os.path.exists(e["path"]), "The file is gone")
-            if t0 - deep >= DEEP and not busy: deep = t0; self.step("services", self.startup, True)
+            self.step("watcher", self.helper); told = bool(self.proc); self.heard()
+            if not told: self.step("programs", self.programs); self.step("files", self.newfiles); self.step("pasted", self.paste)
+            if t0 - slow >= SLOW:
+                slow = t0; self.step("protection", self.protection); self.step("startup", self.startup); self.step("documents", self.documents); self.step("internet", self.online); self.close(lambda e: e["key"].startswith("file|") and e["level"] != "info" and not os.path.exists(e["path"]), "The file is gone")
+                if told: self.step("files", self.newfiles); self.counts["programs"] = len(psutil.pids())
+                if "paste" not in self.S.get("based", []): self.step("pasted", self.paste)
+                if not (told and self.logd) or t0 - log >= DEEP * 2: log = t0; self.step("defender", self.defender)      # Windows tells the watcher when there is something new in the log
+            if t0 - deep >= DEEP and not busy: deep = t0; self.step("services", self.startup, True); self.step("extensions", self.startup, False, True)
+            for p, (t, n, how, k) in list(self.later.items()):
+                if t <= time.time():
+                    if k: self.later.pop(p)
+                    else: self.later[p] = (t + 99, n, how, None)
+                    if self.key(p) not in (k, None): self.queue.setdefault(p, how)
+                    elif not k: self.later.pop(p)
             self.step("judge", self.judge_queue, busy)
             if self.dirty: self.step("save", self.save)
-            self.took = self.took * .9 + (time.thread_time() - c0) * .1 if self.took else time.thread_time() - c0
-            self.beat = time.time(); self.wake.wait(TICK); self.wake.clear()
+            c = time.thread_time() - c0; self.used.append((t0, c))
+            while self.used and self.used[0][0] < t0 - 3600: self.used.popleft()
+            self.beat = time.time(); self.wake.wait(max(1, slow + SLOW - self.beat) if told and self.proc and self.proc.poll() is None and not self.queue and not self.later else 2 if self.later else TICK); time.sleep(.3); self.wake.clear()      # .3: things that happen together are looked at together
 
     def worker(self):
         while self.jobs:
@@ -492,14 +799,23 @@ class Guard:
 
     # -- what the page asks for
     def status(self):
-        with self.lock: E = [dict(e) for e in self.S["events"][-120:]][::-1]
-        for e in E: e.pop("key"); e["here"] = bool(e["path"]) and os.path.exists(e["path"])
+        with self.lock_: E = [dict(e) for e in self.S["events"][-120:]][::-1]
+        for e in E: e.pop("key"); e.pop("info", None); e.pop("net", None); e["here"] = bool(e["path"]) and os.path.exists(e["path"])
         op = [e for e in E if not e.get("done") and e["level"] != "info"]; lvl = "bad" if any(e["level"] == "bad" for e in op) else "warn" if op else "ok"
         on = not self.S["paused"] and time.time() - self.beat < 600; n = len(op)
         text = "The guard is paused" if self.S["paused"] else "Starting to watch" if not self.beat else f"{n} thing{'s' * (n > 1)} to look at" if op else "Nothing suspicious"
-        return {"on": on, "paused": self.S["paused"], "level": lvl, "text": text, "protected": self.prot, "since": self.S["since"], "beat": self.beat, "counts": self.counts, "waiting": len(self.queue), "checking": self.checking, "ms": round(self.took * 1000, 1), "errors": self.err, "events": E}
+        return {"on": on, "paused": self.S["paused"], "level": lvl, "text": text, "protected": self.prot, "since": self.S["since"], "beat": self.beat, "counts": self.counts, "waiting": len(self.queue), "checking": self.checking, "load": self.load(), "watcher": bool(self.proc and self.proc.poll() is None), "locked": self.vault(), "caught": len(self.S["mem"]), "online": sorted(({k: v for k, v in r.items()} for r in list(self.net.values())), key=lambda r: (bool(r.get("signer")), -r["last"]))[:40], "errors": self.err, "events": E}
+
+    def load(self):
+        """Percent of one processor core used by this thread and the watcher program."""
+        import psutil
+        U = list(self.used); t = max(60, time.time() - U[0][0]) if U else 60; x = sum(c for _, c in U) / t
+        try: q = psutil.Process(self.proc.pid); c = q.cpu_times(); x += (c.user + c.system) / max(60, time.time() - q.create_time())
+        except Exception: pass
+        return round(x * 100, 2)
 
     def act(self, a, b):
+        if a == "unlock": return self.unlock(str(b.get("lid", "")))
         if a == "pause": self.S["paused"] = bool(b.get("on")); self.save(); self.wake.set(); return {"ok": True, "msg": "The guard is paused. Windows Defender keeps working." if self.S["paused"] else "The guard is watching again."}
         if a == "check":
             P = [str(p) for p in b.get("paths", []) if os.path.exists(str(p)) and not away(p)][:20]
@@ -507,15 +823,36 @@ class Guard:
             start = not self.jobs; self.jobs += P
             if start: threading.Thread(target=self.worker, daemon=True).start()
             return {"ok": True, "msg": f"Checking {len(P)} item{'s' * (len(P) > 1)} with Windows Defender…"}
-        with self.lock: e = next((e for e in self.S["events"] if e["id"] == b.get("id")), None)
+        with self.lock_: e = next((e for e in self.S["events"] if e["id"] == b.get("id")), None)
         if not e: return {"ok": False, "msg": "That is not in the list any more"}
         if a == "ok":
-            with self.lock: e["done"] = "You said it's fine"; self.S["ok"].append(e["key"])
+            with self.lock_: e["done"] = "You said it's fine"; self.S["ok"].append(e["key"]); f = (e.get("info") or {}).get("sha"); f and self.S["fine"].append(f)
             self.save(); return {"ok": True, "msg": "Noted. It won't come up again unless the file or command changes."}
+        if a == "lock":
+            if e["level"] == "info": return {"ok": False, "msg": "Guard sees nothing wrong with this one"}
+            return self.lock(e)
         if a == "show":
             if not os.path.exists(e["path"]) or away(e["path"]): return {"ok": False, "msg": "The file is not there any more"}
             subprocess.Popen(f'explorer /select,"{e["path"]}"'); return {"ok": True, "msg": "Its folder is open. Do not open the file itself."}
         return {"ok": False, "msg": "Unknown action"}
+
+def exe_of(pid):
+    """Path of a running program, '' when Windows does not tell."""
+    if not NT: import psutil; return psutil.Process(pid).exe()
+    import ctypes
+    from ctypes import wintypes as T
+    k = ctypes.WinDLL("kernel32", use_last_error=True); k.OpenProcess.restype = T.HANDLE; k.OpenProcess.argtypes = T.DWORD, T.BOOL, T.DWORD; k.CloseHandle.argtypes = (T.HANDLE,); k.QueryFullProcessImageNameW.argtypes = T.HANDLE, T.DWORD, T.LPWSTR, ctypes.POINTER(T.DWORD)
+    h = k.OpenProcess(0x1000, False, pid)
+    if not h: return ""
+    try: b = ctypes.create_unicode_buffer(4096); n = T.DWORD(4096); return b.value if k.QueryFullProcessImageNameW(h, 0, b, ctypes.byref(n)) else ""
+    finally: k.CloseHandle(h)
+
+FLIP = bytes(x ^ 0xA5 for x in range(256))      # used both ways
+def fingerprint(f, table=None):
+    h = hashlib.sha256()
+    with open(f, "rb") as a:
+        while c := a.read(1 << 20): h.update(c.translate(table) if table else c)
+    return h.hexdigest()
 
 G = None
 def start():
