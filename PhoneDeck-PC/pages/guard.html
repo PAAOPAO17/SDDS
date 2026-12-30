@@ -1,0 +1,45 @@
+<!doctype html><html lang=en><head><meta charset="utf-8"><title>Guard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/theme.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;gap:8px;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(34px,env(safe-area-inset-left));background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
+.top{display:flex;gap:8px;align-items:center}h1{margin:0;font-size:18px;flex:1}
+button{border:0;border-radius:12px;min-height:44px;padding:8px 16px;font:inherit;font-size:14px;font-weight:700;background:var(--s2);color:var(--text);white-space:nowrap;flex:none}button.go{background:var(--accent);color:var(--on)}button.sure{background:#b91c1c;color:#fff}button:disabled{opacity:.6}
+#v{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding-bottom:64px}
+.card{background:linear-gradient(160deg,var(--s2),var(--s1));border:1px solid #ffffff14;border-radius:20px;padding:14px 16px;flex:none}.card button{background:#ffffff1a}.card button.go{background:var(--accent)}.card button.sure{background:#b91c1c}
+.hero{display:flex;gap:14px;align-items:center}.dot{width:14px;height:14px;border-radius:50%;flex:none;margin:0 4px}.ok .dot{background:#10b981}.warn .dot{background:#f59e0b}.bad .dot{background:#ef4444}.off .dot{background:#8886}
+.hero b{font-size:20px}.m{color:var(--muted);font-size:13px;line-height:1.45;overflow-wrap:anywhere}h2{margin:0 0 6px;font-size:15px}
+.t{font-size:17px;font-weight:700;display:flex;gap:10px;align-items:baseline}.t span{flex:1;overflow-wrap:anywhere}.t i{font-style:normal;font-weight:400;font-size:13px;color:var(--muted);flex:none}.t .dot{width:10px;height:10px;margin:0;align-self:center}
+.card ul{margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}.fx{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.ask{margin-top:12px;font-size:14px;line-height:1.45}
+.row{display:flex;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #ffffff0d;font-size:14px}.row:first-of-type{border-top:0}.row .p{flex:1;min-width:0;overflow-wrap:anywhere}.row .s{color:var(--muted);font-size:13px;flex:none}
+.msg{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:var(--accent);color:var(--on);padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;max-width:86vw;display:none}
+</style></head><body>
+<div class=top><h1>Guard</h1><button id=scan>Quick scan</button><button onclick="history.back()">Back</button></div>
+<div id=v><div class=card>Asking the PC…</div></div><div class=msg id=msg role=status></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+let R=null,armed="",wait="",last="",at;
+const when=t=>{const d=new Date(t*1e3);return (Date.now()/1e3-t<72000?"":d.toLocaleDateString([],{day:"numeric",month:"short"})+" ")+d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})};
+const toast=t=>{const m=$("#msg");m.textContent=t;m.style.display="block";clearTimeout(m.t);m.t=setTimeout(()=>m.style.display="none",7000)};
+const post=(u,b)=>fetch(u,{method:"POST",headers:{"X-PhoneDeck":"1"},body:JSON.stringify(b||{})}).then(r=>r.json()).catch(()=>({msg:"The PC did not answer"}));
+const base=p=>p.split(/[\\/]/).pop();
+const row=(l,t,s,b)=>`<div class=row><div class=p>${esc(l)}${t?`<div class=m>${esc(t)}</div>`:""}</div>${s?`<div class=s>${esc(s)}</div>`:""}${b||""}</div>`;
+const alertCard=e=>{const k="l"+e.id,a=armed===k,w=wait===k;return `<div class="card ${e.level}"><div class=t><div class=dot></div><span>${esc(e.title)}</span><i>${when(e.t)}</i></div><ul>${e.why.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>${e.path&&!e.why.join(" ").includes(e.path)?`<div class=m style="margin-top:6px">${esc(e.path)}</div>`:""}
+ ${a?`<div class=ask>This stops ${esc(base(e.path))} and locks its file away, so it can't run any more. Unsaved work in it is lost. The file is not deleted, and you can put it back.</div>`:""}
+ <div class=fx>${a?`<button class=sure data-do="lock:${e.id}">Yes, lock it away</button><button data-arm="">No</button>`:`${e.here?`<button class=go data-arm="${k}" ${w?"disabled":""}>${w?"Locking…":"Lock it away"}</button>`:""}<button data-do="ok:${e.id}">It's fine</button>`}</div></div>`};
+function draw(){const r=R;if(!r)return;const op=r.events.filter(e=>!e.done&&e.level!=="info").sort((a,b)=>(a.level!=="bad")-(b.level!=="bad")),rest=r.events.filter(e=>!op.includes(e)),lk=r.locked||[],on=r.online||[],
+ lv=!r.on||r.paused?"off":r.level==="ok"&&r.protected===false?"warn":r.level;
+ const h=`<div class="card hero ${lv}"><div class=dot></div><div><b>${esc(r.text)}</b><div class=m>${r.protected===false?"Windows virus protection is OFF. ":r.protected?"Windows virus protection is on. ":""}${r.counts.programs&&!r.paused?`Watching ${r.counts.programs} running programs.`:""}${r.caught?` It remembers ${r.caught} ${r.caught===1?"thing":"things"} it caught here.`:""}</div></div></div>
+ ${op.slice(0,20).map(alertCard).join("")}
+ ${lk.length?`<div class=card><h2>Locked away</h2>${lk.map(m=>{const k="u"+m.id;return row(m.name,armed===k?"It will be able to run again. Only do this if you are sure it is safe.":m.from,"",armed===k?`<button class=sure data-do="unlock:${m.id}">Yes, put it back</button><button data-arm="">No</button>`:`<button data-arm="${k}" ${wait===k?"disabled":""}>Put it back</button>`)}).join("")}</div>`:""}
+ ${on.length?`<div class=card><h2>Programs that talk to the internet</h2>${on.slice(0,12).map(n=>row(n.name,n.signer?"Made by "+n.signer:"Nobody signed it. "+n.path,when(n.last))).join("")}</div>`:""}
+ ${rest.length?`<div class=card><h2>History</h2>${rest.slice(0,25).map(e=>row(e.title,e.done||e.why.slice(0,2).join(". "),when(e.t))).join("")}</div>`:""}
+ <div class=fx style="margin-top:0"><button data-pause>${r.paused?"Resume":"Pause"} the guard</button></div>`;
+ if(h===last)return;last=h;const v=$("#v"),y=v.scrollTop;v.innerHTML=h;v.scrollTop=y}
+async function load(){try{const j=await(await fetch("/api/x/guard")).json();if(j.error)throw 0;R=j;draw()}catch(e){last="";$("#v").innerHTML="<div class=card>The guard does not answer. Open DECK on the PC and try again.</div>"}}
+$("#v").onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;
+ if("arm" in b.dataset){armed=b.dataset.arm;clearTimeout(at);at=setTimeout(()=>{armed="";draw()},15000);return draw()}
+ if("pause" in b.dataset){toast((await post("/api/x/guard?act=pause",{on:!R.paused})).msg||"Done");return load()}
+ const[a,id]=(b.dataset.do||"").split(":");if(!a||wait)return;armed="";wait=(a==="unlock"?"u":"l")+id;draw();const j=await post("/api/x/guard?act="+a,a==="unlock"?{lid:id}:{id:+id});wait="";toast(j.msg||j.error||"Done");load()};
+$("#scan").onclick=async()=>{toast("Asking Windows Defender…");toast((await post("/api/x/health?act=av")).msg||"Started")};
+load();setInterval(()=>{if(!document.hidden)load()},4000);
+</script></body></html>

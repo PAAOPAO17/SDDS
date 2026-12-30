@@ -1,0 +1,24 @@
+# caches and builds
+__pycache__/
+/PhoneDeck-PC/cache/
+/PhoneDeck-PC/build/
+/PhoneDeck-PC/dist/
+/PhoneDeck-Phone/**/build/
+/PhoneDeck-Phone/.gradle/
+/PhoneDeck-Phone/.idea/
+
+# personal: settings, keys, pairings, wallpapers and logs stay on your PC
+/PhoneDeck-PC/settings.json
+/PhoneDeck-PC/widgets.json
+/PhoneDeck-PC/voicemod.json
+/PhoneDeck-PC/tags.json
+/PhoneDeck-PC/trash_buttons.json
+/PhoneDeck-PC/*.bak
+/PhoneDeck-PC/*.log
+/PhoneDeck-PC/tv/
+/PhoneDeck-PC/wallpapers/
+/PhoneDeck-PC/layouts/
+/PhoneDeck-PC/backup/
+/PhoneDeck-PC/backups/
+*.pem
+*.jks

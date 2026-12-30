@@ -13,6 +13,8 @@ button{border:0;border-radius:12px;padding:8px 14px;font:inherit;font-size:14px;
 .bar{height:10px;border-radius:6px;background:var(--s2);overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--accent)}
 .row{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #ffffff0d;font-size:14px}.row:first-of-type{border-top:0}.row .p{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .s{color:var(--muted);flex:none;font-variant-numeric:tabular-nums}
 .row button{padding:5px 10px;font-size:12px}.grp{padding:8px 0;border-top:1px solid #ffffff0d}.grp:first-of-type{border-top:0}.grp .t{font-weight:700;font-size:14px}.grp .f{color:var(--muted);font-size:12px;word-break:break-all;margin-top:3px}
+.pb{border-left:5px solid #f59e0b}.pb.bad{border-left-color:#ef4444}.pb b{font-size:17px}.pb .m{margin-top:4px;line-height:1.4}.pb .it{font-size:12px;color:var(--muted);margin-top:6px;word-break:break-all;line-height:1.5}
+.pb .fx{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.pb .fx button{padding:11px 16px}.pb .ask{margin-top:10px;font-size:14px;line-height:1.4}.pb button.sure{background:#b91c1c;color:#fff}.pb details{margin-top:10px}.pb summary{font-size:14px;font-weight:700;padding:8px 0}
 .msg{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:var(--accent);color:var(--on);padding:9px 16px;border-radius:12px;font-weight:700;font-size:14px;max-width:80vw;display:none}
 </style></head><body>
 <div class=top><h1>🛡️ PC health</h1><div class=tabs><button data-t=o class=on>Overview</button><button data-t=s>Storage</button><button data-t=d>Duplicates</button></div><button class=go id=scan>Scan storage</button><button onclick="history.back()">Back</button></div>
@@ -20,13 +22,21 @@ button{border:0;border-radius:12px;padding:8px 14px;font:inherit;font-size:14px;
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";"),ICON={ok:"✅",warn:"⚠️",bad:"🛑"},GB=2**30;
 const fmt=n=>n>=GB?(n/GB).toFixed(1)+" GB":n>=2**20?Math.round(n/2**20)+" MB":Math.round(n/1024)+" KB";
-let tab="o",Q=null,S=null,armed="",KEEP={},last="";
+let tab="o",PB=null,PE="",wait="",Q=null,S=null,armed="",KEEP={},last="";
 const gkey=g=>g.files.join("|"),bad=p=>/\(\d+\)|[ -]copy|kopya/i.test(p.split(/[\\/]/).pop()),
  keepOf=g=>{const k=KEEP[gkey(g)];if(k&&g.files.includes(k))return k;return [...g.files].sort((a,b)=>bad(a)-bad(b)||a.length-b.length)[0]};
-const armT=0;function arm(id,fn){if(armed===id){armed="";clearTimeout(window.at);fn();return}armed=id;draw();clearTimeout(window.at);window.at=setTimeout(()=>{armed="";draw()},5000)}
+const armT=0;function arm(id,fn){if(armed===id){armed="";clearTimeout(window.at);fn();return}armed=id;draw();clearTimeout(window.at);window.at=setTimeout(()=>{armed="";draw()},id.startsWith("f:")?12000:5000)}
 const run=(a,b)=>fetch("/api/x/health?act="+a,{method:"POST",headers:{"X-PhoneDeck":"1"},body:JSON.stringify(b||{})}).then(r=>r.json());
 async function doRm(id){const G=S.dups||[],pl=(id==="all"?G:[G[+id]]).filter(Boolean).map(g=>({keep:keepOf(g),remove:g.files.filter(p=>p!==keepOf(g))}));toast("Checking the files and removing…");const j=await run("dedupe",{plan:pl});toast(j.msg||"Done");S=await api("scan_status");draw()}
 async function fix(a){toast("Working…");const j=await run(a);toast(j.msg||"Done");setTimeout(refresh,1500)}
+const LIST=()=>(PB||[]).flatMap(p=>[...p.fixes,...p.rows.map(r=>({...r,ask:""}))]);
+async function doFix(id){if(wait)return;wait=id;draw();let j;try{j=await run("fix",{id})}catch(e){j={msg:"The PC did not answer"}}wait="";toast(j.msg||"Done");if(id==="scan_storage"){setTab("s");return}draw();if(!id.startsWith("open_"))await problems(1)}
+async function problems(fresh){if(fresh){PE="Checking again…";draw()}try{const j=await api("problems"+(fresh?"&fresh=1":""));if(j.error)throw new Error(j.error);PB=j.problems;PE=j.partial?"Some checks did not answer.":""}catch(e){PE="Could not check: "+e.message}draw()}
+const setTab=t=>{tab=t;document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===t));draw()};
+const pcard=(p,i)=>{const a=p.fixes.find(f=>armed==="f:"+f.id);return `<div class="card pb ${p.level}"><b>${esc(p.title)}</b><div class=m>${esc(p.why)}</div>${p.items.length?`<div class=it>${p.items.map(esc).join("<br>")}</div>`:""}
+ ${a&&a.ask?`<div class=ask>${esc(a.ask)}</div>`:""}<div class=fx>${p.fixes.map((f,k)=>`<button data-fx="${esc(f.id)}" class="${armed==="f:"+f.id?"sure":k?"":"go"}">${wait===f.id?"Working…":armed==="f:"+f.id?"Yes, "+esc(f.label[0].toLowerCase()+f.label.slice(1)):esc(f.label)}</button>`).join("")}</div>
+ ${p.rows.length?`<details data-d="${esc(p.id)}" ${OPENED[p.id]?"open":""}><summary>Choose programs (${p.rows.length})</summary>${p.rows.map(r=>`<div class=row><div class=p>${esc(r.name)}</div><button data-fx="${esc(r.id)}">${wait===r.id?"Working…":esc(r.label)}</button></div>`).join("")}</details>`:""}</div>`};
+const OPENED={};
 const toast=t=>{const m=$("#msg");m.textContent=t;m.style.display="block";clearTimeout(m.t);m.t=setTimeout(()=>m.style.display="none",5000)};
 const api=(a,o)=>fetch("/api/x/health?act="+a,o).then(r=>r.json());
 const post=(a,b)=>api(a,{method:"POST",body:JSON.stringify(b||{})});
@@ -34,12 +44,14 @@ const show=p=>post("open",{path:p}).then(j=>toast(j.ok?"Opened on the PC":(j.msg
 function draw(){const v=$("#v");
  if(tab==="o"){if(!Q){v.innerHTML="<div class=card>Checking the PC… (a few seconds)</div>";return}
   const d=Q.defender;v.innerHTML=`<div class="card hero ${Q.level}"><div class=dot>${ICON[Q.level]}</div><div><b>${Q.level==="ok"?"The PC looks healthy":Q.level==="warn"?"Something needs a look":"Needs attention"}</b><div class=m>CPU ${Math.round(Q.cpu)}% · RAM ${Math.round(Q.ram)}%</div></div></div>
-  <div class=card><h3>Viruses · Windows Defender</h3><div class=li><i>${ICON[d.level]}</i><div>${d.details.map(esc).join("<br>")}</div></div><div style="margin-top:8px"><button id=av>Run a quick virus scan</button></div></div>
-  <div class=card><h3>Why it may be slow</h3>${Q.reasons.map(r=>`<div class=li><i>${ICON[r.level]}</i><div>${esc(r.text)}</div></div>`).join("")}</div>
+  ${PB?PB.map(pcard).join(""):""}${PE||!PB?`<div class=card><div class=m>${esc(PE||"Looking for problems… (up to 30 seconds)")}</div></div>`:PB.length?"":`<div class=card><div class=li><i>✅</i><div>No problems found. Viruses, disks, crashes, drivers, firewall, internet and start-up programs were checked.</div></div></div>`}
+  <div class=card><h3>Virus scan</h3><div class=li><i>${ICON[d.level]}</i><div>${d.details.map(esc).join("<br>")}</div></div><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button id=av>Run a quick virus scan</button><button id=again>Check again</button></div></div>
   <div class=card><h3>Easy fixes</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button data-fix=clean_temp>${armed==="clean_temp"?"Tap again to clean":"Clean temp files"}</button><button data-fix=empty_bin>${armed==="empty_bin"?"Tap again to empty":"Empty Recycle Bin"}</button><button data-fix=startup>Open Startup apps</button></div><div class=m style="margin-top:6px">Temp cleaning only removes files untouched for a day. Duplicates are removed in the Duplicates tab.</div></div>
   <div class=card><h3>Busiest right now</h3>${Q.top.map(t=>`<div class=row><div class=p>${esc(t.name)}</div><div class=s>${t.cpu}% CPU · ${t.mb} MB</div></div>`).join("")}</div>
   <div class=card><h3>Drives</h3>${Q.drives.map(x=>`<div class=m>${esc(x.drive)} · ${x.free_gb} GB free of ${x.total_gb} GB</div><div class=bar><i style="width:${x.used_pct}%"></i></div>`).join("")}</div>`;
   v.querySelectorAll("[data-fix]").forEach(b=>b.onclick=()=>b.dataset.fix==="startup"?fix("startup"):arm(b.dataset.fix,()=>fix(b.dataset.fix)));
+  v.querySelectorAll("details[data-d]").forEach(e=>e.ontoggle=()=>OPENED[e.dataset.d]=e.open);$("#again").onclick=()=>{problems(1)};
+  v.querySelectorAll("[data-fx]").forEach(b=>b.onclick=()=>{const f=LIST().find(x=>x.id===b.dataset.fx);f&&f.ask?arm("f:"+f.id,()=>doFix(f.id)):doFix(b.dataset.fx)});
   $("#av").onclick=async()=>{toast("Starting…");const j=await post("av");toast(j.msg||"Done");setTimeout(refresh,60000)}}
  else if(tab==="s"){if(!S||S.state==="none"){v.innerHTML="<div class=card>No storage scan yet. Press <b>Scan storage</b>: it reads the drives in the background at low priority (a few minutes) and changes nothing.</div>";return}
   const run=S.state==="running";v.innerHTML=`<div class=card><div class=m>${run?"⏳ ":"✅ "}${esc(S.progress||"")}${S.note?" · "+esc(S.note):""}</div></div>
@@ -59,5 +71,5 @@ async function refresh(){try{Q=await api("quick");if(Q.error)throw new Error(Q.e
 async function poll(){try{const j=await api("scan_status"),js=JSON.stringify(j);if(js===last){S=j;return}last=js;S=j;$("#scan").textContent=S.state==="running"?"Scanning…":"Scan storage";if(tab!=="o")draw()}catch(e){}}
 document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x===b));draw()});
 $("#scan").onclick=async()=>{await post("scan");toast("Scan started: you can leave this page");tab="s";document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t==="s"));setTimeout(poll,800)};
-refresh();poll();setInterval(poll,3000);setInterval(refresh,60000);
+refresh();problems();poll();setInterval(poll,3000);setInterval(refresh,60000);
 </script></body></html>

@@ -224,6 +224,19 @@
       "img": "/icons/pkghealth_1797089756.png"
     },
     {
+      "id": "pkg-guard",
+      "page": "Apps",
+      "label": "Guard",
+      "icon": "🛡️",
+      "color": "#0f766e",
+      "feature": "pkg:guard",
+      "action": {
+        "type": "open",
+        "target": "/x/guard"
+      },
+      "img": "/icons/pkgguard_1798482000.png"
+    },
+    {
       "id": "pkg-fps",
       "page": "Apps",
       "label": "Live FPS",

@@ -1,18 +1,22 @@
-PhoneDeck - PC folder
-=====================
-Full instructions are in README.md (one folder up on GitHub).
+PhoneDeck (PC side)
+===================
 
-Quick start
- 1. Install Python 3.12 (tick Add to PATH) and adb.
- 2. Put PhoneDeckapp.apk in this folder.
- 3. Double-click install.bat once.
- 4. Plug the phone in (USB debugging on). The deck opens.
+This folder is for running DECK from its source files. The easy way is DECK-Setup.exe in the PC-Setup folder.
 
-Files
- PhoneDeck Studio.bat      open Studio (layout, themes, features, files)
- Run as administrator.bat  start with Windows as admin (only for Bluetooth device control)
- Run as normal user.bat    undo the above
- install.bat               install packages + start with Windows
- build_exe.bat             optional: build PhoneDeck.exe
+Everything starts from PhoneDeck.bat  (double-click; it shows a small menu)
 
-Update: Studio > Features > Add file...  (Python files need Restart afterwards).
+  1  Start PhoneDeck and open DECK
+  2  Open DECK only
+  3  Check for problems (writes PhoneDeck-diagnosis.txt: send it if something is wrong)
+  4  Install: packages + start with Windows (do this once)
+  5  Run as administrator (only for Bluetooth device control)
+  6  Back to normal user
+  7  Build PhoneDeck.exe (optional)
+  8  Clean up old files
+
+First time:
+ 1. Install adb (Android platform-tools) and Python 3.12 (tick "Add python.exe to PATH").
+ 2. Double-click PhoneDeck.bat and press 4.
+ 3. Plug the phone in (USB debugging on). PhoneDeck opens on it by itself.
+
+Updating: drag the update zip onto DECK. It installs, restarts PhoneDeck and reopens DECK. No rebuild.

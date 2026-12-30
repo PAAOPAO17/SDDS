@@ -10,7 +10,9 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.media.AudioFormat;
 import android.media.AudioManager;
@@ -24,18 +26,26 @@ import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
-/** Full-screen view of the PC deck (served over USB). Closes itself if the PC never answers. */
+/** Full-screen view of the PC deck (served over USB). While the PC is away it says so and keeps trying; it never closes itself or stays black. */
 public class DeckActivity extends Activity {
     WebView web;
     String url;
     int fails = 0;
+    boolean bad, shown = true;   // the last try failed; the waiting screen is up
+    LinearLayout wait;
+    TextView big, small;
+    final Runnable retry = this::go, late = () -> { web.stopLoading(); failed(); };   // late: the PC accepted the call but sent nothing
     SharedPreferences sp;
     final Handler h = new Handler(Looper.getMainLooper());
     final Bridge bridge = new Bridge();
@@ -52,7 +62,10 @@ public class DeckActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
-        setContentView(web);
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(waitScreen(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -76,19 +89,101 @@ public class DeckActivity extends Activity {
         });
         web.addJavascriptInterface(bridge, "PhoneDeckNative");
         web.setWebViewClient(new WebViewClient() {
-            @Override public void onPageFinished(WebView v, String u) {
-                if (u != null && u.startsWith("http")) fails = 0;
-            }
+            @Override public void onPageStarted(WebView v, String u, android.graphics.Bitmap f) { if (!bad) arm(); }
+            @Override public void onPageCommitVisible(WebView v, String u) { if (!bad) ready(); }
+            @Override public void onPageFinished(WebView v, String u) { if (!bad) ready(); }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                if (!r.isForMainFrame()) return;
-                if (++fails > 8) { leave(); return; }   // PC not there: go back to the launcher
-                v.loadData("<body style='background:#000;color:#888;font-family:sans-serif;display:flex;"
-                    + "align-items:center;justify-content:center;height:100vh;margin:0'>Waiting for PC…</body>",
-                    "text/html", "utf-8");
-                h.postDelayed(() -> web.loadUrl(url), 2500);
+                if (r.isForMainFrame()) failed();
+            }
+            /** Android took the page's memory back: open a fresh one instead of showing nothing. */
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                h.removeCallbacksAndMessages(null);
+                ((ViewGroup) v.getParent()).removeView(v);
+                v.destroy();
+                web = null;
+                recreate();
+                return true;
             }
         });
+        go();
+    }
+
+    int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    TextView text(int size, int color) {
+        TextView v = new TextView(this);
+        v.setTextSize(size); v.setTextColor(color); v.setGravity(Gravity.CENTER);
+        return v;
+    }
+
+    TextView button(String t, boolean main, Runnable r) {
+        TextView v = text(15, main ? 0xFF0A0A0B : 0xFFF7F7F8);
+        v.setText(t); v.setMinHeight(dp(48)); v.setPadding(dp(22), 0, dp(22), 0);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(main ? 0xFFF7F7F8 : 0xFF1B1B1D); g.setCornerRadius(dp(12));
+        v.setBackground(g);
+        v.setOnClickListener(x -> r.run());
+        return v;
+    }
+
+    /** What you see instead of a black screen while the PC is not there. */
+    View waitScreen() {
+        wait = new LinearLayout(this);
+        wait.setOrientation(LinearLayout.VERTICAL);
+        wait.setGravity(Gravity.CENTER);
+        wait.setBackgroundColor(0xFF0A0A0B);
+        wait.setClickable(true);
+        wait.setPadding(dp(28), dp(28), dp(28), dp(28));
+        big = text(24, 0xFFF7F7F8);
+        small = text(15, 0xFF9D9DA3);
+        small.setPadding(0, dp(8), 0, dp(24));
+        LinearLayout row = new LinearLayout(this);
+        row.addView(button("Try now", true, () -> { fails = 0; say(); go(); }));
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        l.leftMargin = dp(12);
+        row.addView(button("Phone home", false, this::leave), l);
+        row.setGravity(Gravity.CENTER);
+        wait.addView(big); wait.addView(small); wait.addView(row);
+        say();
+        return wait;
+    }
+
+    void say() {
+        boolean lost = fails > 3;
+        big.setText(lost ? "Can't reach the PC" : "Connecting to the PC");
+        small.setText(lost ? "Check the cable, and that DECK is open on the PC.\nThe deck comes back by itself." : "This takes a few seconds");
+    }
+
+    /** Opens the deck. If nothing arrives in 12 seconds it counts as failed. */
+    void go() {
+        h.removeCallbacks(retry);
+        bad = false;
+        arm();
         web.loadUrl(url);
+    }
+
+    void arm() { h.removeCallbacks(late); h.postDelayed(late, 12000); }
+
+    void ready() {
+        h.removeCallbacks(late);
+        h.removeCallbacks(retry);
+        fails = 0;
+        if (!shown) return;
+        shown = false;
+        wait.setVisibility(View.GONE);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    void failed() {
+        if (bad) return;
+        bad = true;
+        fails++;
+        h.removeCallbacks(late);
+        say();
+        shown = true;
+        wait.setVisibility(View.VISIBLE);
+        if (fails > 40) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   // about 3 minutes: let the phone sleep, it still keeps trying
+        h.postDelayed(retry, fails < 10 ? 2000 : 5000);
     }
 
     void readUrl(Intent i) {
@@ -97,7 +192,7 @@ public class DeckActivity extends Activity {
         url = sp.getString("url", "http://localhost:38765");
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); readUrl(i); fails = 0; web.loadUrl(url); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); readUrl(i); fails = 0; say(); go(); }
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);

@@ -224,5 +224,16 @@
   "files": [
    "pages/music-cinematic-fast.html"
   ]
+ },
+ {
+  "id": "pkg:guard",
+  "kind": "package",
+  "label": "Guard",
+  "icon": "🛡️",
+  "path": "/x/guard",
+  "files": [
+   "pages/guard.html",
+   "ext/guard.py"
+  ]
  }
 ]

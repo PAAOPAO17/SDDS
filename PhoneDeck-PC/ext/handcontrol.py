@@ -769,7 +769,10 @@ def handle(h, method):
         h.send(json.dumps({"error": str(e)}), code=500)
 
 if __name__ == "__main__":
-    if "--overlay" in sys.argv: _draw()
+    if "--overlay" in sys.argv:
+        try: _draw()
+        except Exception: import traceback; traceback.print_exc(); sys.stderr.flush()
+        os._exit(0)                      # leave at once: a normal end waits for the thread that still reads stdin, and Python crashes on that
     elif "--eyes" in sys.argv:
         try: _watch_eyes(*sys.argv[sys.argv.index("--eyes") + 1:][:2])
         except Exception as e: print(json.dumps({"msg": "The webcam part stopped: " + str(e)[:120]}), flush=True)
