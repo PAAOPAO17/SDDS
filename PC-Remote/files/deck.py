@@ -175,10 +175,12 @@ def proxy(h, method, origin):
         c.endheaders()
         if body is not None: c.send(body)
         else:
+            if length: h.connection.settimeout(120)      # an upload whose phone went away
             while length > 0:
                 part = h.rfile.read(min(length, 65536))
                 if not part: return
-                c.send(part); length -= len(part)
+                try: c.send(part); length -= len(part)
+                except ConnectionError: h.close_connection = True; break          # PhoneDeck said no before it had everything: pass its answer on
         sock = c.sock            # kept: http.client lets go of it once the answer starts
         r = c.getresponse()
         ctype = r.getheader("Content-Type") or "application/octet-stream"
