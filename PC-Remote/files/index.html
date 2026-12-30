@@ -139,7 +139,7 @@ select option{background:#141414}
 
 /* covers: locked, offline, first time */
 #gate{position:fixed;inset:0;background:var(--bg);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;padding:calc(var(--top) + 24px) 28px calc(var(--bot) + 40px);text-align:center}
-#hud{position:fixed;inset:0;width:100%;height:100%;z-index:60}#hudbg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#gate>:not(#hudbg){position:relative}
+#hud{position:fixed;inset:0;width:100%;height:100%;z-index:60}#hudbg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#gate>:not(#hudbg){position:relative}#gate.out[hidden]{display:flex!important;pointer-events:none}
 #gate .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
 #gate h1{font-size:26px;font-weight:600;line-height:1.2}
 #gate p{color:var(--muted);max-width:320px}
@@ -305,13 +305,13 @@ const number = n => { const g = [...String(n).padStart(3, " ")].map(c => FONT[c]
 const OFFLINE = ["01111111110", "01000000010", "01010001010", "01001010010", "01000100010", "01001010010", "01010001010", "01000000010", "01111111110", "00000100000", "00011111000"];
 
 // ---- fingerprint
-async function biometric() {
+async function biometric(read) {
   if (!secure) throw new Error("Open the https:// link from your PC's setup page");
   const r = await post("/api/auth/options");
   if (r.status === 409) throw "enroll";
   const o = await r.json();
   o.challenge = dec(o.challenge); (o.allowCredentials || []).forEach(c => c.id = dec(c.id));
-  const c = await navigator.credentials.get({publicKey: o}), x = c.response;
+  const c = await navigator.credentials.get({publicKey: o}), x = c.response; read?.();
   const v = await post("/api/auth/verify", {id: c.id, rawId: enc(c.rawId), type: c.type, clientExtensionResults: c.getClientExtensionResults(),
     response: {clientDataJSON: enc(x.clientDataJSON), authenticatorData: enc(x.authenticatorData), signature: enc(x.signature), userHandle: x.userHandle ? enc(x.userHandle) : undefined}});
   if (!v.ok) throw new Error("Fingerprint not recognised");
@@ -381,8 +381,8 @@ function paint() {
   paintVol();
 }
 $("unlock").onclick = attempt(async () => {
-  try { await biometric(); } catch (e) { if (e === "enroll" || e.name === "Error" || (e.name === "NotAllowedError" && ++misses > 1)) known(false); throw e; }      // it may have been removed on the PC: offer it again
-  known(true); S.unlocked = true; gate(""); enter(); HUD.enter(); ping(); });
+  try { await biometric(HUD.touch); } catch (e) { HUD.miss(); if (e === "enroll" || e.name === "Error" || (e.name === "NotAllowedError" && ++misses > 1)) known(false); throw e; }      // it may have been removed on the PC: offer it again
+  known(true); S.unlocked = true; gate(""); HUD.leave(() => { enter(); ping(); }); });
 $("enroll").onsubmit = e => { e.preventDefault(); attempt(enroll)(); };
 let manual = false;
 $("reg").onclick = () => { manual = true; gate("enroll"); $("pin").focus(); };
