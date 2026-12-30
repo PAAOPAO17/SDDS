@@ -135,7 +135,8 @@ def retag(old, new):
 def listing(rel):
     p, rel = full(rel)
     t, items = tags(), []
-    out, _, df = read_phone(f"mkdir -p {q(VAULT)}; ls -la {q(p)}; echo; echo //free; df -h /sdcard").decode("utf-8", "replace").rpartition("\n//free")
+    # through cat: written straight to this connection, ls puts a backslash before every space in a name
+    out, _, df = read_phone(f"[ -d {q(VAULT)} ] || mkdir -p {q(VAULT)}; ls -la {q(p)} | cat; echo; echo //free; df -h /sdcard").decode("utf-8", "replace").rpartition("\n//free")
     for line in out.splitlines():
         f = line.split(None, 7)
         if len(f) < 8 or f[7].startswith("."): continue
