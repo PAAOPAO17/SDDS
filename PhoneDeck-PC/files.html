@@ -46,6 +46,11 @@ button.on{background:var(--accent);color:var(--on)}.it.sel{outline:3px solid var
 #cv{position:fixed;left:50%;bottom:max(env(safe-area-inset-bottom),14px);transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 150px));background:var(--s1);border-radius:14px;padding:8px 8px 8px 14px;font-size:13px;box-shadow:0 8px 28px #0008;overflow:hidden}
 #cv span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cv i{position:absolute;left:0;bottom:0;height:3px;background:var(--accent);transition:width .4s}#cv.err span{white-space:normal}
 @media (prefers-reduced-motion:reduce){#wh svg{animation:none}}
+.doc{align-self:stretch;flex:1;min-width:0;overflow:auto;overscroll-behavior:contain;padding:0 10px 20px;scrollbar-width:thin}.doc .pp{display:block;margin:0 auto 10px;width:calc(min(100%,900px)*var(--z,1));background:#fff;border-radius:4px;overflow:hidden}.doc .pp img{display:block;width:100%;height:100%;opacity:0;transition:opacity .18s}.doc .pp img.ok{opacity:1}
+#ovb .pp img{position:static;max-width:none;max-height:none}#ov.solid{background:#0b0b0c}body.look #fab{display:none!important}
+.doc pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:calc(14px*var(--z,1))/1.55 ui-monospace,Consolas,monospace;color:#e8e8ee;-webkit-user-select:text;user-select:text}
+.doc .zr{display:flex;gap:14px;padding:9px 4px;border-bottom:1px solid #ffffff14;font-size:14px;color:#e8e8ee}.doc .zr span{flex:1;min-width:0;overflow-wrap:anywhere}.doc .zr em{font-style:normal;color:#a5a5b0;font-variant-numeric:tabular-nums}
+.vm{margin:auto;text-align:center;color:#e8e8ee;font-size:15px;line-height:1.5;padding:20px;max-width:44ch}.vm button{margin-top:14px}#ov .row{margin:0;flex:none}#ovt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
 </style><script src="/theme.js"></script></head><body>
 <header>
 <div class=row><button onclick="go('/')">← Deck</button><button id=up>⬆</button><span id=crumb></span><span id=free style="font-size:12px;color:var(--muted)"></span>
@@ -55,7 +60,7 @@ button.on{background:var(--accent);color:var(--on)}.it.sel{outline:3px solid var
 <div class=row><button id=mk>＋ Folder</button><button id=org>✨ Organize</button><button id=upl>⬇ Add</button><button id=sel>☑ Select</button><button id=note>📝 Note</button><button id=trash>🗑 Trash</button><button id=empty style="display:none">🔥 Empty</button><input id=file type=file multiple hidden><span class=sp></span><span class=row id=chips></span></div>
 </header>
 <div id=list></div>
-<div id=ov><div class=row style="padding:8px"><button id=pv>‹</button><span id=ovt style="flex:1;font-size:13px"></span><button id=nx>›</button><button id=sv style="display:none">💾 Save</button><button onclick="closeOv()">✕</button></div><div id=ovb></div></div>
+<div id=ov><div class=row style="padding:8px"><button id=pv>‹</button><span id=ovt style="flex:1;font-size:13px"></span><button id=nx>›</button><button id=zo style="display:none" aria-label="Smaller">−</button><button id=zi style="display:none" aria-label="Larger">＋</button><button id=sv style="display:none">💾 Save</button><button onclick="closeOv()">✕</button></div><div id=ovb></div></div>
 <div id=bar><span id=cnt></span><button id=bres>↩ Restore</button><button id=bmv>📂 Move</button><button id=btg>🏷 Tag</button><button id=bcv>🔄 Convert</button><button id=bdel>🗑</button></div><div id=sheet></div><div id=toast></div><div id=wh data-noswipe></div><div id=cv role=status><span></span><button aria-label=Stop>✕</button><i></i></div>
 <script>
 const $=s=>document.querySelector(s),api="/api/files/",enc=encodeURIComponent;
@@ -99,8 +104,8 @@ function draw(){
     e.item=i;if(i.name===fresh)e.classList.add("new");F.append(e)});g.replaceChildren(F);
   document.querySelectorAll("[data-vm]").forEach(b=>b.className=b.dataset.vm===view?"on":"");
 }
-function showOv(h,nav){$("#sv").style.display="none";$("#ovb").innerHTML=h;$("#ov").style.display="flex";$("#pv").style.display=$("#nx").style.display=nav?"":"none"}
-function closeOv(){$("#ov").style.display="none";$("#ovb").innerHTML=""}
+let vno=0;function showOv(h,nav){vno++;document.body.classList.add("look");$("#ov").classList.remove("solid");$("#zo").style.display=$("#zi").style.display="none";$("#sv").style.display="none";$("#ovb").innerHTML=h;$("#ov").style.display="flex";$("#pv").style.display=$("#nx").style.display=nav?"":"none"}
+function closeOv(){vno++;document.body.classList.remove("look");$("#ov").style.display="none";$("#ovb").innerHTML=""}
 function showPhoto(k){cur=(k+photos.length)%photos.length;const i=photos[cur];
   const src=(k,h="raw")=>`${api}${h}?path=${enc(rel(k.name))}&m=${enc(k.mtime+k.size)}`;      // the small picture is there at once, the sharp one takes its place
   showOv(`<img class=pre src="${src(i,"thumb")}" onerror="this.remove()"><img class=full decoding=async src="${src(i)}">`,true);const f=$("#ovb .full");
@@ -111,8 +116,26 @@ function openItem(i){
   const u=api+"raw?path="+enc(rel(i.name));
   if(i.cat==="Photos")return showPhoto(photos.indexOf(i));
   if(i.cat==="Videos"||i.cat==="Audio"){const t=i.cat==="Videos"?"video":"audio";$("#ovt").textContent=i.name;return showOv(`<${t} src="${u}" controls autoplay></${t}>`)}
-  if(/\.(txt|md|json|csv|log)$/i.test(i.name))return edit(i);window.open(u,"_blank");
+  if(/\.(txt|md|json|csv|log)$/i.test(i.name))return i.size<4e5?edit(i):peek(i);peek(i);
 }
+// ---- the viewer: PDF, Word, Excel and PowerPoint as pages, code and other text, what is in a zip. The PC opens the file (ext/viewer.py), the pages come as pictures when you get to them
+const VE={password:"This file is locked with a password",unsupported:"There is no view for this type of file",damaged:"This file could not be opened. It may be damaged",big:"This file is too big to show here",office:"Word, Excel and PowerPoint files need LibreOffice on the PC (free, libreoffice.org)",missing:"This file is not there any more",unplugged:"The phone's cable is not connected",unauthorized:"Allow USB debugging on the phone first",slow:"The phone took too long to answer. Try again"};
+async function peek(i){showOv('<div class=vm>Opening…</div>');$("#ov").classList.add("solid");const my=vno,u=k=>`/api/x/viewer?${k}&path=${enc("PhoneDeck/"+rel(i.name))}&m=${enc(i.mtime+i.size)}`,raw=api+"raw?path="+enc(rel(i.name)),box=$("#ovb");$("#ovt").textContent=i.name;
+  let j;for(;;){try{j=await(await fetch(u("act=info"))).json()}catch(e){j={error:"PC"}}if(my!==vno)return;if(j.state!=="making")break;box.firstChild.textContent=j.step+"…"}
+  if(j.error||!j.kind){box.innerHTML=`<div class=vm>${VE[j.error]||"The PC did not answer"}<br></div>`;const add=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=f;box.firstChild.append(b)};
+    if(!window.PhoneDeckNative)add("Open in the browser",()=>window.open(raw,"_blank"));else if(!["unsupported","office"].includes(j.error))add("Try again",()=>peek(i));return}
+  box.innerHTML='<div class=doc data-noswipe></div>';const d=box.firstChild;let z=1;
+  if(j.kind==="zip")return void(d.innerHTML=`<div class=zr><span><b>${j.count} files</b></span><em>${fmt(j.size)}</em></div>`+j.items.map(k=>`<div class=zr><span>${esc(k.n)}</span><em>${fmt(k.s)}</em></div>`).join("")+(j.count>j.items.length?`<div class=zr>and ${j.count-j.items.length} more</div>`:""));
+  $("#zo").style.display=$("#zi").style.display="";const pgs=j.kind==="pages";
+  const width=()=>Math.min(2400,Math.max(400,Math.ceil((d.clientWidth-20>900?900:d.clientWidth-20)*z*Math.min(devicePixelRatio||1,2)/200)*200));let w=0;
+  const sharp=()=>{const n=width();if(!pgs||n<=w)return;w=n;[...d.children].forEach((p,k)=>{const m=p.firstChild;m.src=u(`act=page&n=${k+1}&w=${w}`)})};
+  if(pgs){d.innerHTML=j.ratios.map(r=>`<div class=pp style="aspect-ratio:1/${r}"><img loading=lazy decoding=async alt="" onload="this.className='ok'"></div>`).join("");sharp();
+    let t=0;const at=()=>{t=0;const y=d.scrollTop+d.clientHeight/2,n=[...d.children].findIndex(p=>p.offsetTop-d.offsetTop+p.offsetHeight+10>=y);$("#ovt").textContent=`${i.name} (${(n<0?j.pages:n+1)}/${j.pages})`};d.addEventListener("scroll",()=>{t=t||requestAnimationFrame(at)},{passive:true});at()}
+  else{const p=document.createElement("pre");p.textContent=j.text;d.append(p);if(j.cut)p.append("\n\n… only the first part is shown")}
+  let st;const zoom=n=>{n=Math.max(.5,Math.min(4,n));if(n===z)return;const cx=(d.scrollLeft+d.clientWidth/2)/d.scrollWidth,cy=(d.scrollTop+d.clientHeight/2)/d.scrollHeight;z=n;d.style.setProperty("--z",z);d.scrollLeft=cx*d.scrollWidth-d.clientWidth/2;d.scrollTop=cy*d.scrollHeight-d.clientHeight/2;clearTimeout(st);st=setTimeout(sharp,250)};
+  $("#zi").onclick=()=>zoom(z*1.25);$("#zo").onclick=()=>zoom(z/1.25);
+  let g=0,z0=1;const gap=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+  d.addEventListener("touchstart",e=>{if(e.touches.length===2){g=gap(e);z0=z}},{passive:true});d.addEventListener("touchmove",e=>{if(g&&e.touches.length===2){e.preventDefault();zoom(z0*gap(e)/g)}},{passive:false});d.addEventListener("touchend",e=>{if(e.touches.length<2)g=0},{passive:true})}
 function menu(i){const s=$("#sheet");s.innerHTML="";s.style.display="flex";
   const add=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=async()=>{s.style.display="none";await f()};s.append(b)};
   if(inTrash()){add("↩ Restore",async()=>{await post({op:"restore",path:rel(i.name)});load()});add("🔥 Delete forever",async()=>{if(confirm("Delete forever?")){await post({op:"purge",path:rel(i.name)});load()}});add("Cancel",()=>{});return}
