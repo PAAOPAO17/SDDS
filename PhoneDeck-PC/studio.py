@@ -2981,6 +2981,21 @@ def title_bar(root):      # Windows 10/11: a title bar in the window's own colou
         d(hw, 20, byref(c_int(0 if MONO == "mono" else 1)), 4); d(hw, 35, byref(c_int(int(BG0[5:7] + BG0[3:5] + BG0[1:3], 16))), 4)
     except Exception: pass
 
+def private_tabs():
+    """Pages of apps that are only for this PC: each name in private.json with a private-app/<name>/tab.py. They are never part of what goes to GitHub or to other people."""
+    try: names = [n for n in json.loads((DATA / "private.json").read_text(encoding="utf-8")) if re.fullmatch(r"[a-z0-9_-]+", n)]
+    except Exception: return []
+    def make(f):
+        def build(p):      # read again each time, so the page gets the colours of the look that is on
+            import importlib.util
+            s = importlib.util.spec_from_file_location("private_tab", f); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m.Tab(p)
+        return build
+    out = []
+    for n in names:
+        f = DATA / "private-app" / n / "tab.py"
+        if f.is_file(): newlook.TABS.setdefault(n, "globe"); Shell.TITLES.setdefault(n, (n.upper(), "")); out.append((n, n.upper(), "◍", make(f)))
+    return out
+
 def main():
     global DND_ERR
     if one_window(): return
@@ -3006,7 +3021,7 @@ def main():
     pages = lambda: [("Phone", None, None, None),
         ("deck", "Deck layout", "▦", lambda p: LayoutTab(p, dnd)), ("idle", "Idle screen", "☾", IdleTab), ("live", "Live phone", "◉", LiveTab),
         ("files", "Phone files", "▤", lambda p: FilesTab(p, dnd)), ("conv", "Convert", "⇄", lambda p: ConvertTab(p, dnd)), ("System", None, None, None),
-        ("feat", "Features", "✦", lambda p: FeaturesTab(p, dnd)), ("logos", "Logos", "◧", LogosTab), ("backup", "Backup", "⤓", BackupTab), ("look", "Appearance", "◐", AppearanceTab), *([("git", "GitHub", "⑂", lambda p: __import__("git_tab").GitHubTab(p))] if (ROOT / "git_tab.py").is_file() else []), ("guard", "Guard", "⛨", lambda p: __import__("guard_tab").GuardTab(p)), ("diag", "Diagnose", "✚", DiagnoseTab), ("upd", "Updates", "↑", lambda p: __import__("updates_tab").UpdatesTab(p, box[0]))]
+        ("feat", "Features", "✦", lambda p: FeaturesTab(p, dnd)), ("logos", "Logos", "◧", LogosTab), ("backup", "Backup", "⤓", BackupTab), ("look", "Appearance", "◐", AppearanceTab), *([("git", "GitHub", "⑂", lambda p: __import__("git_tab").GitHubTab(p))] if (ROOT / "git_tab.py").is_file() else []), ("guard", "Guard", "⛨", lambda p: __import__("guard_tab").GuardTab(p)), *private_tabs(), ("diag", "Diagnose", "✚", DiagnoseTab), ("upd", "Updates", "↑", lambda p: __import__("updates_tab").UpdatesTab(p, box[0]))]
     box = [None]
     def fill(veil=None):
         """Puts the pages in the window; after a change of look the same page is open again. veil: what covers the window meanwhile."""
