@@ -87,7 +87,13 @@ def uses(words=("pc-remote", "pcremote", "pc-remote-trigger")):
 'FOLDERS'; Get-ChildItem C:\ -Directory -ea 0 | ? { $_.Name -match $w } | % { $_.FullName }"""
     r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", c], capture_output=True, text=True, errors="replace", timeout=120, creationflags=0x08000000); out["win"] = r.stdout.splitlines(); out["err"] = r.stderr[:300]; return out
 
+def boxes():
+    """Which folder each Docker program on this PC was built from, and what it shares with Windows. Read only."""
+    import subprocess
+    r = subprocess.run(["docker", "ps", "-a", "--format", "{{.Names}} | {{.Status}} | {{.Label \"com.docker.compose.project.working_dir\"}} | {{.Mounts}}"], capture_output=True, text=True, errors="replace", timeout=60, creationflags=0x08000000); return r.stdout.splitlines() + [r.stderr[:300]]
+
 def handle(h, method):
+    if "act=boxes" in h.path: return h.send(json.dumps(boxes()))
     if "act=uses" in h.path: return h.send(json.dumps(uses()))
     if "act=found" in h.path: return h.send(json.dumps({"t": found()}))
     if "act=state" in h.path: return h.send(json.dumps({"t": guardstate()}))
