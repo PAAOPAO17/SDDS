@@ -17,8 +17,15 @@ def link():
     def do(n, fn): t = time.perf_counter(); r = fn(); out[n] = [r, round((time.perf_counter() - t) * 1000, 1)]
     do("devices", lambda: (V.adb_ask("host:devices") or "none").count("\tdevice")); s = V.only(); do("list", lambda: str(V.PORT) in (V.adb_ask("reverse:list-forward", s) or "")); do("again", lambda: V.adb_ask(f"reverse:forward:tcp:{V.PORT};tcp:{V.PORT}", s) == ""); do("list2", lambda: V.tunnel_ok()); do("app_missing", V.app_missing); return out
 
+def scan():
+    """What Windows Security says about its own scans. Read only."""
+    import subprocess
+    c = "Get-MpComputerStatus|select FullScanStartTime,FullScanEndTime,QuickScanStartTime,QuickScanEndTime,FullScanAge,QuickScanAge,RealTimeProtectionEnabled,AMServiceEnabled|fl; Get-MpPreference|select ScanAvgCPULoadFactor,EnableLowCpuPriority,DisableCpuThrottleOnIdleScans,ScanOnlyIfIdleEnabled,ScanParameters,ScanScheduleDay,ScanScheduleTime|fl; Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Windows Defender/Operational';Id=1000,1001,1002,1005} -MaxEvents 4|%{$_.TimeCreated.ToString('s')+' '+$_.Id+' '+(($_.Message -split \"`n\"|sls 'Scan Type|Scan Parameters|Scan Time') -join ' ')}"
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", c.replace('\\"', '"')], capture_output=True, text=True, errors="replace", timeout=100, creationflags=0x08000000); return r.stdout + r.stderr[:400]
+
 def handle(h, method):
     import psutil
+    if "act=scan" in h.path: return h.send(json.dumps({"t": scan()}))
     if "act=link" in h.path: return h.send(json.dumps(link()))
     if "act=rust" in h.path: return h.send(json.dumps(rust()))
     s = min(20, max(2, float(urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query).get("s", ["8"])[0]))); n = psutil.cpu_count() or 1; root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).lower()
