@@ -1,6 +1,6 @@
 """Keeps your GitHub repo up to date: after you add or change features or DECK itself is updated, mirror the files into your local clone, commit and push.
 Only feature/layout files and the files DECK's own program is made of are ever copied: pairing keys, caches and settings never leave this PC."""
-import hashlib, os, re, shutil, subprocess, threading, time
+import hashlib, json, os, re, shutil, subprocess, threading, time
 from pathlib import Path
 from paths import ROOT, where
 import features_api, sync_api
@@ -21,6 +21,29 @@ def _git(repo, *a):
                        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     return r.returncode, (r.stdout + r.stderr).strip()
 
+def private():
+    """Names of the apps that are only for this PC and its phone (private.json, a list). Nothing with such a name in it is ever sent to GitHub or put in a published version."""
+    p = where("private.json")
+    if not p.exists(): return []
+    n = json.loads(p.read_text(encoding="utf-8"))      # a list that can't be read stops the upload instead of sending something private
+    if not isinstance(n, list): raise ValueError("private.json is not a list")
+    return [str(x).lower() for x in n if str(x).strip()]
+
+def hidden(x, names):
+    s = (x if isinstance(x, str) else json.dumps(x, ensure_ascii=False)).lower()
+    return any(n in s for n in names)
+
+def _bytes(rel, names):
+    """What GitHub gets for this file: buttons and features of private apps are left out of the lists."""
+    b = where(rel).read_bytes()
+    if not names or rel not in ("buttons.json", "features.json") or not hidden(b.decode("utf-8", "replace"), names): return b
+    d = json.loads(b)
+    if rel == "features.json": d = [f for f in d if not hidden(f, names)]
+    else: d["buttons"] = [x for x in d["buttons"] if not hidden(x, names)]
+    out = json.dumps(d, ensure_ascii=False, indent=1 if rel == "features.json" else 2)
+    if hidden(out, names): raise ValueError(f"{rel} still names a private app")
+    return out.encode("utf-8")
+
 _prog = {"at": None, "files": []}
 def _program():
     """The files the program itself is made of (publish.py finds them by following its imports). Worked out again only when a .py was added, removed or changed."""
@@ -40,7 +63,8 @@ def _paths():
     for d in DIRS:
         if where(d).is_dir():
             out += [d + "/" + p.relative_to(where(d)).as_posix() for p in where(d).rglob("*") if p.is_file() and "__pycache__" not in p.parts]
-    return sorted(out)
+    names = private()
+    return sorted(f for f in out if not hidden(f, names))
 
 def _phone_files():
     """Source of the phone app kept inside the PhoneDeck folder (phone-app/): it is pushed to the repo too, so one folder updates everything.
@@ -74,19 +98,21 @@ def _fingerprint():
 
 def _mirror(dest):
     if dest.resolve() == ROOT.resolve(): return          # running straight from the clone
+    names = private()
     for rel in _paths():
-        src, dst = where(rel), dest / rel
+        b, dst = _bytes(rel, names), dest / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if not dst.exists() or dst.read_bytes() != src.read_bytes(): shutil.copy2(src, dst)
+        if not dst.exists() or dst.read_bytes() != b: dst.write_bytes(b)
     for d in DIRS:                                        # a removed feature disappears from the repo too
         base = dest / d
         if base.is_dir():
             for p in list(base.rglob("*")):
-                if p.is_file() and "__pycache__" not in p.parts and not where(p.relative_to(dest).as_posix()).exists(): p.unlink()
+                if p.is_file() and "__pycache__" not in p.parts and (hidden(p.relative_to(dest).as_posix(), names) or not where(p.relative_to(dest).as_posix()).exists()): p.unlink()
 
 def _readme(repo):
+    names = private()
     rows = "\n".join(f"| {f.get('icon', '')} | {f['label']} | {'Built-in' if f['builtin'] else f.get('kind', '')} | {'On' if f['on'] else 'Off'} |"
-                     for f in features_api.listing()["features"])
+                     for f in features_api.listing()["features"] if not hidden(f, names))
     block = f"{START}\n## Features\n\n| | Feature | Type | Status |\n|---|---|---|---|\n{rows}\n{END}"
     p = repo / "README.md"
     old = p.read_text(encoding="utf-8") if p.exists() else "# PhoneDeck\n"
