@@ -20,6 +20,8 @@
     <string name="sound_channel">PC sound</string>
     <string name="sound_title">PC sound is on this phone</string>
     <string name="sound_stop">Stop</string>
+    <string name="upload_channel">Uploads</string>
+    <string name="upload_title">Uploading files</string>
     <string name="push_status">PC status</string>
     <string name="push_alarm">PC alarms</string>
     <string name="push_blocked">Notifications are blocked in your phone\'s settings</string>

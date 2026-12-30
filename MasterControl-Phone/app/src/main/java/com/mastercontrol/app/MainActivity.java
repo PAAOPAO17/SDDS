@@ -72,6 +72,7 @@ public final class MainActivity extends Activity {
         findViewById(R.id.tailscale).setOnClickListener(v -> tailscale());
         findViewById(R.id.change).setOnClickListener(v -> startActivity(new Intent(this, SetupActivity.class)));
         SoundService.onStop = () -> { if (web != null) web.evaluateJavascript("window.Speaker&&Speaker.stop()", null); };
+        UploadService.onStop = () -> { if (web != null) web.evaluateJavascript("window.stopUpload&&stopUpload()", null); };
         updater = new Updater(this);
         openWeb(start(getIntent()));
     }
@@ -121,6 +122,7 @@ public final class MainActivity extends Activity {
                 case "create": finger.create(origin, m, done); break;
                 case "awake": awake(m.optBoolean("on")); break;
                 case "sound": sound(m.optBoolean("on")); break;
+                case "upload": upload(m.optBoolean("on"), m.optString("title"), m.optInt("done")); break;
                 case "pushState": done.ok(new JSONObject().put("on", Push.allowed(this))); break;
                 case "push": push(m.getString("key"), done); break;
                 default: break;
@@ -141,7 +143,17 @@ public final class MainActivity extends Activity {
     private void sound(boolean on) {
         if (on == playing) return;
         playing = on; web.playing(on); SoundService.set(this, on);
-        if (on && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !prefs(this).getBoolean("asked", false)) {
+        if (on) askNote();
+    }
+
+    private void upload(boolean on, String title, int done) {
+        if (web == null) return;
+        web.sending(on); UploadService.show(this, on, title, done);
+        if (on) askNote();
+    }
+
+    private void askNote() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !prefs(this).getBoolean("asked", false)) {
             prefs(this).edit().putBoolean("asked", true).apply(); requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0);
         }
     }
@@ -155,13 +167,13 @@ public final class MainActivity extends Activity {
             else if ("https".equals(u.getScheme()) || "http".equals(u.getScheme())) outside(u, null);
             return true;
         }
-        @Override public void onPageStarted(WebView v, String u, android.graphics.Bitmap i) { failed = false; awake(false); }
+        @Override public void onPageStarted(WebView v, String u, android.graphics.Bitmap i) { failed = false; awake(false); upload(false, "", 0); }
         @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) { failed = true; offline.setVisibility(View.VISIBLE); } }
         @Override public void onPageFinished(WebView v, String u) { if (!failed) offline.setVisibility(View.GONE); }
         @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {      // Android took the page's memory: open it again
             if (v != web) return true;
             boolean again = System.currentTimeMillis() - died < 60000; died = System.currentTimeMillis();
-            sound(false); ((FrameLayout) findViewById(R.id.web)).removeView(web); web.destroy();
+            sound(false); UploadService.show(MainActivity.this, false, "", 0); ((FrameLayout) findViewById(R.id.web)).removeView(web); web.destroy();
             if (again) { failed = true; openWeb(null); offline.setVisibility(View.VISIBLE); } else openWeb(origin + "/");      // twice in a minute: wait for "Try again"
             return true;
         }
@@ -253,9 +265,9 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        SoundService.onStop = null;
+        SoundService.onStop = null; UploadService.onStop = null;
         if (updater != null) updater.close();
-        if (web != null) { SoundService.set(this, false); web.destroy(); web = null; }
+        if (web != null) { SoundService.set(this, false); UploadService.show(this, false, "", 0); web.destroy(); web = null; }
         super.onDestroy();
     }
 }

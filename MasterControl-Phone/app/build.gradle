@@ -7,8 +7,8 @@ android {
         applicationId 'com.mastercontrol.app'
         minSdk 30
         targetSdk 34
-        versionCode 6
-        versionName '1.5'
+        versionCode 7
+        versionName '1.6'
     }
     // the key is outside the project: MC_KEYS is a folder with key.properties (file, password, alias). Without it, build the debug version.
     def keys = System.getenv('MC_KEYS')

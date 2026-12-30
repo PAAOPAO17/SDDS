@@ -40,6 +40,9 @@
   document.addEventListener("pcspeaker", () => { if (window.Speaker) send("sound", {on: !!window.Speaker.on}); });
   addEventListener("load", () => { if (window.Speaker) send("sound", {on: !!window.Speaker.on}); });
 
+  // ---- uploads: the app keeps them going in the background, with a notification that shows how far they are
+  window.MasterUpload = {show: (on, title, part) => send("upload", {on, title, done: Math.round(part * 100)})};
+
   // ---- notifications: the app gets and shows them itself. The page passes the address they go to on to the PC
   window.MasterPush = {state: () => call("pushState"), subscribe: key => call("push", {key})};
 })();
