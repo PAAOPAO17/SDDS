@@ -207,8 +207,8 @@ public final class MainActivity extends Activity {
     private void download(String url, String agent, String disposition, String mime) {
         Uri u = Uri.parse(url);
         if (!same(u)) return;
-        String path = u.getQueryParameter("path"), name = path != null ? Uri.parse(path).getLastPathSegment() : null;
-        if (name == null) name = URLUtil.guessFileName(url, disposition, mime);
+        String path = u.getQueryParameter("path"), name = path != null ? path.substring(path.lastIndexOf('/') + 1) : null;      // as it is: a name can have # or % in it
+        if (name == null || name.isEmpty()) name = URLUtil.guessFileName(url, disposition, mime);
         DownloadManager.Request r = new DownloadManager.Request(u).setMimeType(mime).addRequestHeader("User-Agent", agent).setTitle(name)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED).setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name.replaceAll("[\\\\/:*?\"<>|]", "_"));
         String cookie = CookieManager.getInstance().getCookie(url); if (cookie != null) r.addRequestHeader("Cookie", cookie);

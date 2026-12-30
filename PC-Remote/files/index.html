@@ -197,6 +197,7 @@ select option{background:#141414}
         <button class="act hold" id="restart"><svg class="i"><use href="#i-restart"/></svg><span>Restart<small>Hold</small></span></button>
         <button class="act hold" id="shutdown"><svg class="i"><use href="#i-power"/></svg><span>Shut down<small>Hold</small></span></button>
       </div>
+      <button class="act" id="files" hidden><svg class="i"><use href="#i-folder"/></svg><span style="flex:1" id="filest">Deck phone files</span><svg class="i"><use href="#i-go"/></svg></button>
       <div id="stats" hidden><span>CPU<b id="cpu"></b></span><span>Memory<b id="ram"></b></span><span>Disk<b id="disk"></b></span></div>
     </section>
 
@@ -261,6 +262,7 @@ select option{background:#141414}
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="3"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4.5l2 2.5H19A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z"/></symbol>
 <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
 <symbol id="i-go" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
 <symbol id="i-finger" viewBox="0 0 24 24"><path d="M6 8a7 7 0 0 1 12.5 4.5c0 2 0 3.5-.5 5M5 12c0 2 0 3-.8 4.5M8.5 19c1-2 1.2-4 1.2-6.5a2.3 2.3 0 0 1 4.6 0c0 3-.3 5.5-1.3 8"/></symbol>
@@ -367,6 +369,7 @@ function paint() {
   $("clear").hidden = !S.msg; $("alerts").setAttribute("aria-checked", S.alerts);
   if (document.activeElement !== $("idle")) $("idle").value = S.idle;
   const open = S.lock === true; $("lkt").textContent = open ? "Unlock PC" : S.winlock ? "Windows locked" : "Lock PC"; setUse($("lki"), open ? "open" : "lock"); $("lock").classList.toggle("up", open);
+  $("files").hidden = !S.deck; if (store.get("phone", "")) $("filest").textContent = store.get("phone") + " files";
   $("lkrow").hidden = S.lock === null; $("lkkind").value = lockKind(); $("lkhelp").textContent = lockKind() === "deck" ? "This phone can unlock it" : "Stronger, but only opens at the PC";
   $("typer").hidden = $("keys").hidden = S.typing === false;
   paintVol();
@@ -378,6 +381,7 @@ $("enroll").onsubmit = e => { e.preventDefault(); attempt(enroll)(); };
 let manual = false;
 $("reg").onclick = () => { manual = true; gate("enroll"); $("pin").focus(); };
 $("ecancel").onclick = () => { manual = false; gate(S.unlocked ? "" : "locked"); };
+$("files").onclick = () => { location.href = "/drive"; };
 $("leave").onclick = attempt(async () => { check(await post("/api/deck/lock"), "Couldn't lock"); S.unlocked = false; stopPic(); window.Speaker && Speaker.stop(); gate("locked"); });
 $("ts").onclick = () => {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), shop = "https://play.google.com/store/apps/details?id=com.tailscale.ipn";

@@ -139,7 +139,7 @@ def proxy(h, method, origin):
 
     head = {"Host": f"localhost:{PORT}"}
     for k, v in h.headers.items():
-        if k.lower() in ("content-type", "accept", "accept-language", "range", "user-agent", "sec-fetch-site") or k.lower().startswith("x-phonedeck"): head[k] = v
+        if k.lower() in ("content-type", "accept", "accept-language", "range", "if-range", "user-agent", "sec-fetch-site") or k.lower().startswith("x-phonedeck"): head[k] = v
     if h.headers.get("Origin"): head["Origin"] = f"http://localhost:{PORT}"
     if method == "POST": head["Content-Length"] = str(length)
     c = http.client.HTTPConnection(HOST, PORT, timeout=4)
@@ -160,7 +160,7 @@ def proxy(h, method, origin):
         ctype = r.getheader("Content-Type") or "application/octet-stream"
         if stream and ctype.startswith("multipart/") and r.status == 200: sent = True; return _newest_frames(h, sock, r)
         text = ctype.startswith("text/") or "javascript" in ctype or "json" in ctype
-        if text and r.status != 206:
+        if text and r.status != 206 and not (r.getheader("Content-Disposition") or "").startswith("attachment"):     # a download goes through as it is
             data = r.read()
             if ctype.startswith("text/html"): data = _with_shim(data)
             extra = {"Vary": "Accept-Encoding"}
@@ -169,7 +169,7 @@ def proxy(h, method, origin):
             sent = True; return h.out(r.status, data, ctype, extra)
         sent = True
         h.send_response(r.status); h.send_header("Content-Type", ctype); h.send_header("Cache-Control", r.getheader("Cache-Control") or "no-store")
-        for k in ("Content-Length", "Content-Range", "Accept-Ranges", "Content-Disposition"):
+        for k in ("Content-Length", "Content-Range", "Accept-Ranges", "Content-Disposition", "ETag", "X-Content-Type-Options"):
             if r.getheader(k): h.send_header(k, r.getheader(k))
         h.end_headers()
         sound = p == "/api/audio/stream"

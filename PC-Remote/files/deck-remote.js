@@ -104,6 +104,14 @@ header>.row:last-child{display:grid;grid-template-columns:repeat(3,1fr)}header>.
     document.head.append(st);
   }
 
+  // ---- Phone files: "Download" in a file's menu, and the way to everything else on that phone
+  if (page === "files" && typeof menu === "function" && document.getElementById("sheet")) {
+    const old = menu, save = i => { const p = (path ? path + "/" : "") + i.name; location.href = `/api/x/drive?act=${i.dir ? "zip" : "file"}&path=${encodeURIComponent("PhoneDeck/" + p + (i.dir ? ".zip" : ""))}` + (i.dir ? "&n=" + encodeURIComponent(i.name) : ""); };
+    menu = i => { old(i); const s = document.getElementById("sheet"), b = document.createElement("button"); b.textContent = "⬇ Download"; b.onclick = () => { s.style.display = "none"; save(i); }; s.prepend(b); };
+    const b = document.createElement("button"); b.textContent = "All phone files"; b.onclick = () => { location.href = "/drive"; };
+    document.getElementById("mk")?.before(b);
+  }
+
   // ---- hide the phone's bars here too. A new page always starts with them, so the first tap puts them away.
   // Not on fields and lists (the keyboard and the list need the tap) and not where a page asks for something itself.
   addEventListener("click", e => {
