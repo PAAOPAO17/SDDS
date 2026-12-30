@@ -147,8 +147,10 @@ $lastType = [datetime]::MinValue
 $lastLock = [datetime]::MinValue; $winLock = ""; $mySession = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
 $form = $null; $formEnd = [datetime]::MinValue
 
-# Tells the setup page which Tailscale link this PC has (refreshed every 20 seconds)
-$lastInfo = [datetime]::MinValue
+# Tells the setup page which Tailscale link this PC has (refreshed every 20 seconds). On a thread of its own: on a very busy PC
+# Tailscale can take minutes to answer, and the phone must not lose its connection meanwhile.
+$infoCode = {
+param($dir)
 function Update-Info {
     $tsx = "$env:ProgramFiles\Tailscale\tailscale.exe"
     $o = @{ pc = $env:COMPUTERNAME; state = "NotInstalled"; dns = ""; serving = $false; account = ""; phones_online = 0 }
@@ -168,6 +170,13 @@ function Update-Info {
         Move-Item "$dir\info.tmp" "$dir\info.json" -Force
     } catch { }
 }
+while ($true) { Update-Info; Start-Sleep -Seconds 20 }
+}
+$infoThread = [powershell]::Create()
+$infoThread.AddScript($infoCode.ToString()).AddArgument($dir) | Out-Null
+$infoThread.BeginInvoke() | Out-Null
+# started by Windows' task scheduler it would only get the processor time that other programs leave over
+try { [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = "Normal" } catch { }
 
 try {
 while ($true) {
@@ -300,7 +309,6 @@ while ($true) {
         if ($bmp) { Stop-Capture }
         $curProf = ""
         Remove-Item $img -Force -ErrorAction SilentlyContinue
-        if (((Get-Date) - $lastInfo).TotalSeconds -ge 20) { $lastInfo = Get-Date; Update-Info }
         Start-Sleep -Milliseconds $(if ($form -or ((Get-Date) - $lastType).TotalSeconds -lt 20) { 50 } else { 400 })
     }
 }
