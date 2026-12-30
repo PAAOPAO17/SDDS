@@ -5,7 +5,7 @@ from paths import ROOT, DATA
 import sync_api
 
 LY = DATA / "cache" / "lyrics"; LY.mkdir(parents=True, exist_ok=True)
-S = {"id": "", "key": "", "art": b"", "artv": 0, "meta": {}, "prev_hash": "", "since": 0.0, "pending": False}
+S = {"sure": False, "look": 0.0, "cand": "", "id": "", "key": "", "art": b"", "artv": 0, "meta": {}, "prev_hash": "", "since": 0.0, "pending": False}
 LOOP = asyncio.new_event_loop()                      # one long-lived loop: no per-request setup delay
 threading.Thread(target=LOOP.run_forever, daemon=True).start()
 _M = {}
@@ -109,6 +109,26 @@ def lookup_art(m):
         pass
     return b""
 
+def _queue_art(key):
+    """(cover, known): the cover YouTube Music itself has for this song, sent by the browser extension (ext/upnext.py). It names the song it belongs to, so a video in another tab can't get in between.
+    known: the extension knows this song, so its cover is on its way."""
+    b = getattr(S.get("srv"), "upnext", None)
+    if not b or time.time() - b["at"] > 90: return b"", False      # a tab in the background only reports about once a minute
+    i = b.get("keys", {}).get(key)
+    return (b["art"].get(i) or b"", True) if i else (b"", False)
+
+def _cover(key, b, now=None):
+    """Takes over the player's picture b, at the right moment. A browser hands out a picture that belongs to another tab, or to the song before, until it has fetched the right one,
+    so the first new picture is shown but looked at again for as long as the song plays. Returns when to read the player's picture next."""
+    now = now or time.time(); age = now - S["since"]; h = hashlib.md5(b).hexdigest() if b else ""
+    if S["pending"]:
+        if b and (h != S["prev_hash"] or age > 1.8): S.update(art=b, pending=False, artv=S["artv"] + 1, cand="")
+    elif b and h != hashlib.md5(S["art"]).hexdigest():
+        if S.get("cand") == h: S.update(art=b, artv=S["artv"] + 1, cand="")      # seen twice, so it is not the next song's picture arriving a moment early
+        else: S["cand"] = h; return now + 1
+    else: S["cand"] = ""
+    return now + (0 if S["pending"] else 2 if age < 12 else 5 if age < 40 else 20)
+
 TR = {"id": "", "o": [], "bad": 0}
 def _track(tid, raw, playing, rate=1.0, now=None):
     """Players republish their position in small, uneven steps (and a browser tab does it late), so one raw reading can be 0.2-0.5 s off.
@@ -142,15 +162,16 @@ async def _now():
     if tid != S["id"]:   # new song: forget the old cover straight away
         S.update(id=tid, key=key, meta={"title": title, "artist": artist, "album": p.album_title or "", "dur": dur},
                  prev_hash=hashlib.md5(S["art"]).hexdigest() if S["art"] else S["prev_hash"],
-                 art=b"", pending=True, since=time.time(), artv=S["artv"] + 1)
+                 art=b"", pending=True, sure=False, cand="", look=0.0, since=time.time(), artv=S["artv"] + 1)
         prefetch(key, S["meta"])
         threading.Thread(target=lambda m=dict(S["meta"]), k=key: genre(m, k), daemon=True).start()   # look the genre up now, so the style is known before the first line
         _listen(key)
-    if S["pending"]:     # players update the thumbnail a moment after the title: only accept a NEW image
-        b, age = await _art(p), time.time() - S["since"]
-        if b and (hashlib.md5(b).hexdigest() != S["prev_hash"] or age > 1.8):
-            S.update(art=b, pending=False, artv=S["artv"] + 1)
-        elif not b and age > 2.5:
+    age = time.time() - S["since"]; own, known = _queue_art(key)
+    if own:
+        if not S["sure"]: S.update(art=own, pending=False, sure=True, artv=S["artv"] + 1)
+    elif not S["sure"] and time.time() >= S["look"] and not (known and age < 2.5):     # players update the thumbnail a moment after the title: only accept a NEW image
+        b = await _art(p); S["look"] = _cover(key, b)
+        if not b and S["pending"] and age > 2.5:
             c = await asyncio.get_running_loop().run_in_executor(None, lookup_art, S["meta"])
             S.update(art=c, pending=False, artv=S["artv"] + 1)
     S["app"] = s.source_app_user_model_id or ""
@@ -668,6 +689,7 @@ def _dev():
     return DEV["n"]
 
 def handle(h, method):
+    S["srv"] = h.server
     r = urllib.parse.urlparse(h.path).path.rsplit("/", 1)[-1]
     try:
         if method == "GET":
@@ -685,7 +707,7 @@ def handle(h, method):
             if r == "art":
                 b = S["art"]
                 q = urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query); same = b and q.get("k") == [S["id"]] and q.get("v") == [str(S["artv"])]      # the cover of the song that was asked for: the phone may keep it for a while
-                return h.send(b, "image/png" if b[:4] == b"\x89PNG" else "image/jpeg", cache="private, max-age=600" if same else "no-store")
+                return h.send(b, "image/png" if b[:4] == b"\x89PNG" else "image/webp" if b[8:12] == b"WEBP" else "image/jpeg", cache="private, max-age=600" if same else "no-store")
             if r == "level":
                 import audio_api
                 return h.send(json.dumps(audio_api.level()))
