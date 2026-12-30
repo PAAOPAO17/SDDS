@@ -19,6 +19,7 @@ def show(name, u, n=5):
     return b
 show("top folder", "list&path="); show("Download", "list&path=Download"); show("DCIM/Camera", "list&path=DCIM/Camera"); show("Screenshots", "list&path=Pictures/Screenshots")
 ph = json.loads(show("all photos", "media&kind=photo", 4))["items"]; show("all videos", "media&kind=video", 4); show("search 'img'", "find&path=&q=img", 3); show("search 'zzqq' (none)", "find&path=&q=zzqq", 2)
+for n, u in (("top folder", "list&path="), ("Download", "list&path=Download"), ("all photos", "media&kind=photo"), ("all videos", "media&kind=video")): show(n + ", shown", u + "&was=1", 4)      # what the page puts on the screen first
 at = int(sys.argv[1]) if len(sys.argv) > 1 else 2000
 def pics(name, l):
     us = [f"thumb&path={quote(i['n'])}&m={i['t']}-{i['s']}" for i in l]; t = time.perf_counter()

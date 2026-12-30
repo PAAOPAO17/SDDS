@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Master Control</title>
 <style>
+@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.2s}@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}html{background:#000}
 :root{--bg:#000;--s1:#141414;--s2:#1f1f1f;--s3:#333;--text:#f4f4f2;--muted:#9b9b97;--red:#ff4b4b;--r:22px;
   --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -140,13 +141,13 @@ select option{background:#141414}
 #gate form{width:100%;max-width:380px;display:grid;gap:12px}
 #gate input{text-align:center;letter-spacing:.3em;height:60px;border-radius:30px}
 
-#shade{position:fixed;inset:0;background:#000a;z-index:30;display:flex;align-items:flex-end;justify-content:center}
+#shade{position:fixed;inset:0;background:#000a;animation:dim .2s;z-index:30;display:flex;align-items:flex-end;justify-content:center}
 #sheet{background:var(--s1);border-radius:28px 28px 0 0;width:100%;max-width:620px;padding:22px 20px calc(var(--bot) + 20px);display:grid;gap:14px;animation:up .22s cubic-bezier(.2,.8,.2,1)}
 #sheet h2{font-size:18px;font-weight:600}
 #sheet textarea{height:120px;border-radius:18px;padding:14px 16px;resize:none;background:var(--bg)}
 #sheet .big{max-width:none}#sheet .alt{background:var(--s2)}
-@keyframes up{from{transform:translateY(40%);opacity:0}}
-#toast{position:fixed;left:50%;bottom:calc(var(--bot) + 84px);transform:translateX(-50%);z-index:50;background:var(--text);color:#000;border-radius:22px;padding:11px 20px;font-weight:500;font-size:15px;width:max-content;max-width:min(calc(100vw - 32px),420px);text-align:center}
+@keyframes dim{from{background:#0000}}@keyframes up{from{transform:translateY(40%);opacity:0}}
+#toast{position:fixed;left:50%;bottom:calc(var(--bot) + 84px);transform:translateX(-50%);z-index:50;background:var(--text);color:#000;border-radius:22px;padding:11px 20px;font-weight:500;font-size:15px;width:max-content;max-width:min(calc(100vw - 32px),420px);text-align:center;animation:say .2s cubic-bezier(.2,.8,.2,1)}@keyframes say{from{opacity:0;transform:translate(-50%,8px)}}
 #gate:not([hidden])~#toast{bottom:auto;top:calc(var(--top) + 20px)}
 #toast.err{background:var(--red)}
 
@@ -385,12 +386,17 @@ $("ts").onclick = () => {
 
 // ---- tabs
 let tab = "home";
+// these apps live on one page in the New look: go there at once, not through the old page
+const straight = t => { const m = /^\/(?:x\/)?(tv|fps|crypto|health|voicemod|lyricdoctor|diag)$/.exec(t); try { if (m && localStorage.mcClassic !== "1") return "/x/mono#" + m[1]; } catch {} return t; };
+const glide = (e, x = 0, y = 0) => matchMedia("(prefers-reduced-motion:reduce)").matches || e.animate([{opacity: 0, transform: `translate(${x}px,${y}px)`}, {opacity: 1, transform: "none"}], {duration: 200, easing: "cubic-bezier(.2,.8,.2,1)"});
 function show(v) {
   if (v === "deck") { if (S.unlocked && window.HUB) return HUB.open(); try { sessionStorage.setItem("hub", "1"); } catch {} }      // PhoneDeck's buttons are on the swipe-up screen
   if (!["home", "screen", "set"].includes(v)) v = "home";
   if (v !== "set" && window.Speaker) Speaker.beat(false);
   tab = v; try { sessionStorage.setItem("tab", v); } catch {}
+  const was = ["home", "screen", "set"].find(x => !$("v" + x).hidden);
   ["home", "screen", "set"].forEach(x => $("v" + x).hidden = x !== v);
+  if (was && was !== v) glide($("v" + v), v === "home" || was === "set" ? -14 : 14);
   all("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === v));
   if (S.unlocked) enter(); else stopPic();
 }
@@ -534,7 +540,7 @@ async function press(k, b) {
   if (b.lock && Date.now() - lastFp > 15000) { await biometric(); lastFp = Date.now(); }   // the PC checks this too
   if (a.type === "audio") { Speaker.toggle(); return; }
   if (a.type === "pc" || (a.type === "open" && a.target.startsWith("/x/monitor"))) return show("screen");
-  if (a.type === "open") { if (a.target.startsWith("/") && !a.target.startsWith("//")) location.href = a.target; return; }
+  if (a.type === "open") { if (a.target.startsWith("/") && !a.target.startsWith("//")) location.href = straight(a.target); return; }
   let bad = ""; try { const r = await post("/api/press", {id: b.id}); if (r.status === 401) check(r); if (!r.ok) bad = "Didn't work on your PC"; } catch (e) { bad = why(e); }
   k.classList.add(bad ? "no" : "ok"); setTimeout(() => k.classList.remove("ok", "no"), 500); if (bad) toast(b.label + ": " + bad, true);
 }

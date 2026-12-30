@@ -1,4 +1,4 @@
-import hmac, json, os, secrets, shlex, socket, subprocess, threading, time, hashlib
+import gzip, hmac, json, os, secrets, shlex, socket, subprocess, threading, time, hashlib
 from urllib.parse import parse_qs, urlsplit
 from pywebpush import webpush, WebPushException
 from py_vapid import Vapid
@@ -22,7 +22,7 @@ HTML = open(os.path.join(os.path.dirname(__file__), "index.html"), "rb").read()
 for _f in ("speaker.js", "hud.js", "hub.js"): HTML = HTML.replace(b'<script src="/%s"></script>' % _f.encode(), b"<script>\n" + open(os.path.join(os.path.dirname(__file__), _f), "rb").read() + b"</script>")
 BUILD = hashlib.sha256(HTML).hexdigest()[:10]       # an app left open on the phone sees that there is a newer one and reloads itself
 HTML = HTML.replace(b"__BUILD__", BUILD.encode())
-DRIVE_HTML = open(os.path.join(os.path.dirname(__file__), "drive.html"), "rb").read()      # the files of the phone on the PC's USB cable
+DRIVE_HTML = open(os.path.join(os.path.dirname(__file__), "drive.html"), "rb").read().replace(b'<script src="/speaker.js"></script><script src="/deck-remote.js"></script>', deck.SHIM)      # the files of the phone on the PC's USB cable
 SETUP_HTML = open(os.path.join(os.path.dirname(__file__), "setup.html"), "rb").read()
 UV = UserVerificationRequirement.REQUIRED
 
@@ -37,6 +37,7 @@ _files = {"/deck-remote.js": ("deck-remote.js", "application/javascript"), "/spe
           "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
           "/icon-192.png": ("icon-192.png", "image/png"), "/icon-512.png": ("icon-512.png", "image/png"),
           "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png")}
+_packed = {}
 STATIC = {u: (open(os.path.join(os.path.dirname(__file__), f), "rb").read(), t) for u, (f, t) in _files.items()}
 
 # ---- push notifications ----
@@ -197,9 +198,15 @@ KEYS = ("enter", "backspace", "escape", "tab", "delete", "up", "down", "left", "
 class H(BaseHTTPRequestHandler):
     def out(self, code=200, body=b"{}", ctype="application/json", extra=None):
         self.send_response(code); self.send_header("Content-Type", ctype)
-        for k, v in (extra or {}).items(): self.send_header(k, v)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(body)
+        extra = extra or {}
+        if len(body) > 1400 and code == 200 and "Content-Encoding" not in extra and ctype.startswith(("text/", "application/j")) and "gzip" in self.headers.get("Accept-Encoding", ""):
+            z = _packed.get(body) or gzip.compress(body, 6)
+            if len(body) > 14000 and len(_packed) < 12: _packed[body] = z      # the app's own files: packed once
+            body = z; extra = {**extra, "Content-Encoding": "gzip", "Vary": "Accept-Encoding"}
+        for k, v in extra.items(): self.send_header(k, v)
+        if code != 304: self.send_header("Content-Length", str(len(body)))
+        if "Cache-Control" not in extra: self.send_header("Cache-Control", "no-store")
+        self.end_headers(); self.wfile.write(body)
 
     def home(self): self.out(200, HTML, "text/html; charset=utf-8", {"X-PCR-Home": "1"})   # the app itself (the only page kept for when the PC is off)
 
@@ -246,7 +253,7 @@ class H(BaseHTTPRequestHandler):
             if not link: return self.out(404)
             try: self.out(200, qr_svg(link), "image/svg+xml")
             except Exception as ex: print("qr error:", ex, flush=True); self.out(501)
-        elif page in STATIC: self.out(200, *STATIC[page])
+        elif page in STATIC: self.out(200, *STATIC[page], {"Cache-Control": "public, max-age=31536000, immutable"} if deck.VER.get(page[1:]) and self.path == f"{page}?v={deck.VER[page[1:]]}" else None)
         elif page == "/drive" and deck.unlocked(self): self.out(200, DRIVE_HTML, "text/html; charset=utf-8")
         elif self.path == "/files?old": self.path = "/files"; deck.proxy(self, "GET", self.rp()[1])      # the deck's own page for them, made for its small screen
         elif page == "/files" and deck.unlocked(self): self.out(302, extra={"Location": "/drive#PhoneDeck"})

@@ -46,7 +46,7 @@ window.HUB = (() => {
     const k = now.active && now.art ? `/api/music/art?k=${encodeURIComponent(now.id)}&v=${encodeURIComponent(now.artv)}` : "";
     if (k !== artKey) { artKey = k; if (!k) art = null; else { const m = new Image(); m.onload = () => { if (artKey === k) art = m; }; m.src = k; } }
   }
-  let lb = false; async function level() { if (!on || document.hidden || !now.playing || lb) return; lb = true; try { lvlTo = Math.min(1, ((await (await fetch("/api/music/level")).json()).v || 0) * 3.2); } catch {} lb = false; }
+  let lb = false; async function level() { if (!on || document.hidden || !now.playing || !art || lb) return; lb = true; try { lvlTo = Math.min(1, ((await (await fetch("/api/music/level")).json()).v || 0) * 3.2); } catch {} lb = false; }
   let load = null;
   async function health() { if (!on || document.hidden || !S.deck) return; try { const j = await (await fetch("/api/stats")).json(); if (!j.error) { load = {cpu: j.cpu / 100, ram: j.ram / 100}; head(); } } catch {} }
   const at = () => now.active && now.dur ? clamp((pos + (now.playing ? (performance.now() - got) / 1000 : 0)) / now.dur, 0, 1) : 0;
@@ -66,11 +66,14 @@ window.HUB = (() => {
   core.onpointermove = e => drag && turn(e);
   core.onpointerup = core.onpointercancel = () => { if (drag && drag.k === "song" && drag.v !== undefined) { seekAt = performance.now(); ctl("seek", drag.v * now.dur); } drag = null; };
 
+  const CLOCK = new Intl.DateTimeFormat([], {hour: "numeric", minute: "2-digit"}), DATE = new Intl.DateTimeFormat(undefined, {weekday: "short", day: "numeric", month: "short"}); setTimeout(() => { CLOCK.format(); DATE.format(); }, 1500);       // made once: this alone held up the opening
+  let same = "";
   function draw(dt) {
     const w = cv.clientWidth, d = Math.min(devicePixelRatio || 1, 2); if (!w) return;
     if (cv.width !== Math.round(w * d)) cv.width = cv.height = Math.round(w * d);
     boot = Math.min(1, boot + dt * 1.4); const e = 1 - (1 - boot) ** 3, R = w / 2 - 5, arc = (r, a, z, lw, col, al) => { if (z <= a) return; g.beginPath(); g.arc(0, 0, r, a, z); g.lineWidth = lw; g.strokeStyle = `rgba(${col},${al})`; g.stroke(); };
     vol += (S.vol / 100 - vol) * Math.min(1, dt * (drag ? 30 : 8)); lvl += (lvlTo - lvl) * Math.min(1, dt * (lvlTo > lvl ? 20 : 5)); if (!now.playing) lvlTo = 0;
+    const like = [w, d, boot, Math.round(vol * 1500), S.muted, S.vol, now.active && now.dur ? Math.round(at() * w * TAU * d) : -1, drag && drag.k, art ? artKey + Math.round(lvl * 40) : new Date().getMinutes()].join(); if (like === same && cv.width === Math.round(w * d)) return false; same = like;      // nothing to see: nothing to draw
     g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, w); g.translate(w / 2, w / 2); g.lineCap = "round";
     const top = -TAU / 4, p = at(), sr = R * .95, vr = R * .75, has = now.active && now.dur;      // outside: the song
     arc(sr, 0, TAU, 2, INK, .16); if (has) { const a = top + p * TAU * e; arc(sr, top, a, 2.5, INK, 1); g.beginPath(); g.arc(Math.cos(a) * sr, Math.sin(a) * sr, drag && drag.k === "song" ? 8 : 5.5, 0, TAU); g.fillStyle = `rgb(${INK})`; g.fill(); }
@@ -81,10 +84,13 @@ window.HUB = (() => {
     else {                                                                            // the time, in dots
       const t = new Date(), s = String(t.getHours() % 12 || 12) + ":" + String(t.getMinutes()).padStart(2, "0"), rows = Array.from({length: 7}, (_, y) => [...s].map(ch => ch === ":" ? (y === 2 || y === 4 ? "1" : "0") : parseInt(FONT[ch].substr(y * 2, 2), 16).toString(2).padStart(5, "0")).join("0")), q = Math.min(m * 1.62 / rows[0].length, m * .13), ox = -rows[0].length * q / 2 + q / 2, oy = -3 * q - q * 1.2;
       rows.forEach((r, y) => [...r].forEach((b, x) => { if (b === "1") { g.beginPath(); g.arc(ox + x * q, oy + y * q, q * .41 * e, 0, TAU); g.fillStyle = "#f4f4f2"; g.fill(); } }));
-      g.fillStyle = "#9b9b97"; g.font = `500 ${R * .075}px system-ui,sans-serif`; g.fillText(t.toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short"}), 0, oy + 9.6 * q);
+      g.fillStyle = "#9b9b97"; g.font = `500 ${R * .075}px system-ui,sans-serif`; g.fillText(DATE.format(t), 0, oy + 9.6 * q);
     }
   }
-  let last = 0, sliding = false, drawnOnce = false; const loop = n => { if (!on) return; requestAnimationFrame(loop); if (document.hidden || n - last < 30 || (sliding && drawnOnce)) return; drawnOnce = true; draw(Math.min(.1, (n - last) / 1000)); last = n; };
+  let last = 0, sliding = false, drawnOnce = false; const loop = n => {
+    if (!on) return; if (document.hidden || n - last < 30 || (sliding && drawnOnce)) return void requestAnimationFrame(loop);
+    drawnOnce = true; const still = draw(Math.min(.1, (n - last) / 1000)) === false && !drag; last = n; still ? setTimeout(() => requestAnimationFrame(loop), 90) : requestAnimationFrame(loop);      // the phone rests while the ring does
+  };
 
   // ---- PhoneDeck's buttons
   let page = store.get("hubPage", ""), sig = "", flip = false, fault = "";
@@ -123,7 +129,7 @@ window.HUB = (() => {
   $("hgrid").addEventListener("touchend", e => { if (gx === null) return; const dx = e.changedTouches[0].clientX - gx, dy = e.changedTouches[0].clientY - gy; gx = null; if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return; const t = [...$("htabs").children], k = t.findIndex(b => b.textContent === page) + (dx < 0 ? 1 : -1); if (t[k]) pick(t[k].textContent); }, {passive: true});
 
   // ---- opening and closing. It follows the finger: from below on the way in, over the top on the way out
-  const head = () => { $("hpc").textContent = $("pc").textContent; $("hck").textContent = (load && S.deck ? `CPU ${Math.round(load.cpu * 100)}%   RAM ${Math.round(load.ram * 100)}%${art ? "   " : ""}` : "") + (art || !(load && S.deck) ? new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : ""); };
+  const head = () => { $("hpc").textContent = $("pc").textContent; $("hck").textContent = (load && S.deck ? `CPU ${Math.round(load.cpu * 100)}%   RAM ${Math.round(load.ram * 100)}%${art ? "   " : ""}` : "") + (art || !(load && S.deck) ? CLOCK.format() : ""); };
   // Everything that moves is a layer of its own: the screen, the ring, the song and the buttons arrive one after the other, the home screen steps back.
   const parts = [[core, 50, .9], [$("hsong"), 90, 1], [$("hdeck"), 150, 1]];
   const looks = y => { const h = innerHeight, k = clamp(1 - Math.abs(y) / h, 0, 1), far = y > 0 ? (1 - k) : 0, move = `translate3d(0,${y.toFixed(1)}px,0)`;
@@ -144,7 +150,7 @@ window.HUB = (() => {
     mine[0].onfinish = fin; setTimeout(fin, ms + 400);
   }
   const mem = v => { try { v ? sessionStorage.setItem("hub", "1") : sessionStorage.removeItem("hub"); } catch {} };
-  function wake() { if (on) return; on = true; boot = 1; drawnOnce = false; HOME.style.willChange = "transform,opacity"; el.classList.add("mv"); el.hidden = false; vol = S.vol / 100; head(); if (!sig) deck(); draw(0); last = performance.now(); requestAnimationFrame(loop); setTimeout(() => { if (on) { music(); health(); loadDeck(); } }, 60); }
+  function wake() { if (on) return; on = true; boot = 1; drawnOnce = false; HOME.style.willChange = "transform,opacity"; el.classList.add("mv"); el.hidden = false; vol = S.vol / 100; head(); if (!sig) deck(); draw(0); last = performance.now(); requestAnimationFrame(loop); setTimeout(() => { if (on) { music(); health(); loadDeck(); } }, 520); }
   function rest() { on = sliding = false; el.hidden = true; tidy(); }
   function settled() { tidy(); y1 = 0; HOME.inert = true; mem(1); if (!history.state?.hub) history.pushState({hub: 1}, ""); }
   function open(from = innerHeight) { if (on) return; wake(); place(from); slide(from, 0, settled); }

@@ -2,6 +2,8 @@
 GET /api/x/drive?act=list&path=DCIM          the folder: {"path", "items": [{"n": name, "d": folder?, "s": bytes, "t": seconds}]}. At the top also "free", "total", "sd"
 GET /api/x/drive?act=find&path=DCIM&q=text   files and folders with that in their name (the first 300)
 GET /api/x/drive?act=media&kind=photo|video  the newest photos or videos of the phone and its SD card
+     list and media also take: &was=1  what was there last time, at once (of a long list the first 300: "part"), &sig=.. answers {"same": true} when nothing changed
+GET /api/x/drive?act=look&path=..&m=..       a photo made to fit a phone's screen, instead of the whole file
 GET /api/x/drive?act=thumb&path=..&m=..[&sharp=1]   small picture of a photo or video (without sharp: the one inside the photo, if it has one)
 GET /api/x/drive?act=file&path=..[&view=1]   the file itself (view=1: photos, videos and sound open in the page). Can continue a stopped download
 GET /api/x/drive?act=zip&path=DCIM/x.zip&n=Camera&n=a.jpg    those things from the folder DCIM in one zip (no n = everything in it)
@@ -16,7 +18,10 @@ VIEW = ("image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "vide
 MIME = {"apk": "application/vnd.android.package-archive", "webp": "image/webp", "heic": "image/heic", "mkv": "video/x-matroska", "m4a": "audio/mp4", "flac": "audio/flac", "ogg": "audio/ogg", "opus": "audio/ogg", "js": "text/javascript"}
 KIND = {"photo": ("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic"), "video": ("mp4", "mkv", "webm", "mov", "m4v", "3gp")}
 q = F.q
+dumps = lambda j: json.dumps(j, ensure_ascii=False, separators=(",", ":"))
 MEM = F.__dict__.setdefault("_drive", {"gate": threading.Semaphore(3), "sd": {}, "pick": {}})        # this file is read again for every call, files_api is not
+for k in ("was", "dev", "warm", "all"): MEM.setdefault(k, {})
+WALK = MEM.setdefault("walk", threading.Lock())
 
 class Bad(Exception): pass
 
@@ -59,6 +64,11 @@ def _sh(dev, cmd, t=60): return _read(dev, cmd, t).decode("utf-8", "replace")
 
 def device():
     """The phone with the PhoneDeck app, when several are plugged in."""
+    t, d = MEM["dev"].get("last", (0, None))
+    if d and time.monotonic() - t < 2: return d            # a screen full of pictures asks many times in a row
+    d = _device(); MEM["dev"]["last"] = (time.monotonic(), d); return d
+
+def _device():
     with _dial(10) as s: _ask(s, "host:devices"); r = _exact(s, int(_exact(s, 4), 16)).decode("utf-8", "replace")
     ds = re.findall(r"^(\S+)\tdevice\b", r, re.M)
     if not ds: raise Bad("unauthorized" if "\tunauthorized" in r else "unplugged")
@@ -117,22 +127,79 @@ def _roots(dev, rel):
     p, rel = full(dev, rel); yield p, ""
     if not rel and card(dev): yield card(dev), "@sd/"
 
-def find(dev, rel, text):
-    text = text.strip()
-    if not text: return {"path": rel, "items": []}
-    pat = "*" + re.sub(r"([*?\[\]\\])", r"\\\1", text) + "*"; found = []
-    for p, pre in _roots(dev, rel):
-        out = _sh(dev, f"cd {q(p)} && find . -mindepth 1 {SKIP} -iname {q(pat)} -print 2>/dev/null | head -n 300 | tr '\\n' '\\0' | xargs -0 -r stat -c '%f|%s|%Y|%n' 2>/dev/null")
-        found += [item(pre + n[2:], d, s, t) for n, d, s, t in rows(out)]
-    return {"path": full(dev, rel)[1], "items": found[:300]}
+# ---- every file of the phone. Walking through all of it takes the phone seconds, so photos, videos and the search share one walk,
+# and what it found is kept (also on the PC's disk, next to the small pictures) for the next time
+def _book(dev): return F.CACHE / ("drive-" + hashlib.md5(dev.encode()).hexdigest()[:12] + ".json")
 
-def media(dev, kind):
+def everything(dev, age=None):
+    """[(name, folder?, size, time)], at most `age` seconds old. None = however old it is."""
+    def have():
+        w = MEM["all"].get(dev)
+        return w if w and (age is None or time.time() - w[0] < age) else None
+    if dev not in MEM["all"]:
+        try: t, l = json.loads(_book(dev).read_text(encoding="utf-8")); MEM["all"][dev] = (t, [tuple(i) for i in l])
+        except (OSError, ValueError): pass
+    if w := have(): return w[1]
+    with WALK:
+        if w := have(): return w[1]                      # someone else just did it
+        l = []
+        for p, pre in _roots(dev, ""):
+            out = _sh(dev, f"cd {q(p)} && find . -mindepth 1 {SKIP} {STAT} 2>/dev/null; echo; echo @end")
+            if not out.rstrip().endswith("@end"): raise Bad("unplugged")       # cut off half way
+            l += [(pre + n[2:], d, s, t) for n, d, s, t in rows(out)]
+        old = MEM["all"].get(dev); MEM["all"][dev] = (time.time(), l)
+        if not old or old[1] != l:
+            try: f = _book(dev); t = f.with_suffix(".tmp"); t.write_text(dumps([time.time(), l]), encoding="utf-8"); os.replace(t, f)
+            except OSError: pass
+        return l
+
+def find(dev, rel, text):
+    text = text.strip().lower(); rel = full(dev, rel)[1]; pre = rel + "/" if rel else ""
+    if not text: return {"path": rel, "items": []}
+    found = [i for i in everything(dev) if text in i[0].rsplit("/", 1)[-1].lower() and i[0].startswith(pre)]
+    warm(dev, 60)                          # new files are there for the next search
+    found.sort(key=lambda i: -i[3])
+    return {"path": rel, "items": [item(n[len(pre):], d, s, t) for n, d, s, t in found[:300]], "all": len(found)}
+
+def media(dev, kind, age=60):
     if kind not in KIND: raise Bad("missing")
-    names = " -o ".join(f"-iname '*.{e}'" for e in KIND[kind]); found = []
-    for p, pre in _roots(dev, ""):
-        found += [item(pre + n[2:], d, s, t) for n, d, s, t in rows(_sh(dev, f"cd {q(p)} && find . -mindepth 1 {SKIP} -type f \\( {names} \\) {STAT} 2>/dev/null"))]
-    found.sort(key=lambda i: -i["t"])
-    return {"path": "", "items": found[:3000], "all": len(found)}
+    l = [i for i in everything(dev, age) if not i[1] and i[0].rsplit(".", 1)[-1].lower() in KIND[kind]]
+    l.sort(key=lambda i: (-i[3], i[0]))
+    return keep(dev, "media", kind, {"path": "", "items": [item(*i) for i in l[:20000]], "all": len(l)})
+
+# ---- what was there last time
+def keep(dev, act, what, j):
+    j["sig"] = hashlib.md5(dumps([j["items"], j.get("free", 0) >> 20]).encode()).hexdigest()[:12]
+    w = MEM["was"]; w.pop((dev, act, what), None); w[dev, act, what] = j
+    while len(w) > 60:
+        try: del w[next(iter(w))]
+        except (KeyError, RuntimeError, StopIteration): break
+    return j
+
+def answer(h, dev, act, what, fresh):
+    j = MEM["was"].get((dev, act, what)) if h.q.get("was") else None
+    if not j and act == "media" and h.q.get("was") and what in KIND: j = media(dev, what, None)
+    if j:
+        n = len(j["items"]); j = {**j, "old": 1, **({"items": j["items"][:300], "part": n} if n > 400 else {})}
+        return h.send(dumps(j))
+    j = fresh()
+    h.send('{"same":true}' if h.q.get("sig") == j["sig"] else dumps(j))
+
+def warm(dev, age=300):
+    """Someone is looking at the phone's files: have the list of everything and the newest pictures ready before they are asked for."""
+    w = MEM["warm"]
+    if w.get(dev) == "busy" or time.time() - MEM["all"].get(dev, (0,))[0] < age: return
+    w[dev] = "busy"
+    def go():
+        try:
+            time.sleep(.3); everything(dev, age)
+            for i in media(dev, "photo", None)["items"][:48]:
+                try: small(dev, i["n"], f"{i['t']}-{i['s']}", False); time.sleep(.03)
+                except Exception as e:
+                    if str(e) == "unplugged": break
+        except Exception: pass
+        finally: w.pop(dev, None)
+    threading.Thread(target=go, daemon=True).start()
 
 def mime(name): return MIME.get(name.rsplit(".", 1)[-1].lower()) or mimetypes.guess_type(name)[0] or "application/octet-stream"
 
@@ -260,13 +327,27 @@ def _video(dev, p, size, want=700 << 10):
         raise Bad("missing")
     im = Image.fromarray(cv2.cvtColor(best[1], cv2.COLOR_BGR2RGB)); im.thumbnail((400, 400)); return im
 
-def thumb(h, rel, m, sharp):
+def look(h, dev, rel):
+    """The photo at the size of a phone's screen: a tenth of what the whole file would send."""
+    from PIL import Image, ImageOps
+    p, _ = full(dev, rel)
+    with MEM["gate"]: data = _read(dev, f"cat {q(p)} 2>/dev/null")
+    if not data: raise Bad("missing")
+    with Image.open(io.BytesIO(data)) as im:
+        if getattr(im, "is_animated", False) or im.format not in ("JPEG", "PNG", "WEBP"): raise Bad("missing")
+        im.draft("RGB", (2400, 2400)); im = ImageOps.exif_transpose(im); im.thumbnail((2400, 2400), Image.Resampling.BILINEAR)
+        if im.mode in ("RGBA", "LA", "P"): im = im.convert("RGBA"); bg = Image.new("RGB", im.size); bg.paste(im, mask=im.getchannel("A")); im = bg
+        o = io.BytesIO(); im.convert("RGB").save(o, "JPEG", quality=84)
+    b = o.getvalue(); h.send_response(200); h.send_header("Content-Type", "image/jpeg"); h.send_header("Content-Length", str(len(b))); h.send_header("Cache-Control", "private, max-age=86400, immutable"); h.end_headers(); h.wfile.write(b)
+
+def small(dev, rel, m, sharp):
+    """The file with the small picture, made first if it isn't there."""
     p = "/" + posixpath.normpath("/" + rel).lstrip("/"); key = hashlib.md5(("drive2" + p + "|" + m).encode()).hexdigest()
     fine, quick, none = F.CACHE / (key + ".jpg"), F.CACHE / (key + "q.jpg"), F.CACHE / (key + ".none")
     f = fine if sharp or fine.exists() or not quick.exists() else quick
     if none.exists(): raise Bad("missing")
     if not f.exists():
-        dev = device()
+        dev = dev or device()
         with MEM["gate"]:                      # a folder full of photos must not hold up the deck
             p, _ = full(dev, rel); ext = p.rsplit(".", 1)[-1].lower(); im = None
             try:
@@ -285,8 +366,11 @@ def thumb(h, rel, m, sharp):
                 if ext not in KIND["video"] or str(e) != "missing": raise
                 none.write_bytes(b""); raise                                                                       # don't try again each time the folder opens
             t = f.with_suffix(f".{threading.get_ident()}.tmp"); im.convert("RGB").save(t, "JPEG", quality=80); os.replace(t, f)
-    b = f.read_bytes()
-    h.send_response(200); h.send_header("Content-Type", "image/jpeg"); h.send_header("Content-Length", str(len(b))); h.send_header("Cache-Control", "private, max-age=604800"); h.end_headers(); h.wfile.write(b)
+    return f
+
+def thumb(h, rel, m, sharp):
+    b = small(None, rel, m, sharp).read_bytes()
+    h.send_response(200); h.send_header("Content-Type", "image/jpeg"); h.send_header("Content-Length", str(len(b))); h.send_header("Cache-Control", "private, max-age=604800, immutable"); h.end_headers(); h.wfile.write(b)
 
 def handle(h, method):
     host = (h.headers.get("Host") or "").rsplit(":", 1)[0]
@@ -297,9 +381,12 @@ def handle(h, method):
     try:
         if act == "thumb": return thumb(h, rel, h.q.get("m", ""), h.q.get("sharp") == "1")
         dev = device()
-        if act == "list": return h.send(json.dumps(listing(dev, rel)))
-        if act == "find": return h.send(json.dumps(find(dev, rel, h.q.get("q", ""))))
-        if act == "media": return h.send(json.dumps(media(dev, h.q.get("kind", ""))))
+        if act == "list":
+            if not rel.strip("/"): warm(dev)
+            return answer(h, dev, act, posixpath.normpath("/" + rel), lambda: keep(dev, act, posixpath.normpath("/" + rel), listing(dev, rel)))
+        if act == "find": return h.send(dumps(find(dev, rel, h.q.get("q", ""))))
+        if act == "media": return answer(h, dev, act, h.q.get("kind", ""), lambda: media(dev, h.q.get("kind", "")))
+        if act == "look": return look(h, dev, rel)
         if act == "file": return send_file(h, dev, rel, h.q.get("view") == "1")
         if act == "zip": return send_zip(h, dev, rel, a.get("n", []))
         h.send('{"error":"missing"}', code=404)
@@ -309,6 +396,6 @@ def handle(h, method):
         else: h.send('{"error":"slow"}', code=504)
     except OSError:
         h.close_connection = True           # the other phone hung up, or a picture that can't be read
-        if act == "thumb":
+        if act in ("thumb", "look"):
             try: h.send('{"error":"missing"}', code=404)
             except OSError: pass

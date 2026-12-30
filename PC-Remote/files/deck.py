@@ -3,7 +3,7 @@
 PhoneDeck has no login of its own (it only listens on the PC itself), so nothing here reaches it without a session, and a session
 only starts with a fingerprint (see /api/auth/verify in server.py). It is kept in a cookie that scripts and other websites can't use.
 Buttons with a padlock (shut down, restart, lock...) need a fingerprint from the last few seconds, checked here and not only on the phone."""
-import gzip, http.client, json, os, secrets, socket, threading, time
+import gzip, hashlib, http.client, json, os, secrets, socket, threading, time
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -12,10 +12,12 @@ HOST, PORT = URL.hostname, URL.port or 80
 SESSION = float(os.environ.get("DECK_HOURS", "12")) * 3600   # one fingerprint opens the deck for this long
 FRESH = 30              # seconds a fingerprint counts for padlock buttons
 COOKIE = "pcr_deck"
-SHIM = b'<script src="/speaker.js"></script><script src="/deck-remote.js"></script>'
+_ver = lambda f: hashlib.sha256(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f), "rb").read()).hexdigest()[:10]
+VER = {f: _ver(f) for f in ("speaker.js", "deck-remote.js")}       # in the address, so the phone can keep them until they change
+SHIM = "".join(f'<script src="/{f}?v={v}"></script>' for f, v in VER.items()).encode()
 # Runs before the page's own scripts: the pages open here in PhoneDeck's New look (dark), whatever look the PC or the other phone
 # uses. Choosing another look in a page's own menu still works as before, and is then kept on this phone too.
-LOOK = b"""<script>(()=>{try{const L=localStorage,M=t=>t==="mono"||t==="monodark",real=window.fetch.bind(window),off=()=>L.mcClassic==="1";
+LOOK = b"""<style>@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.2s}html{background:#0a0a0b}@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}</style><script>(()=>{try{const L=localStorage,M=t=>t==="mono"||t==="monodark",real=window.fetch.bind(window),off=()=>L.mcClassic==="1";
 if(!off()&&!M(L.theme)){L.theme="monodark";L.monoShade=L.monoShade||"dark";L.removeItem("accent")}
 window.fetch=async(u,o)=>{if(typeof u!=="string"||u.split("?")[0]!=="/api/settings")return real(u,o);
 if(o&&o.method==="POST"){try{const t=JSON.parse(o.body).theme;if(t)M(t)?L.removeItem("mcClassic"):L.mcClassic="1"}catch(e){}return real(u,o)}
@@ -186,11 +188,14 @@ def proxy(h, method, origin):
             data = r.read()
             if ctype.startswith("text/html"): data = _with_shim(data)
             extra = {"Vary": "Accept-Encoding"}
+            if "javascript" in ctype and r.status == 200 and method == "GET":       # asked for again each time, sent only when it changed
+                tag = 'W/"' + hashlib.sha256(data).hexdigest()[:16] + '"'; extra.update({"ETag": tag, "Cache-Control": "private, no-cache"})
+                if h.headers.get("If-None-Match") == tag: sent = True; return h.out(304, b"", ctype, extra)
             if len(data) > 1400 and "gzip" in h.headers.get("Accept-Encoding", ""):   # the pages are large: a third of the size on mobile data
                 data = gzip.compress(data, 5); extra["Content-Encoding"] = "gzip"
             sent = True; return h.out(r.status, data, ctype, extra)
         sent = True
-        h.send_response(r.status); h.send_header("Content-Type", ctype); h.send_header("Cache-Control", r.getheader("Cache-Control") or "no-store")
+        h.send_response(r.status); h.send_header("Content-Type", ctype); h.send_header("Cache-Control", "private, max-age=604800" if p.startswith("/fonts/") and r.status == 200 else "private, max-age=3600" if p.startswith("/icons/") and r.status == 200 else r.getheader("Cache-Control") or "no-store")
         for k in ("Content-Length", "Content-Range", "Accept-Ranges", "Content-Disposition", "ETag", "X-Content-Type-Options"):
             if r.getheader(k): h.send_header(k, r.getheader(k))
         h.end_headers()
