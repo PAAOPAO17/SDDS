@@ -259,6 +259,12 @@ window.togglePhoneAudio=async()=>{const N=window.PhoneDeckNative;
   else{let s;try{s=await(await fetch("/api/audio/status")).json()}catch(e){return toast("PC not reachable")}
     if(!s.ok)return toast(s.error||"Audio capture unavailable");N.audioStart();toast("🔊 PC audio is playing on the phone")}
   document.dispatchEvent(new Event("phoneaudio"))};
+// phone audio comes back by itself after a lost link or a reopened app, until you turn it off. Two wired phones never fight over it: three quick losses and it waits for your tap
+if(window.PhoneDeckNative&&PhoneDeckNative.audioOn){let off=0,tries=0,up=0,mine;const N=PhoneDeckNative;setInterval(async()=>{
+  if(window.togglePhoneAudio!==mine){const o=window.togglePhoneAudio;mine=window.togglePhoneAudio=async()=>{cache("phoneAudio",phoneAudioOn()?"0":"1");tries=0;return o()}}
+  if(phoneAudioOn()){if(ls("phoneAudio")!=="0")cache("phoneAudio","1");off=0;if(++up>20)tries=0;return}up=0;
+  if(ls("phoneAudio")!=="1"||++off<2||tries>=3)return;off=0;try{if(!(await fetch("/api/ping",{cache:"no-store"})).ok)return}catch(e){return}
+  if(ls("phoneAudio")==="1"&&!phoneAudioOn()){tries++;N.audioStart();document.dispatchEvent(new Event("phoneaudio"))}},2500)}
 if(window.PhoneDeckNative){const s=document.createElement("script");s.src="/x/speaker.js";document.head.append(s)}   // two phones as speakers, in time
 // ---- PC <-> phone sync: settings, layout and even updated pages show up live
 let ver=null;
