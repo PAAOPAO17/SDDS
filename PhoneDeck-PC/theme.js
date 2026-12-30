@@ -157,7 +157,9 @@ document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.c
 let FEAT=[];window.featureOn=id=>(S.features||{})[id]!==false;window.featuresList=()=>FEAT;
 async function loadFeat(){try{const j=await(await fetch("/api/features")).json();if(j.features){FEAT=j.features;document.dispatchEvent(new CustomEvent("pdfeatures"))}}catch(e){}}
 // ---- page-enter animation (chosen by the page we just left)
-try{const k=sessionStorage.pdEnter;if(k){root.dataset.enter=k;sessionStorage.removeItem("pdEnter");setTimeout(()=>delete root.dataset.enter,1200)}}catch(e){}
+// where the browser can, it keeps showing the page you leave until the next one is ready and then moves from one to the other itself: no empty moment, nothing for the page to draw
+const VT="onpagereveal" in window&&"CSSViewTransitionRule" in window&&!matchMedia("(prefers-reduced-motion:reduce)").matches;
+try{const k=sessionStorage.pdEnter;if(k){root.dataset[VT?"vt":"enter"]=k;if(VT)setTimeout(()=>delete root.dataset.vt,1500);sessionStorage.removeItem("pdEnter");setTimeout(()=>delete root.dataset.enter,1200)}}catch(e){}
 const css=document.createElement("style");
 css.textContent=`@keyframes pdFwd{from{opacity:0;transform:translateX(8%)}to{opacity:1;transform:none}}
 @keyframes pdBack{from{opacity:0;transform:translateX(-8%)}to{opacity:1;transform:none}}
@@ -175,7 +177,21 @@ body.leaving{transition:opacity .15s ease-in,transform .15s ease-in;opacity:0;wi
 body.l-fwd{transform:translateX(-7%)}body.l-back{transform:translateX(7%)}
 body.l-down{transition-duration:.16s;transform:translateY(16%) scale(.9)}
 body.l-toidle{transition-duration:.3s;transform:scale(.9)}
-body.l-fromidle{transition-duration:.2s;transform:scale(1.1)}`;
+body.l-fromidle{transition-duration:.2s;transform:scale(1.1)}`+(VT?`
+@view-transition{navigation:auto}
+@keyframes vO{to{opacity:0}}@keyframes vI{from{opacity:0}}
+@keyframes vOf{to{opacity:0;transform:translateX(-5%)}}@keyframes vIf{from{opacity:0;transform:translateX(7%)}}
+@keyframes vOb{to{opacity:0;transform:translateX(5%)}}@keyframes vIb{from{opacity:0;transform:translateX(-7%)}}
+@keyframes vOd{to{opacity:0;transform:translateY(14%) scale(.94)}}@keyframes vId{from{opacity:0;transform:scale(1.04)}}
+@keyframes vIi{from{opacity:0;transform:scale(1.05)}}@keyframes vIo{from{opacity:0;transform:scale(.94)}}
+::view-transition{background:var(--bg,#000)}::view-transition-group(root){animation-duration:.26s}
+::view-transition-image-pair(root){isolation:auto}
+::view-transition-old(root),::view-transition-new(root){mix-blend-mode:normal;animation:vO .16s ease-in both}::view-transition-new(root){animation:vI .22s cubic-bezier(.2,.8,.2,1) both}
+html[data-vt=fwd]::view-transition-old(root){animation-name:vOf}html[data-vt=fwd]::view-transition-new(root){animation:vIf .26s cubic-bezier(.2,.8,.2,1) both}
+html[data-vt=back]::view-transition-old(root){animation-name:vOb}html[data-vt=back]::view-transition-new(root){animation:vIb .26s cubic-bezier(.2,.8,.2,1) both}
+html[data-vt=down]::view-transition-old(root){animation:vOd .2s cubic-bezier(.4,0,1,1) both;z-index:1}html[data-vt=down]::view-transition-new(root){animation:vId .28s cubic-bezier(.2,.8,.2,1) both}
+html[data-vt=toidle]::view-transition-old(root){animation-duration:.3s}html[data-vt=toidle]::view-transition-new(root){animation:vIi .5s cubic-bezier(.2,.7,.2,1) both}
+html[data-vt=fromidle]::view-transition-new(root){animation:vIo .3s cubic-bezier(.2,.8,.2,1) both}`:"");
 document.head.append(css);
 const ORDER=["/","/music","/files","/tv","/edit"];
 window.go=(url,kind)=>{url=mroute(url);if(url.startsWith(MP)&&location.pathname===MP){const k=Object.keys(MPG).find(k=>MPG[k]===(url.split("#")[1]||""));return void document.dispatchEvent(new CustomEvent("pdopen",{detail:k}))}
@@ -183,6 +199,7 @@ window.go=(url,kind)=>{url=mroute(url);if(url.startsWith(MP)&&location.pathname=
   if(kind){}else if(to==="/idle")k="toidle";else if(from==="/idle")k="fromidle";
   else{const a=ORDER.indexOf(from),b=ORDER.indexOf(to);if(a>=0&&b>=0)k=b>a?"fwd":"back"}
   try{sessionStorage.pdEnter=k}catch(e){}
+  if(VT){const b=document.body;return void reach().then(ok=>{if(ok)return void(location.href=url);b.style.transition=b.style.transform=b.style.opacity="";waitPc(url)})}
   document.body.classList.add("leaving","l-"+k);const up=reach();   // check the PC while the animation plays, not after it
   setTimeout(async()=>{if(await up)location.href=url;else{document.body.classList.remove("leaving","l-"+k);waitPc(url)}},k==="toidle"?400:k==="down"?200:210)};
 // PC off / still booting / USB link not back yet: never navigate into a black error page; wait, then open
@@ -218,7 +235,8 @@ addEventListener("touchstart",e=>{B=document.body;m=0;on=0;if(e.touches.length!=
 addEventListener("touchmove",e=>{if(x0==null)return;const t=e.touches[0],dx=t.clientX-x0,dy=t.clientY-y0;
  if(!m){if(Math.abs(dx)<12&&Math.abs(dy)<12)return;m=1;on=dy>0&&dy>Math.abs(dx)*1.4;if(!on){x0=null;return}}
  if(!on)return;if(e.cancelable)e.preventDefault();B.style.transition="none";B.style.transform=`translateY(${dy*.55}px) scale(${1-Math.min(dy/1800,.07)})`;B.style.opacity=1-Math.min(dy/900,.4)},{passive:false});
-const end=e=>{if(x0==null||!on){x0=null;return}const dy=(e.changedTouches?e.changedTouches[0].clientY:y0)-y0;x0=null;B.style.transition="";B.style.transform="";B.style.opacity="";
+const end=e=>{if(x0==null||!on){x0=null;return}const dy=(e.changedTouches?e.changedTouches[0].clientY:y0)-y0;x0=null;if(VT&&dy>110)return go("/","down");      // the page goes on from where your finger left it
+ B.style.transition="";B.style.transform="";B.style.opacity="";
  if(dy>110)go("/","down");else B.animate([{transform:`translateY(${dy*.55}px)`},{transform:"none"}],{duration:260,easing:"cubic-bezier(.2,1.4,.4,1)"})};
 addEventListener("touchend",end);addEventListener("touchcancel",end)})();
 // ---- icons

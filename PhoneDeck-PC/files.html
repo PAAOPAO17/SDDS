@@ -33,7 +33,10 @@ button.on{background:var(--accent);color:var(--on)}.it.sel{outline:3px solid var
 #toast{position:fixed;top:10px;left:50%;transform:translateX(-50%);background:var(--accent);padding:8px 14px;border-radius:10px;display:none;z-index:20}
 #sheet{animation:shUp .28s cubic-bezier(.2,.9,.3,1)}@keyframes shUp{from{transform:translateY(100%)}to{transform:none}}
 #ov{animation:fadeIn .25s}@keyframes fadeIn{from{opacity:0}to{opacity:1}}
-.it{animation:fadeIn .35s both}
+.it{content-visibility:auto;contain-intrinsic-size:auto 120px}[data-v=boxes] .it{contain-intrinsic-size:auto 180px}[data-v=list] .it{contain-intrinsic-size:auto 52px}
+.th img{opacity:0;transition:opacity .18s}.th img.ok{opacity:1}#ovb img{position:absolute}#ovb{position:relative}#ovb img.full{opacity:0;transition:opacity .18s}#ovb img.full.ok{opacity:1}#ovb img.pre{width:100%;height:100%;object-fit:contain}
+#up,.it,.more{touch-action:manipulation}.it:active .th{opacity:.7}
+@media (prefers-reduced-motion:reduce){.th img,#ovb img.full{transition:none}}
 .it{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.it img{-webkit-user-drag:none}.it.new{outline:3px solid var(--accent)}
 #wh{position:fixed;inset:0;z-index:60;display:none;background:#0009;touch-action:none;-webkit-user-select:none;user-select:none}
 #wh svg{position:absolute;overflow:visible;filter:drop-shadow(0 14px 34px #000a);animation:whIn .16s cubic-bezier(.2,.9,.3,1)}@keyframes whIn{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
@@ -64,10 +67,18 @@ const esc=s=>s.replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
 const fmt=n=>n>1e9?(n/1e9).toFixed(1)+" GB":n>1e6?(n/1e6).toFixed(1)+" MB":Math.max(1,Math.round(n/1e3))+" KB";
 function toast(t,ms=2500){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(e.t);if(ms)e.t=setTimeout(()=>e.style.display="none",ms)}
 async function post(b){const j=await(await fetch(api+"op",{method:"POST",body:JSON.stringify(b)})).json();if(j.error)toast("⚠ "+j.error,5000);return j}
-async function load(p=path){toast("Loading…",0);
-  const j=await(await fetch(api+"list?path="+enc(p))).json();$("#toast").style.display="none";
+// a folder you opened before shows at once, and is looked up again meanwhile; a new one is asked for the moment your finger lands on it
+const SEEN=new Map(),ASK=new Map();let nav=0,shown=null;try{JSON.parse(sessionStorage.pdFiles||"[]").forEach(([k,v])=>SEEN.set(k,v))}catch(e){}
+function look(p,use){const o=ASK.get(p);if(use)ASK.delete(p);if(o&&performance.now()-o.t<1500)return o.j;const n={t:performance.now(),j:fetch(api+"list?path="+enc(p)).then(r=>r.json())};use||ASK.set(p,n);n.j.catch(()=>ASK.delete(p));return n.j}
+function put(j,from){const s=JSON.stringify(j.items);$("#free").textContent=j.free+" free";if(from===undefined&&s===shown&&j.path===path)return;shown=s;const keep=j.path===path?[...sel]:[];
+  path=j.path;items=JSON.parse(s);items.forEach(i=>{if(i.cat==='Other')i.cat=MORE[extOf(i.name)]||i.cat});sel.clear();keep.forEach(n=>items.some(i=>i.name===n)&&sel.add(n));bar();draw();
+  if(from!==undefined){scrollTo(0,0);matchMedia("(prefers-reduced-motion:reduce)").matches||$("#list").animate([{opacity:0,transform:`translateX(${from}px)`},{opacity:1,transform:"none"}],{duration:200,easing:"cubic-bezier(.2,.8,.2,1)"})}}
+async function load(p){const re=p===undefined;if(re){p=path;ASK.delete(p);sel.clear()}const n=++nav,from=re?undefined:p.length<path.length?-22:22,c=re?null:SEEN.get(p);
+  if(re)shown=null;let t=0;if(c)put(c,from);else t=setTimeout(()=>toast("Loading…",0),180);
+  let j;try{j=await look(p,1)}catch(e){j={error:"The PC did not answer"}}clearTimeout(t);if(n!==nav)return;$("#toast").style.display="none";
   if(j.error)return toast(j.error,5000);
-  path=j.path;items=j.items;items.forEach(i=>{if(i.cat==='Other')i.cat=MORE[extOf(i.name)]||i.cat});sel.clear();bar();$("#free").textContent=j.free+" free";draw()}
+  SEEN.delete(p);SEEN.set(p,j);while(SEEN.size>12)SEEN.delete(SEEN.keys().next().value);try{sessionStorage.pdFiles=JSON.stringify([...SEEN])}catch(e){}
+  put(j,c?undefined:from)}
 function setView(v){view=localStorage.v=v;draw()}
 function draw(){
   $("#crumb").textContent="/ "+path.split("/").filter(Boolean).join(" / ");$("#up").style.display=path?"":"none";
@@ -80,18 +91,20 @@ function draw(){
   v=v.filter(i=>i.name.toLowerCase().includes(qs));
   v.sort((a,b)=>b.dir-a.dir||(sortBy==="name"?a.name.localeCompare(b.name,undefined,{numeric:true}):sortBy==="date"?b.mtime.localeCompare(a.mtime):b.size-a.size));
   photos=v.filter(i=>i.cat==="Photos");
-  const g=$("#list");g.dataset.v=view;g.innerHTML="";
+  const g=$("#list"),F=document.createDocumentFragment();g.dataset.v=view;
   v.forEach(i=>{const e=document.createElement("div");e.className="it";
-    const th=i.cat==="Photos"?`<img loading=lazy src="${api}thumb?path=${enc(rel(i.name))}&m=${enc(i.mtime+i.size)}" onerror="this.replaceWith('🖼️')">`:ICON[i.cat];
+    const th=i.cat==="Photos"?`<img loading=lazy decoding=async onload="this.className='ok'" src="${api}thumb?path=${enc(rel(i.name))}&m=${enc(i.mtime+i.size)}" onerror="this.replaceWith('🖼️')">`:ICON[i.cat];
     e.innerHTML=`<div class=th>${th}</div><div class=nm>${esc(inTrash()?i.name.replace(/^\d+_/,""):i.name)}</div><div class=mt>${i.dir?"Folder":fmt(i.size)} · ${i.mtime.slice(0,10)} <span class=tg>${esc(i.tags.map(t=>"#"+t).join(" "))}</span></div><button class=more>⋮</button>`;
     if(sel.has(i.name))e.classList.add("sel");e.onclick=()=>selMode?toggleSel(i,e):openItem(i);e.querySelector(".more").onclick=ev=>{ev.stopPropagation();menu(i)};
-    e.item=i;if(i.name===fresh)e.classList.add("new");g.append(e)});
+    e.item=i;if(i.name===fresh)e.classList.add("new");F.append(e)});g.replaceChildren(F);
   document.querySelectorAll("[data-vm]").forEach(b=>b.className=b.dataset.vm===view?"on":"");
 }
 function showOv(h,nav){$("#sv").style.display="none";$("#ovb").innerHTML=h;$("#ov").style.display="flex";$("#pv").style.display=$("#nx").style.display=nav?"":"none"}
 function closeOv(){$("#ov").style.display="none";$("#ovb").innerHTML=""}
 function showPhoto(k){cur=(k+photos.length)%photos.length;const i=photos[cur];
-  showOv(`<img src="${api}raw?path=${enc(rel(i.name))}">`,true);$("#ovt").textContent=`${i.name} (${cur+1}/${photos.length})`}
+  const src=(k,h="raw")=>`${api}${h}?path=${enc(rel(k.name))}&m=${enc(k.mtime+k.size)}`;      // the small picture is there at once, the sharp one takes its place
+  showOv(`<img class=pre src="${src(i,"thumb")}" onerror="this.remove()"><img class=full decoding=async src="${src(i)}">`,true);const f=$("#ovb .full");
+  f.onload=()=>{f.classList.add("ok");setTimeout(()=>{f.isConnected&&f.previousElementSibling&&f.previousElementSibling.remove();const x=photos[(cur+1)%photos.length];if(f.isConnected&&x&&x!==i&&x.size<12e6)new Image().src=src(x)},220)};$("#ovt").textContent=`${i.name} (${cur+1}/${photos.length})`}
 $("#pv").onclick=()=>showPhoto(cur-1);$("#nx").onclick=()=>showPhoto(cur+1);
 function openItem(i){
   if(i.dir)return load(rel(i.name));
@@ -155,6 +168,7 @@ addEventListener("touchmove",e=>{if(!hold)return;const t=e.touches[0];
 const lift=e=>{const h=hold;if(!h)return;clearTimeout(h.t);hold=null;if(!h.open)return;if(e.cancelable)e.preventDefault();setTimeout(()=>held=0,350);
   if(W&&h.slid&&e.type==="touchend"&&W.at>=0)choose(W.at)};
 addEventListener("touchend",lift,{passive:false,capture:true});addEventListener("touchcancel",lift,{capture:true});
+L.addEventListener("pointerdown",e=>{const i=itemAt(e);if(i&&i.dir&&!selMode)look(rel(i.name)).catch(()=>{})},{passive:true});
 L.addEventListener("click",e=>{if(held){e.stopPropagation();e.preventDefault()}},true);
 async function conv(l,t){if(selMode){selMode=false;sel.clear();$("#sel").className="";bar();draw()}
   for(const i of l){try{const p=rel(i.name),j=await(await fetch(cvApi,{method:"POST",headers:{"X-PhoneDeck":"1"},body:JSON.stringify({path:p,to:t})})).json();
@@ -195,5 +209,5 @@ async function edit(i,isNew){const n=i.name;const txt=isNew?"":await(await fetch
   showOv('<textarea id=ta spellcheck=false></textarea>');$("#ta").value=txt;$("#ovt").textContent=n;$("#sv").style.display="";
   $("#sv").onclick=async()=>{await post({op:"save",path:rel(n),text:$("#ta").value});toast("Saved ✅")}}
 $("#note").onclick=()=>{let n=prompt("Note name");if(n){if(!/\.\w+$/.test(n))n+=".md";edit({name:n},true)}};
-load();
+load("");
 </script></body></html>
