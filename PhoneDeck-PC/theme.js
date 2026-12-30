@@ -8,6 +8,8 @@ const lum=h=>{const n=parseInt(h.slice(1),16);return(.299*(n>>16)+.587*(n>>8&255
 let SD=ls("superDark")==="1";   // super dark: pure black, near-black surfaces, softer text, dimmed accent, no glow/wallpaper; works on top of any theme
 // ---- the New look (black and white): a theme named "mono" (light) or "monodark". Its deck, idle screen and app pages live on one page, /x/mono; every other page takes its colours and letters
 const MONO={mono:["New look, light","#ffffff","#f3f3f4","#e6e6e8","#0a0a0b","#66666b","#0a0a0b"],monodark:["New look, dark","#0a0a0b","#1b1b1d","#2b2b2e","#f7f7f8","#9d9da3","#f7f7f8"]};for(const k in MONO)P[k]=P[k]||MONO[k];
+// the deck app always opens in the New look. Classic, once chosen, stays until the app is opened again. "1" = opened, the PC's settings not looked at yet
+const ss=v=>{try{if(v!=null)sessionStorage.pdStart=v;return sessionStorage.pdStart}catch(e){return"0"}};if(window.PhoneDeckNative&&!ss())ss("1");const opening=()=>!!window.PhoneDeckNative&&ss()==="1";if(opening()&&S.theme!=="mono"&&S.theme!=="monodark")S.theme="monodark";
 const isMono=()=>S.theme==="mono"||S.theme==="monodark",MP="/x/mono",MPG={"/":"","/tv":"tv","/x/fps":"fps","/x/crypto":"crypto","/x/health":"health","/x/voicemod":"voicemod","/x/lyricdoctor":"lyricdoctor","/x/diag":"diag"};
 // light or dark belongs to this device: the phone and the DECK window each keep their own. settings.json holds the DECK window's; here it is only remembered, to hand it back unchanged
 const shade=()=>{let v=ls("monoShade");if(v!=="light"&&v!=="dark"){v=S.theme==="mono"||!isMono()&&ls("monoLast")==="light"?"light":"dark";cache("monoShade",v)}return v},own=()=>{if(isMono())S.theme=shade()==="light"?"mono":"monodark"};own();
@@ -15,7 +17,7 @@ const mroute=u=>{const[p,q]=u.split("#")[0].split("?");return isMono()&&p in MPG
 // true when this page is about to be replaced by the one that belongs to the current look
 function where(){const l=location,u=mroute(l.pathname+l.search);if(u!==l.pathname+l.search){l.replace(u);return true}if(l.pathname===MP&&!isMono()){const k=Object.keys(MPG).find(k=>MPG[k]&&"#"+MPG[k]===l.hash);l.replace(k||"/");return true}return false}
 window.monoLook=()=>isMono()?S.theme==="monodark"||SD?"dark":"light":"";
-window.setMono=v=>{if(v){cache("monoShade",v);cache("monoLast",v);if(!isMono())save({theme:ls("pcShade")||(v==="light"?"mono":"monodark"),accent:null,themeBefore:S.theme,accentBefore:S.accent||null});own();cache("theme",S.theme);if(v==="light"&&SD)setSuperDark(false)}else save({theme:S.themeBefore&&!MONO[S.themeBefore]?S.themeBefore:"midnight",accent:S.accentBefore||null});vars();native();document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}));where()};
+window.setMono=v=>{ss("0");if(v){cache("monoShade",v);cache("monoLast",v);if(!isMono())save({theme:ls("pcShade")||(v==="light"?"mono":"monodark"),accent:null,themeBefore:S.theme,accentBefore:S.accent||null});own();cache("theme",S.theme);if(v==="light"&&SD)setSuperDark(false)}else save({theme:S.themeBefore&&!MONO[S.themeBefore]?S.themeBefore:"midnight",accent:S.accentBefore||null});vars();native();document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}));where()};
 const pal=()=>{const p=isMono()&&SD?P.monodark:P[S.theme]||P.midnight||Object.values(P)[0];return SD&&!isMono()?[p[0],"#000000","#070707","#101010","#c4c4c4","#686868",p[6]]:p};
 const dimc=h=>{const n=parseInt(h.slice(1),16),f=.78;return"#"+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*f).toString(16).padStart(2,"0")).join("")};
 function paint(h){if(SD&&!isMono()&&/^#[0-9a-f]{6}$/i.test(h))h=dimc(h);root.style.setProperty("--accent",h);root.style.setProperty("--on",lum(h)>.6?"#111":"#fff")}
@@ -277,7 +279,7 @@ if(window.PhoneDeckNative){const s=document.createElement("script");s.src="/x/sp
 // ---- PC <-> phone sync: settings, layout and even updated pages show up live
 let ver=null;
 async function pull(){try{const s=await(await fetch("/api/settings")).json();if(s.error)return;
-  if(MONO[s.theme])cache("pcShade",s.theme);Object.assign(S,s);own();["theme","accent","artAccent","lyricStyle","stageLook","lyricLead","haptics","hapticMs","wallpaper","wallDim","wallBlur"].forEach(k=>cache(k,S[k]));if(where())return;vars();native();loadFeat();
+  if(MONO[s.theme])cache("pcShade",s.theme);const op=opening();Object.assign(S,s);if(op){if(!MONO[s.theme])save({theme:ls("pcShade")||"monodark",accent:null,themeBefore:s.theme,accentBefore:s.accent||null});ss("0")}own();["theme","accent","artAccent","lyricStyle","stageLook","lyricLead","haptics","hapticMs","wallpaper","wallDim","wallBlur"].forEach(k=>cache(k,S[k]));if(where())return;vars();native();loadFeat();
   document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}))}catch(e){}}
 let pT=0;
 async function poll(){if(pT&&Date.now()-pT<6000)return;pT=Date.now();try{const v=await(await fetch("/api/sync")).json();
