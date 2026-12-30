@@ -336,7 +336,7 @@ async function enroll() {
 }
 
 // ---- state from the PC
-const S = {online: null, enrolled: true, unlocked: false, deck: false, helper: true, vol: 50, muted: false, msg: false, alerts: false, idle: 5};
+const S = {online: null, enrolled: true, unlocked: false, deck: null, helper: true, vol: 50, muted: false, msg: false, alerts: false, idle: 5};
 let shown = null, misses = 0;
 const known = v => { if (v !== undefined) { misses = 0; store.set("registered", v ? "1" : ""); if (shown === "locked") $("reg").hidden = !!v; } return store.get("registered", "") === "1"; };   // this phone is registered: no need to offer it again
 function gate(k) {   // "" = the app itself; locked | enroll | offline = a full-screen cover
@@ -529,11 +529,12 @@ let deckSig = "", cfg = null, off = {}, page = store.get("page", "");
 async function loadDeck() {
   if ((tab !== "deck" && !window.HUB?.on) || document.hidden || !S.unlocked) return;
   const say = (t, b) => { $("pages").innerHTML = $("grid").innerHTML = ""; deckSig = ""; $("dempty").hidden = false; $("dempty").innerHTML = `<b style="color:var(--text)">${t}</b><span>${b}</span>`; };
-  if (!S.deck) return say("PhoneDeck isn't running", "Open it on your PC. Your buttons show up here by themselves.");
+  const use = (c, f, sig) => { if (sig === deckSig) return; deckSig = sig; cfg = c; off = {}; (f.features || []).forEach(x => { if (x.on === false) off[x.id] = 1; }); drawDeck(); window.HUB?.deck(); };
+  if (S.deck === false) return say("PhoneDeck isn't running", "Open it on your PC. Your buttons show up here by themselves.");
+  if (!deckSig) try { const k = store.get("deckKeep", ""); if (k) use(...JSON.parse(k), k); } catch {}        // the buttons from last time show at once
   try {
     const [c, f] = await Promise.all(["/api/config", "/api/features"].map(u => fetch(u).then(r => r.json())));
-    const sig = JSON.stringify([c, f]); if (sig === deckSig) return; deckSig = sig; cfg = c; off = {};
-    (f.features || []).forEach(x => { if (x.on === false) off[x.id] = 1; }); drawDeck(); window.HUB?.deck();
+    if (!c.buttons) throw 0; const sig = JSON.stringify([c, f]); if (sig !== deckSig) { use(c, f, sig); if (sig.length < 4e5) store.set("deckKeep", sig); }
   } catch { if (!deckSig) say("Couldn't load your buttons", "Trying again…"); }
 }
 const PATHF = {"/music": "music", "/files": "files", "/tv": "tv", "/idle": "idle"};

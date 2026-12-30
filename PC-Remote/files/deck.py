@@ -60,13 +60,24 @@ def _fetch(path, timeout=3):
         return r.status, r.read()
     finally: c.close()
 
-_seen = {"t": 0.0, "ok": False}
+_seen = {"ok": False, "good": 0.0, "shut": 0, "on": False}
+def _watch():
+    """Asks PhoneDeck every 3 seconds. Slow is not closed: on a busy PC (a virus scan) an answer can take many seconds."""
+    while True:
+        try:
+            if _fetch("/api/sync", 10)[0] == 200: _seen.update(ok=True, good=time.monotonic(), shut=0)
+        except (ConnectionError, socket.gaierror): _seen["shut"] += 1            # nobody is listening there
+        except Exception: pass
+        if _seen["shut"] > 1 or time.monotonic() - _seen["good"] > 60: _seen["ok"] = False
+        time.sleep(3)
+
 def alive():
-    """Is PhoneDeck running on the PC? Asked at most every 4 seconds."""
-    if time.monotonic() - _seen["t"] > 4 or not _seen["t"]:
-        try: _seen["ok"] = _fetch("/api/sync", 1.5)[0] == 200
-        except Exception: _seen["ok"] = False
-        _seen["t"] = time.monotonic()
+    """Is PhoneDeck running on the PC?"""
+    with _lock: first, _seen["on"] = not _seen["on"], True
+    if first:
+        try: _seen["ok"] = _fetch("/api/sync", 2)[0] == 200; _seen["good"] = time.monotonic()
+        except Exception: pass
+        threading.Thread(target=_watch, daemon=True).start()
     return _seen["ok"]
 
 _lk = {"t": 0.0, "v": None}
@@ -76,6 +87,7 @@ def lock_state(now=False):
         try:
             st, raw = _fetch("/api/x/lockpc?act=state", 2); v = json.loads(raw).get("locked") if st == 200 else None
             _lk["v"] = v if isinstance(v, bool) else None
+        except TimeoutError: pass                 # slow: what it said last still counts
         except Exception: _lk["v"] = None
         _lk["t"] = time.monotonic()
     return _lk["v"]

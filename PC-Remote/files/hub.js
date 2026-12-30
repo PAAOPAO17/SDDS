@@ -101,7 +101,7 @@ window.HUB = (() => {
   function deck(force) { draws(force); fit(); }
   function draws(force) {
     if (!on) return;
-    if (!S.deck || !cfg) { sig = ""; $("htabs").textContent = ""; $("hgrid").innerHTML = `<p id="hnone">${S.deck ? "Loading your buttons…" : "PhoneDeck isn't running. Open it on your PC and your buttons show up here."}</p>`; return; }
+    if (S.deck === false || !cfg) { sig = ""; $("htabs").textContent = ""; $("hgrid").innerHTML = `<p id="hnone">${S.deck ? "Loading your buttons…" : "PhoneDeck isn't running. Open it on your PC and your buttons come back by themselves."}</p>`; return; }
     const list = cfg.buttons.filter(visible), want = ["Apps", "PC", "Controls", "Hands"], rank = x => want.includes(x) ? want.indexOf(x) : 9, tabs = [...new Set(list.map(group))].sort((a, b) => rank(a) - rank(b));
     if (!tabs.includes(page)) page = tabs[0]; const s = JSON.stringify([list, page]); if (s === sig && !force) return; sig = s;
     $("htabs").replaceChildren(...tabs.map(t => { const b = document.createElement("button"); b.textContent = t; b.setAttribute("aria-pressed", t === page); b.onclick = () => pick(t); return b; }));
