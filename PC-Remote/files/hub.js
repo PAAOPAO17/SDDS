@@ -10,6 +10,8 @@ window.HUB = (() => {
   const calm = matchMedia("(prefers-reduced-motion:reduce)");
   const css = document.createElement("style"); css.textContent = `
 #hub{position:fixed;inset:0;z-index:15;background:var(--bg);display:grid;grid-template:40px auto auto minmax(0,1fr)/minmax(0,1fr);padding:calc(var(--top) + 6px) 0 calc(var(--bot) + 14px);will-change:transform;touch-action:none}
+#hub[hidden]{visibility:hidden;pointer-events:none}      /* laid out beforehand, so that opening it is only a movement */
+#hub.mv{border-radius:34px;box-shadow:0 0 0 1px #262626}#hub.mv>*{will-change:transform,opacity}
 #hub .ht{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:0 20px;font-size:14px;white-space:nowrap}#hpc{overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:16px;font-weight:600}#hck{color:var(--muted);white-space:pre;font-variant-numeric:tabular-nums}
 #hcore{position:relative;width:min(100vw - 56px,var(--core,38vh),440px);aspect-ratio:1;margin:0 auto;touch-action:none}#hcore canvas{position:absolute;inset:0;width:100%;height:100%}
 #hmid{position:absolute;inset:23%;border-radius:50%}
@@ -85,72 +87,96 @@ window.HUB = (() => {
   let last = 0, sliding = false, drawnOnce = false; const loop = n => { if (!on) return; requestAnimationFrame(loop); if (document.hidden || n - last < 30 || (sliding && drawnOnce)) return; drawnOnce = true; draw(Math.min(.1, (n - last) / 1000)); last = n; };
 
   // ---- PhoneDeck's buttons
-  let page = store.get("hubPage", ""), sig = "";
+  let page = store.get("hubPage", ""), sig = "", flip = false, fault = "";
   const group = b => b.group || (["Apps", "Controls", "Main", undefined, ""].includes(b.page) && MAP[b.id] ? MAP[b.id][0] : b.page || "Main");
   const face = b => { const l = (b.label || "").toLowerCase(), w = WORDS.find(x => new RegExp(x[0]).test(l)); return w ? ico(w[1]) : MAP[b.id] ? ico(MAP[b.id][1]) : null; };
   const SHORT = {"Keyboard lights": "Key lights", "Eye + hand control": "Eye + hand", "Phone webcam": "Webcam", "Gesture volume": "Gestures"};
   const name = (b, L) => { const p = (b.label || "").split(" / "); return SHORT[b.label] || (/cinematic/.test(b.id) && "Cinematic") || (p[1] && L.some(o => o !== b && (o.label || "").split(" / ")[0] === p[0]) ? p[1] : p[0]); };      // two called "Music": the second part tells them apart
-  function deck(force) { draws(force); fit(); }
+  function deck(force, why) { fault = why || ""; draws(force); fit(); }
   function draws(force) {
-    if (!on) return;
-    if (S.deck === false || !cfg) { sig = ""; $("htabs").textContent = ""; $("hgrid").innerHTML = `<p id="hnone">${S.deck ? "Loading your buttons…" : "PhoneDeck isn't running. Open it on your PC and your buttons come back by themselves."}</p>`; return; }
-    const list = cfg.buttons.filter(visible), want = ["Apps", "PC", "Controls", "Hands"], rank = x => want.includes(x) ? want.indexOf(x) : 9, tabs = [...new Set(list.map(group))].sort((a, b) => rank(a) - rank(b));
+    if (S.deck === false || !cfg) { sig = ""; $("htabs").textContent = ""; $("hgrid").innerHTML = `<p id="hnone">${S.deck === false ? "PhoneDeck isn't running. Open it on your PC and your buttons come back by themselves." : fault || "Loading your buttons…"}</p>`; return; }
+    const list = cfg.buttons.filter(visible); if (!list.length) { sig = ""; $("htabs").textContent = ""; $("hgrid").innerHTML = '<p id="hnone">No buttons yet. Add some in PhoneDeck Studio.</p>'; return; }
+    const want = ["Apps", "PC", "Controls", "Hands"], rank = x => want.includes(x) ? want.indexOf(x) : 9, tabs = [...new Set(list.map(group))].sort((a, b) => rank(a) - rank(b));
     if (!tabs.includes(page)) page = tabs[0]; const s = JSON.stringify([list, page]); if (s === sig && !force) return; sig = s;
     $("htabs").replaceChildren(...tabs.map(t => { const b = document.createElement("button"); b.textContent = t; b.setAttribute("aria-pressed", t === page); b.onclick = () => pick(t); return b; }));
     const L = list.filter(b => group(b) === page);
     let c = 0; $("hgrid").replaceChildren(...L.map(b => {
         const x = document.createElement("button"), f = face(b), l = document.createElement("span"); x.className = "hx"; l.className = "l"; l.textContent = name(b, L);
-        if (f) x.innerHTML = f; else if (b.img) { const im = new Image(); im.alt = ""; im.src = b.img; x.append(im); } else { const m = document.createElement("em"); m.textContent = b.icon || "●"; x.append(m); }
+        if (f) x.innerHTML = f; else if (b.img) { const im = new Image(); im.alt = ""; im.onerror = () => { const m = document.createElement("em"); m.textContent = b.icon || "●"; im.replaceWith(m); }; im.src = b.img; x.append(im); } else { const m = document.createElement("em"); m.textContent = b.icon || "●"; x.append(m); }
         x.append(l); if (b.lock) x.insertAdjacentHTML("beforeend", '<svg class="i k"><use href="#i-lock"/></svg>');
         x.onclick = attempt(async () => { const a = b.action || {}; if (a.type === "pc" || a.type === "open" && a.target.startsWith("/x/monitor")) close(); await press(x, b); });
-        if (!calm.matches) x.animate([{opacity: 0, transform: "translateY(8px)"}, {opacity: 1, transform: "none"}], {duration: 220, delay: c++ * 14, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"});
+        if (flip && !calm.matches) x.animate([{opacity: 0, transform: "translateY(8px)"}, {opacity: 1, transform: "none"}], {duration: 220, delay: c++ * 14, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards"});
         return x;
     }));
   }
   // the ring gets what is left over, so that the page with the most buttons fits without scrolling
   function fit() {
-    if (!on || !cfg || innerWidth > innerHeight) { el.style.removeProperty("--core"); return el.style.removeProperty("--tile"); }
+    if (!cfg || innerWidth > innerHeight) { el.style.removeProperty("--core"); return el.style.removeProperty("--tile"); }
     const n = {}; cfg.buttons.filter(visible).forEach(b => { const k = group(b); n[k] = (n[k] || 0) + 1; }); const rows = Math.max(1, ...Object.values(n).map(k => Math.ceil(k / 4)));
     const st = getComputedStyle(el), room = innerHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom) - 40 - $("hsong").offsetHeight - 16 - $("htabs").offsetHeight - 10 + 8;      // for the ring and the rows
     const ring = clamp(room - rows * 92, innerWidth * .5, Math.min(innerHeight * .38, innerWidth - 56));
     el.style.setProperty("--core", Math.round(ring) + "px"); el.style.setProperty("--tile", Math.floor(clamp((room - ring) / rows - 8, 58, 92)) + "px");
   }
   addEventListener("resize", () => fit());
-  function pick(t) { page = t; store.set("hubPage", t); buzz(8); deck(); $("hgrid").scrollTop = 0; }
+  function pick(t) { page = t; store.set("hubPage", t); buzz(8); flip = true; deck(); flip = false; $("hgrid").scrollTop = 0; }
   let gx = null, gy; $("hgrid").addEventListener("touchstart", e => { gx = e.touches[0].clientX; gy = e.touches[0].clientY; }, {passive: true});
   $("hgrid").addEventListener("touchend", e => { if (gx === null) return; const dx = e.changedTouches[0].clientX - gx, dy = e.changedTouches[0].clientY - gy; gx = null; if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return; const t = [...$("htabs").children], k = t.findIndex(b => b.textContent === page) + (dx < 0 ? 1 : -1); if (t[k]) pick(t[k].textContent); }, {passive: true});
 
   // ---- opening and closing. It follows the finger: from below on the way in, over the top on the way out
   const head = () => { $("hpc").textContent = $("pc").textContent; $("hck").textContent = (load && S.deck ? `CPU ${Math.round(load.cpu * 100)}%   RAM ${Math.round(load.ram * 100)}%${art ? "   " : ""}` : "") + (art || !(load && S.deck) ? new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : ""); };
-  const place = y => { sliding = !!y; el.style.transform = y ? `translateY(${y}px)` : ""; const k = clamp(1 - Math.abs(y) / innerHeight, 0, 1); HOME.style.transform = y > 0 || !y ? `scale(${1 - k * .07})` : ""; HOME.style.opacity = y > 0 ? 1 - k * .8 : 1; };
-  const slide = (from, to, done) => { const t0 = performance.now(), ms = calm.matches ? 1 : 170 + 170 * Math.abs(to - from) / innerHeight; let over = false; const fin = () => { if (over) return; over = true; place(to); done && done(); }; const f = n => { if (over) return; const k = clamp((n - t0) / ms, 0, 1); if (k === 1) return fin(); place(from + (to - from) * (1 - (1 - k) ** 3)); requestAnimationFrame(f); }; requestAnimationFrame(f); setTimeout(fin, ms + 300); };
+  // Everything that moves is a layer of its own: the screen, the ring, the song and the buttons arrive one after the other, the home screen steps back.
+  const parts = [[core, 50, .9], [$("hsong"), 90, 1], [$("hdeck"), 150, 1]];
+  const looks = y => { const h = innerHeight, k = clamp(1 - Math.abs(y) / h, 0, 1), far = y > 0 ? (1 - k) : 0, move = `translate3d(0,${y.toFixed(1)}px,0)`;
+    return [[el, {transform: move}], [HOME, {transform: `scale(${(1 - k * .08).toFixed(4)})`, opacity: +(1 - k * .85).toFixed(3)}],
+      ...parts.map(([n, d, z]) => [n, {transform: `translate3d(0,${(far * d).toFixed(1)}px,0) scale(${(1 - far * (1 - z)).toFixed(4)})`, opacity: +(1 - far * .9).toFixed(3)}])]; };
+  let run = null, y1 = 0;
+  const place = y => { y1 = y; for (const [n, l] of looks(y)) { n.style.transform = l.transform; if (l.opacity !== undefined) n.style.opacity = l.opacity; } };
+  const tidy = () => { el.classList.remove("mv"); el.style.transform = ""; for (const n of [HOME, ...parts.map(p => p[0])]) n.style.transform = n.style.opacity = n.style.willChange = ""; };
+  // where it is right now, and leave it there: a finger can catch it halfway
+  function hold() { if (!run) return y1; const y = new DOMMatrix(getComputedStyle(el).transform).m42, l = run; run = null; l.forEach(a => { a.onfinish = null; a.cancel(); }); place(y); return y; }
+  // a spring without a bounce, which takes over the finger's own speed. Worked out beforehand and handed to the graphics side, so a busy page can't make it stutter
+  function slide(from, to, done, speed = 0) {
+    hold(); sliding = true; el.classList.add("mv"); const w = 15, d = from - to, B = speed + w * d, side = Math.sign(d) || 1, frames = []; let t = 0;
+    for (; t < 1.2; t += 1 / 60) { let x = (d + B * t) * Math.exp(-w * t); if (x * side < 0) x = 0; frames.push(to + x); if (Math.abs(x) < .6) break; } frames.push(to);
+    const set = frames.map(looks), ms = calm.matches ? 1 : t * 1000; place(to); y1 = to;
+    const mine = run = set[0].map(([n], i) => n.animate(set.map(f => f[i][1]), {duration: ms, easing: "linear"}));
+    let over = false; const fin = () => { if (over || run !== mine) return; over = true; run = null; sliding = false; mine.forEach(a => a.cancel()); done && done(); };
+    mine[0].onfinish = fin; setTimeout(fin, ms + 400);
+  }
   const mem = v => { try { v ? sessionStorage.setItem("hub", "1") : sessionStorage.removeItem("hub"); } catch {} };
-  function wake() { if (on) return; on = true; boot = 0; drawnOnce = false; HOME.style.willChange = "transform,opacity"; sig = ""; el.hidden = false; vol = S.vol / 100; head(); music(); health(); deck(); loadDeck(); last = performance.now(); requestAnimationFrame(loop); }
-  function rest() { on = false; el.hidden = true; el.style.transform = ""; HOME.style.transform = HOME.style.opacity = HOME.style.willChange = ""; }
-  function settled() { HOME.style.transform = HOME.style.opacity = HOME.style.willChange = ""; HOME.inert = true; mem(1); if (!history.state?.hub) history.pushState({hub: 1}, ""); }
-  function open(from = innerHeight) { wake(); place(from); slide(from, 0, settled); }
-  function close(from = 0, up) { if (!on) return; HOME.inert = false; mem(0); if (history.state?.hub) { quiet = true; history.back(); } slide(from, up ? -innerHeight : innerHeight, rest); }
+  function wake() { if (on) return; on = true; boot = 1; drawnOnce = false; HOME.style.willChange = "transform,opacity"; el.classList.add("mv"); el.hidden = false; vol = S.vol / 100; head(); if (!sig) deck(); draw(0); last = performance.now(); requestAnimationFrame(loop); setTimeout(() => { if (on) { music(); health(); loadDeck(); } }, 60); }
+  function rest() { on = sliding = false; el.hidden = true; tidy(); }
+  function settled() { tidy(); y1 = 0; HOME.inert = true; mem(1); if (!history.state?.hub) history.pushState({hub: 1}, ""); }
+  function open(from = innerHeight) { if (on) return; wake(); place(from); slide(from, 0, settled); }
+  function close(from = 0, up, speed) { if (!on) return; HOME.inert = false; mem(0); if (history.state?.hub) { quiet = true; history.back(); } slide(from, up ? -innerHeight : innerHeight, rest, speed); }
   let quiet = false; addEventListener("popstate", () => { if (quiet) { quiet = false; return; } if (on && !history.state?.hub) { HOME.inert = false; mem(0); slide(0, innerHeight, rest); } });
 
   const below = n => { for (; n && n.nodeType === 1; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === "auto" || o === "scroll") && n.scrollTop + n.clientHeight < n.scrollHeight - 3) return true; } return false; };
-  const shut = e => !$("gate").hidden || !$("shade").hidden || !!$("hud") || !!e.target.closest(on ? "#hcore" : "input,select,textarea,#stage,#pad,.hold,#ear");
-  let x0 = null, y0, t0, moved, mine;
-  addEventListener("touchstart", e => { x0 = null; moved = mine = false; if (e.touches.length !== 1 || shut(e)) return; const t = e.touches[0]; if (below(e.target) && t.clientY < innerHeight * .88) return; x0 = t.clientX; y0 = t.clientY; t0 = performance.now(); }, {passive: true});
+  const shut = e => !$("gate").hidden || !$("shade").hidden || !!$("hud") || !!e.target.closest(on && !run ? "#hcore" : "input,select,textarea,#stage,#pad,.hold,#ear");
+  let x0 = null, y0, moved, mine, base = 0, trail = [];
+  addEventListener("touchstart", e => {
+    x0 = null; moved = mine = false; if (e.touches.length !== 1 || shut(e)) return; const t = e.touches[0]; if (!run && below(e.target) && t.clientY < innerHeight * .88) return;
+    x0 = t.clientX; y0 = t.clientY; trail = [[performance.now(), y0]];
+    if (run) { base = hold(); sliding = moved = true; mine = base > 0 ? "in" : "out"; }      // caught while it moves
+  }, {passive: true});
+  const spot = y => mine === "in" ? clamp(base - (y0 - y) * 1.35, 0, innerHeight) : Math.min(0, base - (y0 - y));
   addEventListener("touchmove", e => {
     if (x0 === null) return; const t = e.touches[0], dx = t.clientX - x0, up = y0 - t.clientY;
-    if (!moved) { if (Math.abs(dx) < 10 && Math.abs(up) < 10) return; moved = true; mine = up > 0 && up > Math.abs(dx) * 1.5; if (!mine) { x0 = null; return; } mine = on ? "out" : "in"; if (mine === "in") wake(); }
-    if (e.cancelable) e.preventDefault(); const u = Math.max(0, up); place(mine === "in" ? Math.max(0, innerHeight - u * 1.6) : -u);
+    if (!moved) { if (Math.abs(dx) < 10 && Math.abs(up) < 10) return; moved = true; if (!(up > 0 && up > Math.abs(dx) * 1.5)) { x0 = null; return; }
+      mine = on ? "out" : "in"; y0 = t.clientY; base = on ? 0 : innerHeight; if (!on) wake(); el.classList.add("mv"); sliding = true; }
+    if (e.cancelable) e.preventDefault(); trail.push([performance.now(), t.clientY]); if (trail.length > 6) trail.shift(); place(spot(t.clientY));
   }, {passive: false});
   const end = e => {
-    if (x0 === null || !mine) { x0 = null; return; } x0 = null; const u = Math.max(0, y0 - e.changedTouches[0].clientY), go = e.type === "touchend" && (u > Math.min(150, innerHeight * .2) || u > 50 && u / (performance.now() - t0) > .6);
-    if (mine === "in") { const y = Math.max(0, innerHeight - u * 1.6); if (go) { buzz(12); store.set("hubUsed", "1"); slide(y, 0, settled); } else slide(y, innerHeight, rest); }
-    else if (go) { buzz(12); store.set("hubLeft", "1"); close(-u, true); } else slide(-u, 0);
+    if (x0 === null || !mine) { x0 = null; return; } x0 = null; const now = performance.now(), l = trail.filter(p => now - p[0] < 110), a = l[0], b = l.at(-1), v = l.length > 1 && b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;      // px per ms, up is negative
+    const y = y1, H = innerHeight, ok = e.type === "touchend";
+    if (mine === "in") { if (ok && v < .3 && (v < -.45 || y < H * .72)) { buzz(12); store.set("hubUsed", "1"); HOME.inert = false; slide(y, 0, settled, v * 1350); } else { HOME.inert = false; mem(0); slide(y, H, rest, Math.max(0, v * 1350)); } }
+    else if (ok && v < .2 && (y < -H * .16 || v < -.5 && y < -24)) { buzz(12); store.set("hubLeft", "1"); if (HOME.inert || history.state?.hub) close(y, true, v * 1000); else slide(y, -H, rest, v * 1000); } else slide(y, 0, settled, Math.max(0, v * 1000));
   };
   addEventListener("touchend", end); addEventListener("touchcancel", end);
 
   setInterval(music, 2000); setInterval(level, 140); setInterval(health, 4000); setInterval(() => { if (on) { head(); if (!S.deck || !sig) deck(); } }, 3000);
   // told until each has been used once
   let told = 0; const tell = setInterval(() => { if (document.hidden || !$("gate").hidden || $("hud") || !S.unlocked) return; if (!on && !store.get("hubUsed", "") && !(told & 1)) { told |= 1; toast("Swipe up for the core"); } if (on && !store.get("hubLeft", "") && !(told & 2)) { told |= 2; toast("Swipe up again to go back"); } if (told === 3) clearInterval(tell); }, 1500);
-  return {get on() { return on; }, open, close, deck, hide() { if (on) { HOME.inert = false; rest(); } },
-    back() { let was; try { was = sessionStorage.getItem("hub"); } catch {} if (was || location.hash === "#hub") { wake(); place(0); settled(); } }};      // coming back from an app that was opened here
+  return {get on() { return on; }, open, close, deck, hide() { if (on) { hold(); HOME.inert = false; rest(); } },
+    back() { let was; try { was = sessionStorage.getItem("hub"); } catch {} if (was || location.hash === "#hub") { wake(); sliding = false; settled(); } }};      // coming back from an app that was opened here
 })();

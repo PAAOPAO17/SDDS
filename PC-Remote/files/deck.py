@@ -13,6 +13,15 @@ SESSION = float(os.environ.get("DECK_HOURS", "12")) * 3600   # one fingerprint o
 FRESH = 30              # seconds a fingerprint counts for padlock buttons
 COOKIE = "pcr_deck"
 SHIM = b'<script src="/speaker.js"></script><script src="/deck-remote.js"></script>'
+# Runs before the page's own scripts: the pages open here in PhoneDeck's New look (dark), whatever look the PC or the other phone
+# uses. Choosing another look in a page's own menu still works as before, and is then kept on this phone too.
+LOOK = b"""<script>(()=>{try{const L=localStorage,M=t=>t==="mono"||t==="monodark",real=window.fetch.bind(window),off=()=>L.mcClassic==="1";
+if(!off()&&!M(L.theme)){L.theme="monodark";L.monoShade=L.monoShade||"dark";L.removeItem("accent")}
+window.fetch=async(u,o)=>{if(typeof u!=="string"||u.split("?")[0]!=="/api/settings")return real(u,o);
+if(o&&o.method==="POST"){try{const t=JSON.parse(o.body).theme;if(t)M(t)?L.removeItem("mcClassic"):L.mcClassic="1"}catch(e){}return real(u,o)}
+const r=await real(u,o);if(off()||!r.ok)return r;const s=await r.json();
+if(s.theme&&!M(s.theme)){s.themeBefore=s.theme;s.accentBefore=s.accent;s.accent=null;s.theme="monodark"}
+return new Response(JSON.stringify(s),{status:200,headers:{"Content-Type":"application/json"}})}}catch(e){}})()</script>"""
 # PhoneDeck POSTs that are not a button press (the same list as do_POST in PhoneDeck's server.py)
 NOT_PRESS = ("/api/restart", "/api/x/", "/api/files", "/api/music", "/api/settings", "/api/widgets", "/api/tv")
 # picture limits for the PC screen: width, JPEG quality, frames per second
@@ -148,6 +157,7 @@ def proxy(h, method, origin):
             return h.out(403, b'{"error":"fingerprint"}')
     stream = p == "/api/x/monitor" and "act=stream" in path
     if stream: path = _limit_quality(h, path)
+    if p in ("/tv", "/idle", "/edit", "/files", "/music"): path = p     # PhoneDeck only knows these without "?full"; the page reads that part itself
 
     head = {"Host": f"localhost:{PORT}"}
     for k, v in h.headers.items():
@@ -196,6 +206,8 @@ def proxy(h, method, origin):
     finally: c.close()
 
 def _with_shim(data):
+    i = data.find(b"<script")
+    if i >= 0: data = data[:i] + LOOK + data[i:]
     i = data.rfind(b"</body>")
     return data[:i] + SHIM + data[i:] if i >= 0 else data + SHIM
 

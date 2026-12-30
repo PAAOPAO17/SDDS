@@ -104,6 +104,58 @@ header>.row:last-child{display:grid;grid-template-columns:repeat(3,1fr)}header>.
     document.head.append(st);
   }
 
+  // ---- the New look on the pages that keep their own layout: flat panels, quiet headings and line icons instead of emoji
+  const I = (d, w = 20) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto">${d}</svg>`;
+  const mono = () => document.documentElement.classList.contains("mono");
+  const LINE = {
+    ok: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.500 2.500 4.500-5"/>', warn: '<path d="M12 4 2.800 20h18.400z"/><path d="M12 10v4.500M12 17.500v.01"/>', bad: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500v5M12 16v.01"/>',
+    "✏️": '<path d="M4 20h4L19 9l-4-4L4 16z"/>', "🗑": '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', "▲": '<path d="m6 15 6-6 6 6"/>', "▼": '<path d="m6 9 6 6 6-6"/>'};
+  if (!/^(mono|music|music-cinematic-fast|idle|monitor|files|drive)$/.test(page)) {
+    const st = document.createElement("style"); st.id = "pcr-look";
+    st.textContent = `
+html.mono .card{background:var(--s1);border:0;border-radius:16px}html.mono .card button:not(.go,.on,.sure,.row,.sw){background:var(--s2)}
+html.mono h1{font-size:18px;font-weight:600;letter-spacing:-.01em}html.mono h2,html.mono h3{text-transform:none;letter-spacing:0;font-size:14px;font-weight:500;color:var(--muted)}html.mono .t{text-transform:none}
+html.mono button{font-weight:500}html.mono button.go{color:var(--on)}html.mono .tabs{gap:4px}html.mono .tabs button:not(.on){background:none;color:var(--muted)}
+html.mono .bar{height:6px}html.mono .hero b{font-size:19px;font-weight:600;letter-spacing:-.01em}html.mono .dot:not(:empty){background:var(--s2)}html.mono .bad .dot:not(:empty){background:var(--text);color:var(--bg)}
+html.mono pre{font:13px/1.55 ui-monospace,monospace;border-radius:16px}html.mono input[type=checkbox],html.mono input[type=radio],html.mono input[type=range]{accent-color:var(--text)}html.mono body>.msg{font-weight:500}`;
+    document.head.append(st);
+    if (page === "health") try { if (mono()) for (const k in ICON) ICON[k] = I(LINE[k], 20); } catch (e) {}
+    const EMO = /^[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u200D◐]+\s+(?=\S)/u;
+    const tidy = () => {
+      if (!mono()) return;
+      for (const e of document.querySelectorAll("h1,.tabs button,#tabs button,.top button,.card>.m")) {
+        const n = e.firstChild; if (n && n.nodeType === 3 && EMO.test(n.data)) n.data = n.data.replace(EMO, "");
+      }
+      if (page === "edit") for (const b of document.querySelectorAll("button")) { const d = b.childElementCount ? 0 : LINE[b.textContent.trim()]; if (d) { b.setAttribute("aria-label", b.getAttribute("aria-label") || {"✏️": "Edit", "🗑": "Delete", "▲": "Move up", "▼": "Move down"}[b.textContent.trim()]); b.innerHTML = I(d, 18); } }
+    };
+    let due = 0; tidy();
+    new MutationObserver(() => { if (!due) due = requestAnimationFrame(() => { due = 0; tidy(); }); }).observe(document.body, {childList: true, subtree: true});
+  }
+
+  // ---- the New look's PC health and Diagnose are shorter than the full pages: a button to everything else
+  let report = "";
+  if (page === "mono") {
+    const more = () => {
+      const R = document.querySelector("#ov .R"); if (!R) return;
+      const here = location.hash.slice(1), b = document.createElement("button"); b.className = "pill f"; b.dataset.pcr = "1";
+      if (here === "health") {
+        const w = R.querySelector(".rw"), m = R.querySelector(".msg"); if (R.querySelector("[data-pcr]") || !(w || m)) return;
+        b.textContent = "More"; b.setAttribute("aria-label", "All of PC health"); b.onclick = () => { location.href = "/x/health?full"; }; (w || m).append(b);
+      } else if (here === "diag" && report && R.querySelector(".li") && !R.querySelector("[data-pcr]")) {
+        b.textContent = "Full report"; b.style.alignSelf = "center"; b.style.flex = "none";
+        b.onclick = () => {
+          const l = R.querySelector(".li"), o = R.querySelector("pre");
+          if (o) { o.remove(); l.style.display = ""; b.textContent = "Full report"; return; }
+          const p = document.createElement("pre"); p.textContent = report; p.style.cssText = "flex:1;min-height:0;overflow:auto;margin:0;padding:14px;border-radius:14px;background:var(--f);font:12px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;touch-action:pan-y";
+          l.style.display = "none"; b.before(p); b.textContent = "Short list";
+        };
+        R.append(b);
+      }
+    };
+    let due = 0;
+    new MutationObserver(() => { if (!due) due = requestAnimationFrame(() => { due = 0; more(); }); }).observe(document.body, {childList: true, subtree: true});
+  }
+
   // ---- Phone files: "Download" in a file's menu, and the way to everything else on that phone
   if (page === "files" && typeof menu === "function" && document.getElementById("sheet")) {
     const old = menu, save = i => { const p = (path ? path + "/" : "") + i.name; location.href = `/api/x/drive?act=${i.dir ? "zip" : "file"}&path=${encodeURIComponent("PhoneDeck/" + p + (i.dir ? ".zip" : ""))}` + (i.dir ? "&n=" + encodeURIComponent(i.name) : ""); };
@@ -123,6 +175,7 @@ header>.row:last-child{display:grid;grid-template-columns:repeat(3,1fr)}header>.
   window.fetch = async (u, opt) => {
     const r = await real(u, opt);
     if (r.status === 401 && r.headers.get("X-PCR-Locked")) location.replace("/");
+    if (u === "/api/x/diag" && page === "mono") r.clone().json().then(j => { report = j.text || ""; }).catch(() => {});
     return r;
   };
 })();

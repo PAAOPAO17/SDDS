@@ -38,7 +38,8 @@ main{flex:1;min-height:0;position:relative}
 .view{position:absolute;inset:0;overflow-y:auto;padding:4px 16px 20px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
 .view>*{flex:none}
 
-nav{display:grid;grid-template-columns:repeat(4,1fr);padding:6px 8px calc(var(--bot) + 6px);flex:none}
+#up{flex:none;height:26px;display:grid;place-items:center;touch-action:none}#up::before{content:"";width:44px;height:4px;border-radius:2px;background:var(--s3);transition:width .2s,background .2s}#up:active::before{width:60px;background:var(--text)}
+nav{display:grid;grid-template-columns:repeat(3,1fr);padding:0 8px calc(var(--bot) + 6px);flex:none}
 nav button{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:12px;padding:5px 0;min-height:52px}
 nav button span{display:grid;place-items:center;width:58px;height:30px;border-radius:15px}
 nav button[aria-selected=true]{color:var(--text)}
@@ -93,18 +94,6 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 #ear{padding:4px 18px 18px;display:grid;gap:12px}#ear p{font-size:14px;color:var(--muted)}#ear .er{display:flex;align-items:center;justify-content:space-between}#ear .big{max-width:none;min-height:52px}
 #earv{font-variant-numeric:tabular-nums;font-weight:500}#ear input{margin:0}
 
-/* deck */
-#pages{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
-#pages button{height:44px;padding:0 18px;border-radius:22px;background:var(--s1);white-space:nowrap;color:var(--muted);font-weight:500}
-#pages button[aria-pressed=true]{background:var(--text);color:#000}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}
-.key{background:var(--s1);border-radius:var(--r);min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:10px 6px;position:relative;font-size:13px;line-height:1.2;text-align:center;transition:transform .12s}
-.key:active{transform:scale(.95);background:var(--s2)}
-.key .e{font-size:34px;line-height:44px;height:44px}
-.key img{width:44px;height:44px;object-fit:contain;border-radius:10px}
-.key .l{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;overflow-wrap:anywhere}
-.key svg.k{position:absolute;right:10px;top:10px;width:14px;height:14px;color:var(--muted)}
-.key.ok{background:var(--text);color:#000}.key.no{background:var(--red);color:#000}
 .empty{margin:auto;text-align:center;max-width:300px;display:grid;gap:14px;justify-items:center;padding:30px 0}
 
 /* PC screen */
@@ -202,7 +191,6 @@ select option{background:#141414}
       <div id="stats" hidden><span>CPU<b id="cpu"></b></span><span>Memory<b id="ram"></b></span><span>Disk<b id="disk"></b></span></div>
     </section>
 
-    <section class="view" id="vdeck" role="tabpanel" aria-label="Deck" hidden><div id="pages"></div><div id="grid"></div><div class="empty mut" id="dempty" hidden></div></section>
 
     <section class="view" id="vscreen" role="tabpanel" aria-label="PC screen" hidden>
       <div id="stage"><img id="pic" alt="Live picture of the PC screen" draggable="false" hidden><svg id="ptr" viewBox="0 0 24 24" hidden><path d="M4 2l15 12h-7l4 7-3 1.5-4-7-5 5z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg><div id="note">Connecting…</div></div>
@@ -231,9 +219,9 @@ select option{background:#141414}
       </div>
     </section>
   </main>
+  <button id="up" aria-label="Open apps and controls"></button>
   <nav role="tablist">
     <button role="tab" data-v="home"><span><svg class="i"><use href="#i-dial"/></svg></span>Control</button>
-    <button role="tab" data-v="deck"><span><svg class="i"><use href="#i-grid"/></svg></span>Deck</button>
     <button role="tab" data-v="screen"><span><svg class="i"><use href="#i-screen"/></svg></span>Screen</button>
     <button role="tab" data-v="set"><span><svg class="i"><use href="#i-set"/></svg></span>Settings</button>
   </nav>
@@ -398,15 +386,17 @@ $("ts").onclick = () => {
 // ---- tabs
 let tab = "home";
 function show(v) {
-  if (!["home", "deck", "screen", "set"].includes(v)) v = "home";
+  if (v === "deck") { if (S.unlocked && window.HUB) return HUB.open(); try { sessionStorage.setItem("hub", "1"); } catch {} }      // PhoneDeck's buttons are on the swipe-up screen
+  if (!["home", "screen", "set"].includes(v)) v = "home";
   if (v !== "set" && window.Speaker) Speaker.beat(false);
   tab = v; try { sessionStorage.setItem("tab", v); } catch {}
-  ["home", "deck", "screen", "set"].forEach(x => $("v" + x).hidden = x !== v);
+  ["home", "screen", "set"].forEach(x => $("v" + x).hidden = x !== v);
   all("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === v));
   if (S.unlocked) enter(); else stopPic();
 }
+$("up").onclick = () => { if (S.unlocked) { buzz(8); HUB.open(); } };
 all("nav button").forEach(b => b.onclick = () => { buzz(8); show(b.dataset.v); });
-function enter() { if (tab !== "screen") stopPic(); if (tab === "home") { song(); stats(); } if (tab === "deck") loadDeck(); if (tab === "screen") startPic(); }
+function enter() { if (tab !== "screen") stopPic(); if (tab === "home") { song(); stats(); } loadDeck(!cfg); if (tab === "screen") startPic(); }
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopPic(); else { ping(); if (S.unlocked) enter(); } });
 
 // ---- volume: follows the finger, one request at a time
@@ -525,32 +515,19 @@ $("sheet").onsubmit = e => { e.preventDefault(); const text = $("mtext").value.t
 $("clear").onclick = attempt(async () => { check(await post("/api/message/clear"), "Couldn't remove the message"); S.msg = false; paint(); toast("Message removed"); });
 
 // ---- deck: PhoneDeck's own buttons
-let deckSig = "", cfg = null, off = {}, page = store.get("page", "");
-async function loadDeck() {
-  if ((tab !== "deck" && !window.HUB?.on) || document.hidden || !S.unlocked) return;
-  const say = (t, b) => { $("pages").innerHTML = $("grid").innerHTML = ""; deckSig = ""; $("dempty").hidden = false; $("dempty").innerHTML = `<b style="color:var(--text)">${t}</b><span>${b}</span>`; };
-  const use = (c, f, sig) => { if (sig === deckSig) return; deckSig = sig; cfg = c; off = {}; (f.features || []).forEach(x => { if (x.on === false) off[x.id] = 1; }); drawDeck(); window.HUB?.deck(); };
-  if (S.deck === false) return say("PhoneDeck isn't running", "Open it on your PC. Your buttons show up here by themselves.");
+let deckSig = "", cfg = null, off = {};
+async function loadDeck(first) {      // first: once after unlocking, so that the swipe-up screen is ready before it is opened
+  if ((!first && !window.HUB?.on) || document.hidden || !S.unlocked) return;
+  const use = (c, f, sig) => { if (sig === deckSig) return; deckSig = sig; cfg = c; off = {}; (f.features || []).forEach(x => { if (x.on === false) off[x.id] = 1; }); window.HUB?.deck(); };
+  if (S.deck === false) return window.HUB?.deck();
   if (!deckSig) try { const k = store.get("deckKeep", ""); if (k) use(...JSON.parse(k), k); } catch {}        // the buttons from last time show at once
   try {
     const [c, f] = await Promise.all(["/api/config", "/api/features"].map(u => fetch(u).then(r => r.json())));
     if (!c.buttons) throw 0; const sig = JSON.stringify([c, f]); if (sig !== deckSig) { use(c, f, sig); if (sig.length < 4e5) store.set("deckKeep", sig); }
-  } catch { if (!deckSig) say("Couldn't load your buttons", "Trying again…"); }
+  } catch { if (!deckSig) window.HUB?.deck(false, "Couldn't load your buttons. Trying again…"); }
 }
 const PATHF = {"/music": "music", "/files": "files", "/tv": "tv", "/idle": "idle"};
 const visible = b => { const a = b.action || {}; return !(b.feature && off[b.feature]) && !(a.type === "open" && off[PATHF[a.target]]) && (a.type !== "audio" || (window.Speaker && secure)); };
-function drawDeck() {
-  const list = cfg.buttons.filter(visible), pages = [...new Set(list.map(b => b.page || "Main"))]; if (!pages.includes(page)) page = pages[0];
-  $("dempty").hidden = !!list.length; if (!list.length) $("dempty").textContent = "No buttons yet. Add some in PhoneDeck Studio.";
-  $("pages").replaceChildren(...pages.map(p => { const b = document.createElement("button"); b.textContent = p; b.setAttribute("aria-pressed", p === page); b.onclick = () => { page = p; store.set("page", p); drawDeck(); }; return b; }));
-  $("grid").replaceChildren(...list.filter(b => (b.page || "Main") === page).map(b => {
-    const k = document.createElement("button"), e = document.createElement("span"), l = document.createElement("span"); k.className = "key"; e.className = "e"; e.textContent = b.icon || "⬛"; l.className = "l"; l.textContent = b.label;
-    k.append(e, l);
-    if (b.img) { const im = new Image(); im.alt = ""; im.decoding = "async"; im.onerror = () => im.replaceWith(e); im.src = b.img; e.replaceWith(im); }
-    if (b.lock) k.insertAdjacentHTML("beforeend", '<svg class="i k"><use href="#i-lock"/></svg>');
-    k.onclick = attempt(() => press(k, b)); return k;
-  }));
-}
 let lastFp = 0;
 async function press(k, b) {
   buzz(12); const a = b.action || {};
