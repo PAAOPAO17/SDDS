@@ -49,7 +49,7 @@ import java.util.Set;
 
 /** The PC's own Master Control pages, full screen, with what a browser can't give them inside an app (see assets/bridge.js). */
 public final class MainActivity extends Activity {
-    private static final int FILES = 1, ASK = 2;
+    private static final int FILES = 1, ASK = 2, NOTE = 3;
     private String origin; private MasterWebView web; private Fingerprint finger; private View offline; private boolean failed; private long died; private Updater updater;
     private ValueCallback<Uri[]> picked; private PermissionRequest asked;
 
@@ -121,13 +121,21 @@ public final class MainActivity extends Activity {
                 case "create": finger.create(origin, m, done); break;
                 case "awake": awake(m.optBoolean("on")); break;
                 case "sound": sound(m.optBoolean("on")); break;
-                case "chrome": outside(Uri.parse(origin), "com.android.chrome"); break;
+                case "pushState": done.ok(new JSONObject().put("on", Push.allowed(this))); break;
+                case "push": push(m.getString("key"), done); break;
                 default: break;
             }
         } catch (JSONException e) { /* not from our page: ignored */ }
     }
 
     private void awake(boolean on) { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
+
+    private Runnable afterAsk;
+    private void push(String key, Fingerprint.Done done) {
+        Runnable go = () -> { if (Push.allowed(this)) Push.start(this, key, done); else done.failed("Error", getString(R.string.push_blocked)); };
+        if (Push.allowed(this) || Build.VERSION.SDK_INT < 33) { go.run(); return; }
+        afterAsk = go; requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTE);
+    }
 
     private boolean playing;
     private void sound(boolean on) {
@@ -188,6 +196,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] what, int[] given) {
+        if (code == NOTE && afterAsk != null) { Runnable r = afterAsk; afterAsk = null; r.run(); return; }
         if (code != ASK || asked == null) return;
         PermissionRequest r = asked; asked = null; boolean ok = given.length > 0;
         for (int g : given) ok &= g == PackageManager.PERMISSION_GRANTED;

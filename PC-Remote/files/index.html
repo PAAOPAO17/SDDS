@@ -382,7 +382,7 @@ function paint() {
 }
 $("unlock").onclick = attempt(async () => {
   try { await biometric(HUD.touch); } catch (e) { HUD.miss(); if (e === "enroll" || e.name === "Error" || (e.name === "NotAllowedError" && ++misses > 1)) known(false); throw e; }      // it may have been removed on the PC: offer it again
-  known(true); S.unlocked = true; gate(""); HUD.leave(() => { enter(); ping(); }); });
+  known(true); S.unlocked = true; gate(""); HUD.leave(() => { enter(); ping(); if (own) setTimeout(() => ownPush(true).catch(() => {}), 1200); }); });
 $("enroll").onsubmit = e => { e.preventDefault(); attempt(enroll)(); };
 let manual = false;
 $("reg").onclick = () => { manual = true; gate("enroll"); $("pin").focus(); };
@@ -649,8 +649,17 @@ $("alarmt").onclick = attempt(async () => { const r = await post("/api/alarms/te
 $("alerts").onclick = attempt(async () => { S.alerts = (await check(await post("/api/alerts", {on: !S.alerts}), "Couldn't change it").json()).on; paint(); });
 $("idle").onchange = attempt(async () => { S.idle = (await check(await post("/api/idle", {minutes: +$("idle").value}), "Couldn't change it").json()).minutes; $("idle").blur(); paint(); });
 const canPush = secure && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-async function pushState() { if (!canPush) return; const r = await navigator.serviceWorker.getRegistration(), s = r && await r.pushManager.getSubscription(); if (s && Notification.permission === "granted") $("nstate").textContent = "On"; }
+const own = window.MasterPush;      // the Android app (1.5 and later) shows notifications itself, with its own logo
+async function ownPush(first) {
+  const s = await own.state(), key = (await (await fetch("/api/push/key")).json()).key;
+  if (first && !s.on && store.get("ownPush", "")) return;      // asks once by itself, then only from Settings
+  store.set("ownPush", "asked"); const sub = await own.subscribe(key);
+  if (first && store.get("ownPushAt", "") === sub.endpoint) return pushState();
+  check(await post("/api/push/subscribe", {...sub, app: true}), "Couldn't turn on notifications"); store.set("ownPushAt", sub.endpoint); pushState();
+}
+async function pushState() { if (own) { if ((await own.state()).on && store.get("ownPushAt", "")) $("nstate").textContent = "On"; return; } if (!canPush) return; const r = await navigator.serviceWorker.getRegistration(), s = r && await r.pushManager.getSubscription(); if (s && Notification.permission === "granted") $("nstate").textContent = "On"; }
 $("notify").onclick = attempt(async () => {
+  if (own) { await ownPush(); return toast("Notifications on"); }
   if (!canPush) throw new Error("Install the app first, then turn this on from there");
   if (await Notification.requestPermission() !== "granted") throw new Error("Notifications are blocked in your phone's settings");
   const reg = await navigator.serviceWorker.ready, key = (await (await fetch("/api/push/key")).json()).key;

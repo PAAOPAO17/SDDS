@@ -40,7 +40,6 @@
   document.addEventListener("pcspeaker", () => { if (window.Speaker) send("sound", {on: !!window.Speaker.on}); });
   addEventListener("load", () => { if (window.Speaker) send("sound", {on: !!window.Speaker.on}); });
 
-  // ---- notifications come through Chrome (an app can't receive them this way), so that row leads there
-  addEventListener("click", e => { if (e.target.closest && location.pathname === "/" && e.target.closest("#notify")) { e.preventDefault(); e.stopImmediatePropagation(); send("chrome"); } }, true);
-  addEventListener("DOMContentLoaded", () => { const s = location.pathname === "/" && document.getElementById("nstate"); if (s) s.textContent = "Opens in Chrome: turn them on there"; });
+  // ---- notifications: the app gets and shows them itself. The page passes the address they go to on to the PC
+  window.MasterPush = {state: () => call("pushState"), subscribe: key => call("push", {key})};
 })();

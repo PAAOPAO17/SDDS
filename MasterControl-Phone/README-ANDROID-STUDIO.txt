@@ -17,6 +17,6 @@ First start on the phone:
  3. Tap "Register this phone" and enter your setup PIN, like a second phone. After that it opens with your fingerprint.
 
 Good to know:
- - Keep the web app installed in Chrome: the PC's notifications keep coming through it.
+ - The PC's notifications come from this app: allow them when it asks. The browser's notifications then stop by themselves.
  - The address is kept only on the phone. It is not in this project, and neither is your PIN.
  - An app built on another computer has another signature: uninstall the old one before you install the new one.

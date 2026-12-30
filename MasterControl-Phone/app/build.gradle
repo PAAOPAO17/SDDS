@@ -7,8 +7,8 @@ android {
         applicationId 'com.mastercontrol.app'
         minSdk 30
         targetSdk 34
-        versionCode 5
-        versionName '1.4'
+        versionCode 6
+        versionName '1.5'
     }
     // the key is outside the project: MC_KEYS is a folder with key.properties (file, password, alias). Without it, build the debug version.
     def keys = System.getenv('MC_KEYS')
@@ -17,10 +17,14 @@ android {
         signingConfigs { release { storeFile new File(keys, k.file); storePassword k.password; keyAlias k.alias; keyPassword k.password } }
         buildTypes { release { signingConfig signingConfigs.release } }
     }
+    lint { checkReleaseBuilds false }      // this lint can't read the push library's newer Kotlin
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.11.0'
+    // notifications from the PC reach the app itself (Web Push through the phone's Play services, no Google project needed)
+    implementation 'org.unifiedpush.android:connector:3.3.6'
+    implementation 'org.unifiedpush.android:embedded-fcm-distributor:3.1.0'
     testImplementation 'junit:junit:4.13.2'
 }

@@ -68,6 +68,12 @@ def notify(title, body, targets=None, tag="pc-status", alarm=False):
     return ok
 
 
+def _welcome(sub):
+    """The first message to a phone that turned notifications on. Once the app's own notifications work, the browser's (with the browser's logo) stop."""
+    if notify("Notifications on", "You'll be told whenever your PC turns on.", [sub]) and sub.get("app"):
+        subs[:] = [x for x in subs if x.get("app")]; save_subs()
+
+
 def announce():   # runs every time the container starts, i.e. when your PC is up and Docker is running
     time.sleep(5)
     for _ in range(6):   # the network may not be ready right after boot, so retry
@@ -313,7 +319,7 @@ class H(BaseHTTPRequestHandler):
                 if not self.allowed(): return self.out(401)
                 sub = json.loads(self.body())
                 subs[:] = [x for x in subs if x["endpoint"] != sub["endpoint"]] + [sub]; save_subs()
-                threading.Thread(target=notify, args=("Notifications on", "You'll be told whenever your PC turns on.", [sub]), daemon=True).start()
+                threading.Thread(target=_welcome, args=(sub,), daemon=True).start()
                 self.out()
             elif p == "/api/message":
                 if not self.allowed(): return self.out(401)

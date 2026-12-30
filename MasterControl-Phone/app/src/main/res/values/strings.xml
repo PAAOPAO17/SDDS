@@ -20,6 +20,10 @@
     <string name="sound_channel">PC sound</string>
     <string name="sound_title">PC sound is on this phone</string>
     <string name="sound_stop">Stop</string>
+    <string name="push_status">PC status</string>
+    <string name="push_alarm">PC alarms</string>
+    <string name="push_blocked">Notifications are blocked in your phone\'s settings</string>
+    <string name="push_failed">Couldn\'t turn on notifications. Check your internet connection and try again.</string>
     <string name="short_screen">PC screen</string>
     <string name="short_deck">Deck</string>
     <string name="short_address">Change address</string>
