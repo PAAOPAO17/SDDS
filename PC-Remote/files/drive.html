@@ -47,7 +47,12 @@ body.sel main{padding-bottom:calc(var(--bot) + 100px)}body.sel #home{display:non
 .big{width:100%;max-width:560px;min-height:58px;border-radius:29px;background:var(--text);color:#000;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 20px;text-decoration:none}.big:active{background:#cfcfcb}
 #bar .big,.disk,.cat{transition:transform .16s cubic-bezier(.2,.8,.2,1),background .16s}#bar .big:active,.disk:active,.cat:active{transform:scale(.97)}
 #ov{position:fixed;inset:0;background:#000;z-index:10;display:flex;flex-direction:column;padding-top:var(--top)}#ov header{height:64px}#ovn{flex:1;min-width:0}#ovn h1{font-size:16px}#ovi{display:block;color:var(--muted);font-size:13px}
-#ovb{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;padding-bottom:var(--bot);touch-action:pan-y pinch-zoom;position:relative}#ovp{width:100%;height:100%;display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden}#ovp>*{grid-area:1/1}#ovb>*{grid-area:1/1}#ovp img,#ovp video{max-width:100%;max-height:100%;min-width:0;min-height:0}#ovp img{width:100%;height:100%;object-fit:contain}#ovp audio{width:calc(100% - 32px);max-width:560px}
+#ovb{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;padding-bottom:var(--bot);touch-action:pan-x pan-y;position:relative}#ovb.photo{touch-action:none}#ovp{width:100%;height:100%;display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden}#ovp>*{grid-area:1/1}#ovb>*{grid-area:1/1}#ovp img,#ovp video{max-width:100%;max-height:100%;min-width:0;min-height:0}#ovp img{width:100%;height:100%;object-fit:contain}#ovp audio{width:calc(100% - 32px);max-width:560px}
+.doc{width:100%;height:100%;overflow:auto;overscroll-behavior:contain;padding:4px 12px calc(var(--bot) + 32px);outline:none;max-width:900px;scrollbar-width:none}
+.in{width:100%;transform-origin:0 0}.pg{background:#fff;border-radius:6px;overflow:hidden;margin:0 auto 10px;width:100%;display:grid;place-items:center;content-visibility:auto}#ovp .pg img{display:block;width:100%;height:100%;object-fit:fill}.pg:not(:has(img)){background:var(--s1)}.pg .chip{background:var(--s3)}
+.doc.text pre{margin:0;font:calc(13px*var(--z,1))/calc(20px*var(--z,1)) ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;user-select:text;-webkit-user-select:text;content-visibility:auto}
+.doc .end{color:var(--muted);font-size:14px;margin:12px 0}.zi{display:flex;align-items:center;gap:14px;min-height:52px;padding:6px 0;border-bottom:1px solid var(--s2);content-visibility:auto;contain-intrinsic-size:auto 52px}.zi div{flex:1;min-width:0}.zi b,.zi small{display:block;overflow-wrap:anywhere}.zi b{font-weight:500}.zi small,.zi span{color:var(--muted);font-size:13px}
+#num{position:absolute;left:50%;bottom:calc(var(--bot) + 20px);transform:translateX(-50%);background:#000c;border-radius:18px;padding:7px 14px;font-size:14px;pointer-events:none;z-index:2}
 #wait{position:absolute;left:50%;bottom:calc(var(--bot) + 88px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#000c;border-radius:22px;padding:10px 18px;font-size:14px;width:max-content;max-width:calc(100% - 32px);z-index:2;pointer-events:none}#wait::before{content:"";width:16px;height:16px;border-radius:8px;border:2px solid var(--s3);border-top-color:var(--text);animation:sp .8s linear infinite;flex:none}@keyframes sp{to{transform:rotate(1turn)}}
 #toast{position:fixed;left:50%;bottom:calc(var(--bot) + 92px);transform:translateX(-50%);z-index:50;background:var(--text);color:#000;border-radius:22px;padding:11px 20px;font-weight:500;font-size:15px;width:max-content;max-width:min(calc(100vw - 32px),420px);text-align:center}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
@@ -220,15 +225,16 @@ function save(l) {
 }
 
 // ---- looking at one file
-const zoomed = () => (window.visualViewport?.scale || 1) > 1.05, tile = i => [...document.querySelectorAll(".it")].find(e => e.i === i)?.querySelector(".th"), PLAIN = /\.(jpe?g|png)$/i;
+let Z = 1, X = 0, Y = 0;             // the zoom of a photo. Done here, because the app has none of its own
+const zoomed = () => Z > 1.02 || (window.visualViewport?.scale || 1) > 1.05, tile = i => [...document.querySelectorAll(".it")].find(e => e.i === i)?.querySelector(".th"), PLAIN = /\.(jpe?g|png)$/i;
 const look = i => `${api}look&path=${enc(full(i.n))}&m=${i.t}-${i.s}`;
 function view(i, from) {
   const n = i.n.split("/").pop(), u = api + "file&view=1&path=" + enc(full(i.n)), b = $("ovb"), first = !cur; if (first) history.pushState({view: 1}, ""); cur = i;
-  quiet(); b.textContent = ""; const f = el("div"); f.id = "ovp"; b.append(f); $("ovt").textContent = n; $("ovi").textContent = size(i.s) + " · " + day(i.t);
+  quiet(); Z = 1; X = Y = 0; b.classList.toggle("photo", PHOTO.test(n)); b.textContent = ""; const f = el("div"); f.id = "ovp"; b.append(f); $("ovt").textContent = n; $("ovi").textContent = size(i.s) + " · " + day(i.t);
   const wait = t => { let w = $("wait"); clearTimeout(wait.t); if (!t) return void w?.remove(); if (!w) { w = el("div"); w.id = "wait"; b.append(w); } w.textContent = t; };
   const none = () => { b.textContent = ""; b.append(el("div", "msg", "No preview for this file")); };
   const m = PHOTO.test(n) ? new Image() : VIDEO.test(n) ? el("video") : SOUND.test(n) ? el("audio") : null, mine = () => cur === i, big = i.s > 15e6 ? "Loading. " + size(i.s) + " through the USB cable takes a moment…" : "Loading…";
-  if (!m) none();
+  if (!m) paper(i, f, wait, mine);
   else if (m.tagName === "IMG") {
     m.alt = n; m.decoding = "async"; const s = new Image(); s.alt = ""; s.src = tile(i)?.querySelector("img")?.src || pic(i); s.onerror = () => s.remove(); f.append(s);
     let small = PLAIN.test(n) && i.s > 6e5; m.onerror = () => { if (!mine()) return; if (small) { small = false; m.src = u; } else none(); };
@@ -240,6 +246,48 @@ function view(i, from) {
   if (first) { move($("ov"), [{backgroundColor: "#0000"}, {backgroundColor: "#000"}], 200); move($("ov").firstElementChild, [{opacity: 0}, {opacity: 1}], 200); move(f, [{transform: spot(tile(i)), opacity: .3}, {transform: "none", opacity: 1}], 260); }
   else if (from) move(f, [{transform: `translateX(${from}px)`}, {transform: "none"}], 240);
 }
+// ---- documents, text and zip files: the PC opens them (PhoneDeck's viewer.py) and sends page pictures, text or a list of names
+const CANT = {password: ["This file has a password", "Download it and open it with the password."], unsupported: ["No preview for this kind of file", "Download it to open it in another app."], damaged: ["This file can't be opened", "It may be damaged or not finished."], big: ["This file is too big to look inside", "Download it to open it."], office: ["Your PC can't open Office files yet", "It needs LibreOffice for that."]};
+async function paper(i, f, wait, mine) {
+  const at = `path=${enc(full(i.n))}&m=${i.t}-${i.s}`, url = k => `/api/x/viewer?${k}&${at}`; let j; wait.w = setTimeout(() => mine() && wait("Opening…"), 250);
+  for (let k = 0; k < 15; k++) {
+    try { const r = await fetch(url("act=info")); if (!mine()) return; if (r.status === 401) return void location.replace("/"); j = await r.json(); } catch { j = {error: "pc"}; }
+    if (!mine()) return; if (j.state !== "making") break; wait(j.step || "Opening…"); await new Promise(o => setTimeout(o, 400)); if (!mine()) return;
+  }
+  clearTimeout(wait.w); wait(); f.textContent = "";
+  if (!["pages", "text", "zip"].includes(j.kind)) {
+    const w = CANT[j.error] || WHY[j.error] || (j.state === "making" ? WHY.slow : ["Your PC couldn't open this file", "Check that PhoneDeck is running, or download the file."]), x = el("div", "msg"), again = !["password", "unsupported", "damaged", "big", "office"].includes(j.error), b = el("button", "chip", again ? "Try again" : "Download");
+    b.onclick = () => again ? view(i) : save([i]); x.append(el("b", "", w[0]), el("span", "", w[1]), b); return void f.append(x);
+  }
+  const box = el("div", "doc " + j.kind); box.tabIndex = 0; const inner = el("div", "in"); box.append(inner); f.append(box); if (j.kind !== "zip") pinch(box, inner, j.kind === "text", () => f.sharpen?.()); move(box, [{opacity: 0}, {opacity: 1}], 180);
+  if (j.kind === "text") {
+    // in pieces, so that a long file scrolls smoothly
+    const l = (j.text || "").split("\n"); for (let k = 0; k < l.length; k += 80) { const p = el("pre", "", l.slice(k, k + 80).join("\n") || " "); p.style.containIntrinsicSize = `auto calc(${Math.min(80, l.length - k) * 20}px * var(--z, 1))`; inner.append(p); }
+    if (!j.text) inner.append(el("p", "end", "This file is empty.")); else if (j.cut) inner.append(el("p", "end", "This is only the first part. Download the file to see the rest."));
+  } else if (j.kind === "zip") {
+    inner.append(el("p", "end", `${many(j.count)}, ${size(j.size)} unpacked`)); const u = document.createDocumentFragment();
+    for (const x of j.items) { const e = el("div", "zi"), k = x.n.lastIndexOf("/") + 1, d = el("div"); d.append(el("b", "", x.n.slice(k) || x.n)); if (k && x.n.slice(k)) d.append(el("small", "", x.n.slice(0, k - 1))); e.append(d, el("span", "", x.n.endsWith("/") ? "" : size(x.s))); u.append(e); }
+    inner.append(u); if (j.count > j.items.length) inner.append(el("p", "end", `The first ${j.items.length} of ${j.count}.`));
+  } else {
+    const wide = Math.min(1600, Math.max(600, Math.round(Math.min(innerWidth, 900) * (devicePixelRatio || 1) / 100) * 100)), num = el("div", "", "1 / " + j.pages); num.id = "num"; num.hidden = j.pages < 2; f.parentNode.append(num);
+    const get = (p, w) => { const m = new Image(); m.alt = "Page " + p.n; m.decoding = "async"; m.onload = () => m.decode().catch(() => {}).then(() => { if (!mine()) return; p.replaceChildren(m); p.w = w; }); m.onerror = () => { if (!mine()) return; if (p.w) return; p.got = 0; const b = el("button", "chip", "Load page " + p.n); b.onclick = () => { b.remove(); p.got = w; get(p, w); }; p.replaceChildren(b); }; m.src = url(`act=page&n=${p.n}&w=${w}`); };
+    const near = new IntersectionObserver(l => l.forEach(x => { const p = x.target; if (x.isIntersecting && !p.got) { p.got = wide; get(p, wide); } }), {root: box, rootMargin: "100% 0px"}), here = new Set();
+    const count = new IntersectionObserver(l => { l.forEach(x => x.isIntersecting ? here.add(x.target) : here.delete(x.target)); if (here.size) num.textContent = Math.min(...[...here].map(p => p.n)) + " / " + j.pages; }, {root: box, rootMargin: "-45% 0px -45% 0px"});
+    for (let n = 1; n <= j.pages; n++) { const p = el("div", "pg"); p.n = n; p.style.aspectRatio = "1 / " + (j.ratios[n - 1] || 1.4); inner.append(p); near.observe(p); count.observe(p); }
+    f.sharpen = () => { for (const p of inner.children) { const r = p.getBoundingClientRect(); if (p.w && p.got < 2400 && r.bottom > 0 && r.top < innerHeight) { p.got = 2400; get(p, 2400); } } };      // zoomed in: sharper letters
+  }
+}
+// two fingers on a document: it follows them as a picture, and is laid out at the new size when they let go
+function pinch(box, inner, text, done) {
+  let z = 1, g = null; const mid = e => [(e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2], gap = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  box.addEventListener("touchstart", e => { if (e.touches.length !== 2) return; const r = inner.getBoundingClientRect(), m = mid(e); g = {d: gap(e), m, x: m[0] - r.left, y: m[1] - r.top, k: 1, to: m}; }, {passive: true});
+  box.addEventListener("touchmove", e => { if (!g || e.touches.length !== 2) return; e.preventDefault(); g.k = Math.min((text ? 2.5 : 5) / z, Math.max((text ? .7 : 1) / z, gap(e) / g.d)); g.to = mid(e); inner.style.transform = `translate(${g.to[0] - g.m[0] + g.x * (1 - g.k)}px,${g.to[1] - g.m[1] + g.y * (1 - g.k)}px) scale(${g.k})`; }, {passive: false});
+  const off = e => {
+    if (!g || e.touches.length > 1) return; const {k, x, y, to} = g, h = inner.scrollHeight; g = null; z *= k; if (Math.abs(z - 1) < .04) z = 1; inner.style.transform = ""; text ? inner.style.setProperty("--z", z) : inner.style.width = z * 100 + "%";
+    const b = box.getBoundingClientRect(), r = inner.scrollHeight / h; box.scrollLeft = x * k + 12 - (to[0] - b.left); box.scrollTop = y * r + 4 - (to[1] - b.top); if (z > 1.3) done();
+  };
+  box.addEventListener("touchend", off); box.addEventListener("touchcancel", off);
+}
 // where the small picture is on the page, as a movement of the big one
 function spot(t) { const r = t?.getBoundingClientRect(), b = $("ovb").getBoundingClientRect(); if (!r || !r.width || r.bottom < 0 || r.top > innerHeight) return "scale(.94)"; return `translate(${r.left + r.width / 2 - b.left - b.width / 2}px,${r.top + r.height / 2 - b.top - b.height / 2}px) scale(${Math.max(.08, r.width / b.width)})`; }
 let ahead1; function next(i) { const l = shown.filter(isPic), x = l[l.indexOf(i) + way]; if (x && PLAIN.test(x.n) && x.s > 6e5) { ahead1 = new Image(); ahead1.decoding = "async"; ahead1.src = look(x); } }         // the one that is likely next
@@ -250,7 +298,25 @@ let sx = null, sy, dx = 0, st = 0; $("ovb").addEventListener("touchstart", e => 
 $("ovb").addEventListener("touchmove", e => { if (sx === null || !$("ovp")) return; if (e.touches.length > 1) { sx = null; $("ovp").style.transform = ""; return; } const x = e.touches[0].clientX - sx; if (!dx && Math.abs(x) < 8) return; if (!dx && Math.abs(e.touches[0].clientY - sy) > Math.abs(x)) return void (sx = null); dx = x; $("ovp").style.transform = `translateX(${near(x < 0 ? 1 : -1) ? x : x / 4}px)`; }, {passive: true});
 const letGo = e => { if (sx === null || !cur) return; sx = null; const f = $("ovp"), x = dx, fast = Math.abs(x) / Math.max(1, e.timeStamp - st) > .4; if (!f || !x) return; if (e.type === "touchend" && (Math.abs(x) > innerWidth * .28 || fast && Math.abs(x) > 24) && step(x < 0 ? 1 : -1, x)) return; f.style.transform = ""; move(f, [{transform: `translateX(${near(x < 0 ? 1 : -1) ? x : x / 4}px)`}, {transform: "none"}], 220); };
 $("ovb").addEventListener("touchend", letGo); $("ovb").addEventListener("touchcancel", letGo);
-window.visualViewport?.addEventListener("resize", () => { if (cur && zoomed()) $("ovp")?.sharpen?.(); });
+// two fingers or a double tap on a photo
+{
+  const B = $("ovb"), is = () => cur && B.classList.contains("photo") && $("ovp"); let g = null, one = null, tap = 0, tx = 0, ty = 0, still = false;
+  const put = ms => { const f = $("ovp"), w = f.clientWidth, h = f.clientHeight, mx = w * (Z - 1) / 2, my = h * (Z - 1) / 2; X = Math.min(mx, Math.max(-mx, X)); Y = Math.min(my, Math.max(-my, Y)); const to = Z === 1 ? "none" : `translate(${X}px,${Y}px) scale(${Z})`; if (ms) move(f, [{transform: getComputedStyle(f).transform}, {transform: to}], ms); f.style.transform = to === "none" ? "" : to; if (Z > 1.3) f.sharpen?.(); };
+  const at = (x, y) => { const b = B.getBoundingClientRect(), f = $("ovp"); return [x - b.left - f.clientWidth / 2, y - b.top - f.clientHeight / 2]; }, two = e => { const [a, b] = e.touches; return {d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), p: at((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2)}; };
+  B.addEventListener("touchstart", e => {
+    if (!is()) return; const t = e.touches[0];
+    if (e.touches.length === 2) { still = false; one = null; const n = two(e); g = {d: n.d, z: Z, u: [(n.p[0] - X) / Z, (n.p[1] - Y) / Z]}; } else if (e.touches.length === 1) { still = true; tx = t.clientX; ty = t.clientY; one = Z > 1 ? [tx - X, ty - Y] : null; }
+  }, {passive: true});
+  B.addEventListener("touchmove", e => {
+    if (!is()) return; const t = e.touches[0]; if (Math.hypot(t.clientX - tx, t.clientY - ty) > 10) still = false;
+    if (g && e.touches.length === 2) { e.preventDefault(); const n = two(e); Z = Math.min(8, Math.max(1, g.z * n.d / g.d)); X = n.p[0] - g.u[0] * Z; Y = n.p[1] - g.u[1] * Z; put(); } else if (one && e.touches.length === 1) { e.preventDefault(); X = t.clientX - one[0]; Y = t.clientY - one[1]; put(); }
+  }, {passive: false});
+  B.addEventListener("touchend", e => {
+    if (!is()) return; if (g && e.touches.length < 2) { g = null; if (Z < 1.05) { Z = 1; X = Y = 0; put(); } one = e.touches.length && Z > 1 ? [e.touches[0].clientX - X, e.touches[0].clientY - Y] : null; tap = 0; return; }
+    if (!still || e.touches.length) return void (tap = 0); const n = performance.now(); if (n - tap > 320) return void (tap = n); tap = 0;
+    if (Z > 1) { Z = 1; X = Y = 0; } else { const p = at(tx, ty); Z = 2.5; X = -p[0] * 1.5; Y = -p[1] * 1.5; } put(200);
+  });
+}
 function shut() {
   const i = cur, f = $("ovp"), o = $("ov"); cur = null; quiet(); ahead1 = null; const end = () => { if (cur) return; o.hidden = true; $("ovb").textContent = ""; o.style.pointerEvents = ""; };
   if (!f || zoomed()) return end(); $("wait")?.remove(); o.style.pointerEvents = "none";
