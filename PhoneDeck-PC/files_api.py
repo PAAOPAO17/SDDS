@@ -1,5 +1,5 @@
 """File vault living on the PHONE's storage (via adb): browse, view, organize, tag, convert."""
-import hashlib, io, json, mimetypes, os, re, posixpath, shlex, shutil, socket, subprocess, tempfile, threading, time, urllib.parse
+import hashlib, io, json, mimetypes, os, re, posixpath, shlex, shutil, socket, struct, subprocess, tempfile, threading, time, urllib.parse
 from pathlib import Path
 
 from paths import ROOT, DATA
@@ -27,12 +27,12 @@ def adb(*a, timeout=300):
 
 def sh(cmd): return adb("shell", cmd)
 
-def phone(cmd, timeout=300):
+def phone(cmd, timeout=300, ask=""):
     """Runs a command on the phone and returns the open connection its output arrives on. Talks to the adb server directly: starting adb.exe for each question took most of the time."""
     s = socket.create_connection(("127.0.0.1", int(os.environ.get("ANDROID_ADB_SERVER_PORT", 5037))), 3)
     try:
         s.settimeout(timeout); dev = os.environ.get("ANDROID_SERIAL")
-        for ask in ("host:transport:" + dev if dev else "host:transport-any", "exec:{ " + cmd + "\n} 2>/dev/null"):
+        for ask in ("host:transport:" + dev if dev else "host:transport-any", ask or "exec:{ " + cmd + "\n} 2>/dev/null"):
             b = ask.encode(); s.sendall(b"%04x" % len(b) + b); r = b""
             while len(r) < 4:
                 x = s.recv(4 - len(r))
@@ -41,6 +41,19 @@ def phone(cmd, timeout=300):
             if r != b"OKAY": raise OSError("adb did not take the command")
         return s
     except Exception: s.close(); raise
+
+def fetch(path):
+    """One file as bytes, over adb's own file transfer: for a big photo about three times as fast as reading what cat prints."""
+    try:
+        with phone("", ask="sync:") as s, s.makefile("rb") as f:
+            b = path.encode(); s.sendall(b"RECV" + struct.pack("<I", len(b)) + b); out = []
+            while True:
+                k = f.read(8); n = struct.unpack("<I", k[4:])[0] if len(k) == 8 else 0
+                if k[:4] == b"DONE": return b"".join(out)
+                if k[:4] != b"DATA": raise OSError("no such file, or the cable came out")
+                x = f.read(n); out.append(x)
+                if len(x) < n: raise OSError("the cable came out")
+    except OSError: return read_phone(f"cat {q(path)}")
 
 def read_phone(cmd):
     """The whole output, as bytes. When the direct way does not work (adb server not started yet), adb.exe does it, and starts the server."""
@@ -171,7 +184,11 @@ def dupes(rel=""):
 
 def raw(h, rel, keep=False):
     """The file itself. A video or a song may ask for a part of it, so it starts at once and you can jump in it."""
-    p, _ = full(rel); m = re.fullmatch(r"bytes=(\d+)-(\d*)", h.headers.get("Range") or "")
+    p, _ = full(rel)
+    if cat(p) == "Photos" and not h.headers.get("Range"):
+        b = fetch(p)
+        return h.send(b, mimetypes.guess_type(p)[0] or "application/octet-stream", cache="private, max-age=86400" if keep else "no-store") if b else h.send('{"error":"not found"}', code=404)
+    m = re.fullmatch(r"bytes=(\d+)-(\d*)", h.headers.get("Range") or "")
     a = int(m[1]) if m else 0; n = int(m[2]) - a + 1 if m and m[2] else 0
     if n < 0: m, a, n = None, 0, 0
     cut = (f"tail -c +{a + 1} {q(p)}" if a else f"cat {q(p)}") + (f" | head -c {n}" if n else "")
@@ -212,7 +229,7 @@ def thumb(h, rel, m):
         from PIL import Image, ImageOps
         with _THUMBS:
             if not f.exists():
-                im = Image.open(io.BytesIO(read_phone(f"cat {q(p)}"))); im.draft("RGB", (360, 360))      # a JPEG is unpacked at a fraction of its size
+                im = Image.open(io.BytesIO(fetch(p))); im.draft("RGB", (360, 360))      # a JPEG is unpacked at a fraction of its size
                 im = ImageOps.exif_transpose(im); im.thumbnail((360, 360))
                 part = f.with_suffix(f".{threading.get_ident()}.part"); im.convert("RGB").save(part, "JPEG", quality=80); os.replace(part, f)
     h.send(f.read_bytes(), "image/jpeg", cache="private, max-age=31536000, immutable" if m else "no-store")      # m changes when the picture does
