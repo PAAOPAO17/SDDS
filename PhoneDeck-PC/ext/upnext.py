@@ -31,7 +31,8 @@ def _art(b, i):
 
 def _song(x):
     if not isinstance(x, dict) or not ID.fullmatch(str(x.get("id"))): return None
-    return {"id": x["id"], "t": str(x.get("t") or "")[:200], "a": str(x.get("a") or "")[:200], "i": x["i"] if good_url(str(x.get("i") or "")) else ""}
+    u = str(x.get("i") or "")
+    return {"id": x["id"], "t": str(x.get("t") or "")[:200], "a": str(x.get("a") or "")[:200], "i": re.sub(r"=w\d+-h\d+", "=w544-h544", u) if good_url(u) else ""}      # the list only has small covers; the same address gives a sharp one
 
 def key(title, artist):      # the same key music_api gives the song that is playing
     import music_api as M
@@ -45,10 +46,11 @@ def handle(h, method):
             return h.send('{"error":"not allowed"}', code=403)
         d = json.loads(h.rfile.read(n))
         P, N = _song(d.get("prev")), [s for s in map(_song, (d.get("next") or [])[:2]) if s]
-        S = [s for s in [P, *N] if s and s["i"]]
+        C = _song(d.get("cur")); S = [s for s in [C, P, *N] if s and s["i"]]; now = key(str(d.get("t") or ""), str(d.get("a") or ""))
+        b["keys"] = {**{key(s["t"], s["a"]): s["id"] for s in reversed(S)}, **({now: C["id"]} if C and C["i"] else {})}      # which cover belongs to which song: music_api shows it for the song that is playing
         b["url"] = {**dict(list(b["url"].items())[-20:]), **{s["id"]: s["i"] for s in S}}
         out = lambda s: s and {"id": s["id"], "t": s["t"], "a": s["a"], "img": bool(s["i"])}
-        b["d"] = {"key": key(str(d.get("t") or ""), str(d.get("a") or "")), "prev": out(P), "next": [out(s) for s in N]}; b["at"] = time.time()
+        b["d"] = {"key": now, "prev": out(P), "next": [out(s) for s in N]}; b["at"] = time.time()
         threading.Thread(target=lambda: [_art(b, s["id"]) for s in S], daemon=True).start()      # ready before the phone asks
         return h.send('{"ok":true}')
     q = urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query)
