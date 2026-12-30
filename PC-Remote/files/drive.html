@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#000000">
+<title>Phone files</title>
+<script>(() => { const p = decodeURIComponent(location.hash.slice(1)), u = "/api/x/drive?act=" + (p[0] === "!" ? "media&kind=" + p.slice(1) : "list&path=" + encodeURIComponent(p)) + "&was=1"; window.early = {u, r: fetch(u)}; early.r.catch(() => {}); })();</script>
+<style>
+:root{--bg:#000;--s1:#141414;--s2:#1f1f1f;--s3:#333;--text:#f4f4f2;--muted:#9b9b97;--red:#ff4b4b;--r:22px;--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.2s}html{background:#000}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--text);font:400 16px/1.4 system-ui,-apple-system,Roboto,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:none}
+button,input,select{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--text);outline-offset:-2px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#app{height:100%;display:flex;flex-direction:column;padding-top:var(--top);max-width:900px;margin:0 auto}
+header{display:flex;align-items:center;gap:4px;height:56px;padding:0 8px;flex:none}
+.ib{width:48px;height:48px;border-radius:24px;display:grid;place-items:center;flex:none}.ib:active{background:var(--s2)}
+h1{font-size:18px;font-weight:600;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#find{padding:0 16px 10px;flex:none}
+#q{width:100%;height:48px;border:1px solid transparent;border-radius:24px;background:var(--s1);padding:0 20px;outline:none;user-select:text;-webkit-user-select:text}#q:focus{border-color:var(--text)}::placeholder{color:var(--muted)}
+#q::-webkit-search-cancel-button{filter:invert(1)}
+#home{padding:0 8px}
+.disks{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.disk{background:var(--s1);border-radius:var(--r);padding:16px;text-align:left;min-width:0}.disk:active{background:var(--s2)}.disk b,.disk small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.disk b{font-weight:600}.disk small{color:var(--muted);font-size:13px}.disk i{display:block;height:4px;border-radius:2px;background:var(--s3);margin-top:12px;overflow:hidden}.disk i::after{content:"";display:block;height:100%;width:var(--u);background:var(--text)}.disk.full i::after{background:var(--red)}
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.cat{height:84px;background:var(--s1);border-radius:var(--r);display:grid;place-content:center;justify-items:center;gap:7px;font-size:14px;font-weight:500}.cat:active{background:var(--s2)}
+.chip{height:44px;padding:0 18px;border-radius:22px;background:var(--s1);white-space:nowrap;font-size:14px;font-weight:500}.chip:active{background:var(--s3)}
+#sub{display:flex;align-items:center;justify-content:space-between;padding:0 0 2px 8px;color:var(--muted);font-size:14px;min-height:48px}
+#info{flex:1}#tidy{color:var(--text);padding:12px 10px;text-decoration:none}#sub select{background:none;border:0;height:44px;padding:0 6px;color:var(--muted)}option{background:#141414;color:var(--text)}
+main{flex:1;min-height:0;overflow-y:auto;padding:0 8px calc(var(--bot) + 24px);scrollbar-width:none;overscroll-behavior:contain}
+body.sel main{padding-bottom:calc(var(--bot) + 100px)}body.sel #home{display:none}
+.it{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:6px 0 6px 8px;border-radius:18px;text-align:left;position:relative;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 72px;transition:background .15s}
+.it:active{background:var(--s1)}.it[aria-selected=true]{background:var(--s2)}.it>.ib{color:var(--muted)}
+.th{width:60px;height:60px;border-radius:14px;background:var(--s1);display:grid;place-items:center;overflow:hidden;flex:none;position:relative;color:var(--muted)}.th>*{grid-area:1/1}
+.th.f{color:var(--text)}.th small{font-size:10px;font-weight:600;letter-spacing:.04em;align-self:end;margin-bottom:7px}.th small+svg,.th svg:has(+small){width:22px;height:22px;margin-bottom:12px}
+.th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:in .16s}@keyframes in{from{opacity:0}}
+.th.v::after{content:"";position:absolute;right:5px;bottom:5px;width:20px;height:20px;border-radius:10px;background:#000b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M8 6.2v7.6l6-3.8z' fill='white'/%3E%3C/svg%3E")}
+.ck{display:none!important;position:absolute;z-index:2;inset:0;margin:auto}[aria-selected=true] .ck{display:block!important;color:#000}[aria-selected=true] .th{background:var(--red)}[aria-selected=true] .th>:not(.ck){visibility:hidden}[aria-selected=true] .th::after{display:none}
+.nm{flex:1;min-width:0}.nm b,.nm small{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.nm b{font-weight:500;line-height:1.28;-webkit-line-clamp:2}.nm small{color:var(--muted);font-size:13px;-webkit-line-clamp:1}
+#list.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:3px}
+.g .it{contain-intrinsic-size:auto 130px;transition:none;display:block;padding:0;min-height:0;border-radius:10px;background:none}.g .th{width:100%;height:auto;aspect-ratio:1;border-radius:10px}.g .nm{padding:6px 4px 10px}.g .nm b{font-size:13px}.g .nm small,.g .it>.ib,.g .it.pic .nm{display:none}.g .th small{margin-bottom:26%}
+.g .it[aria-selected=true] .th>img{visibility:visible;opacity:.5}.g .it[aria-selected=true] .th{background:#000;box-shadow:0 0 0 3px var(--red) inset}.g .it .ck{inset:8px 8px auto auto;width:26px;height:26px;border-radius:13px;background:var(--red);padding:3px}.g h2{grid-column:1/-1;font-size:15px;font-weight:600;margin:0;padding:18px 8px 8px}.g h2:first-child{padding-top:4px}
+.msg{display:grid;gap:14px;justify-items:center;text-align:center;color:var(--muted);max-width:300px;margin:18vh auto 0}.msg b{color:var(--text)}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(var(--bot) + 16px);background:linear-gradient(transparent,#000 24%);display:flex;justify-content:center;z-index:5}
+.big{width:100%;max-width:560px;min-height:58px;border-radius:29px;background:var(--text);color:#000;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 20px;text-decoration:none}.big:active{background:#cfcfcb}
+#bar .big,.disk,.cat{transition:transform .16s cubic-bezier(.2,.8,.2,1),background .16s}#bar .big:active,.disk:active,.cat:active{transform:scale(.97)}
+#ov{position:fixed;inset:0;background:#000;z-index:10;display:flex;flex-direction:column;padding-top:var(--top)}#ov header{height:64px}#ovn{flex:1;min-width:0}#ovn h1{font-size:16px}#ovi{display:block;color:var(--muted);font-size:13px}
+#ovb{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;padding-bottom:var(--bot);touch-action:pan-x pan-y;position:relative}#ovb.photo{touch-action:none}#ovp{width:100%;height:100%;display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden}#ovp>*{grid-area:1/1}#ovb>*{grid-area:1/1}#ovp img,#ovp video{max-width:100%;max-height:100%;min-width:0;min-height:0}#ovp img{width:100%;height:100%;object-fit:contain}#ovp audio{width:calc(100% - 32px);max-width:560px}
+.doc{width:100%;height:100%;overflow:auto;overscroll-behavior:contain;padding:4px 12px calc(var(--bot) + 32px);outline:none;max-width:900px;scrollbar-width:none}
+.in{width:100%;transform-origin:0 0}.pg{background:#fff;border-radius:6px;overflow:hidden;margin:0 auto 10px;width:100%;display:grid;place-items:center;content-visibility:auto}#ovp .pg img{display:block;width:100%;height:100%;object-fit:fill}.pg:not(:has(img)){background:var(--s1)}.pg .chip{background:var(--s3)}
+.doc.text pre{margin:0;font:calc(13px*var(--z,1))/calc(20px*var(--z,1)) ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;user-select:text;-webkit-user-select:text;content-visibility:auto}
+.doc .end{color:var(--muted);font-size:14px;margin:12px 0}.zi{display:flex;align-items:center;gap:14px;min-height:52px;padding:6px 0;border-bottom:1px solid var(--s2);content-visibility:auto;contain-intrinsic-size:auto 52px}.zi div{flex:1;min-width:0}.zi b,.zi small{display:block;overflow-wrap:anywhere}.zi b{font-weight:500}.zi small,.zi span{color:var(--muted);font-size:13px}
+#num{position:absolute;left:50%;bottom:calc(var(--bot) + 20px);transform:translateX(-50%);background:#000c;border-radius:18px;padding:7px 14px;font-size:14px;pointer-events:none;z-index:2}
+#wait{position:absolute;left:50%;bottom:calc(var(--bot) + 88px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#000c;border-radius:22px;padding:10px 18px;font-size:14px;width:max-content;max-width:calc(100% - 32px);z-index:2;pointer-events:none}#wait::before{content:"";width:16px;height:16px;border-radius:8px;border:2px solid var(--s3);border-top-color:var(--text);animation:sp .8s linear infinite;flex:none}@keyframes sp{to{transform:rotate(1turn)}}
+#add{position:fixed;right:16px;bottom:calc(var(--bot) + 20px);z-index:4;height:58px;padding:0 24px 0 18px;border-radius:29px;background:var(--text);color:#000;font-weight:600;display:flex;align-items:center;gap:10px;box-shadow:0 6px 24px #000a;transition:transform .16s cubic-bezier(.2,.8,.2,1)}#add:active{transform:scale(.96)}@media (min-width:932px){#add{right:calc(50vw - 434px)}}
+main{padding-bottom:calc(var(--bot) + 96px)}
+#up{position:fixed;left:8px;right:8px;bottom:calc(var(--bot) + 8px);z-index:6;max-width:560px;margin:0 auto;background:var(--s2);border-radius:var(--r);padding:6px 4px 16px 18px;box-shadow:0 6px 24px #000a}
+#up>div{display:flex;align-items:center;gap:4px;min-height:56px}#up p{flex:1;min-width:0;margin:0}#up b,#up small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#up b{font-weight:600}#up small{color:var(--muted);font-size:13px}#up.bad small{white-space:normal;color:var(--text)}#up .chip{background:var(--s3)}
+#up i{display:block;height:4px;border-radius:2px;background:var(--s3);margin:4px 14px 0 0;overflow:hidden}#up i::after{content:"";display:block;height:100%;background:var(--text);transform-origin:0 0;transform:scaleX(var(--p,0));transition:transform .25s linear}
+body.up main{padding-bottom:calc(var(--bot) + 120px)}body.up #toast{bottom:calc(var(--bot) + 112px)}body.drop::after{content:"Drop to upload here";position:fixed;inset:8px;z-index:60;display:grid;place-items:center;border:2px dashed var(--text);border-radius:var(--r);background:#000c;font-weight:600;pointer-events:none}
+#toast{position:fixed;left:50%;bottom:calc(var(--bot) + 92px);transform:translateX(-50%);z-index:50;background:var(--text);color:#000;border-radius:22px;padding:11px 20px;font-weight:500;font-size:15px;width:max-content;max-width:min(calc(100vw - 32px),420px);text-align:center}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><button class="ib" id="back" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button><h1 id="title">Phone files</h1><button class="ib" id="all" aria-label="Select everything" hidden><svg class="i"><use href="#i-all"/></svg></button><button class="ib" id="look" aria-label="Show as a grid"><svg class="i"><use id="looki" href="#i-grid"/></svg></button></header>
+  <div id="find"><input id="q" type="search" placeholder="Search this phone" aria-label="Search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>
+  <main><div id="home" hidden><div class="disks" id="disks"></div><div class="cats" id="cats"></div></div>
+    <div id="sub"><span id="info" role="status"></span><a id="tidy" href="/files?old" hidden>Tidy up</a><select id="sort" aria-label="Sort by"><option value="new">Newest</option><option value="name">Name</option><option value="big">Largest</option></select></div>
+    <div id="list" role="listbox" aria-multiselectable="true" aria-label="Files"></div><div id="more"></div><div class="msg" id="msg" hidden></div></main>
+</div>
+<div id="bar" hidden><button class="big" id="get"><svg class="i"><use href="#i-down"/></svg><span id="gett"></span></button></div>
+<button id="add" hidden><svg class="i"><use href="#i-up"/></svg>Upload</button><input type="file" id="files" multiple hidden>
+<div id="up" role="status" hidden><div><p><b id="upt"></b><small id="ups"></small></p><button class="chip" id="upa" hidden>Try again</button><button class="ib" id="upx" aria-label="Stop the upload"><svg class="i"><use href="#i-x"/></svg></button></div><i></i></div>
+<div id="ov" role="dialog" aria-label="Preview" hidden><header><button class="ib" id="ovx" aria-label="Close"><svg class="i"><use href="#i-back"/></svg></button><div id="ovn"><h1 id="ovt"></h1><span id="ovi"></span></div><button class="ib" id="ovg" aria-label="Download"><svg class="i"><use href="#i-down"/></svg></button></header><div id="ovb"></div></div>
+<div id="toast" role="status" hidden></div>
+<svg hidden><defs>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15V4M7 8.500l5-5 5 5M5 20h14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-all" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.8-5"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4.5l2 2.5H19A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z"/></symbol>
+<symbol id="i-photo" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.8" r="1.6"/><path d="M4 17l4.5-4 3.5 3 3.5-4 5 5"/></symbol>
+<symbol id="i-video" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M10.2 9v6l5-3z"/></symbol>
+<symbol id="i-shot" viewBox="0 0 24 24"><path d="M4 8.500V6a2 2 0 0 1 2-2h2.500M15.5 4H18a2 2 0 0 1 2 2v2.500M20 15.500V18a2 2 0 0 1-2 2h-2.500M8.5 20H6a2 2 0 0 1-2-2v-2.5"/></symbol>
+<symbol id="i-song" viewBox="0 0 24 24"><path d="M9 17.500V6l10.5-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17" cy="15.5" r="2.5"/></symbol>
+<symbol id="i-deck" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7.5 9.500h.01M12 9.500h.01M16.5 9.500h.01M7.5 14.500h.01M12 14.500h.01M16.5 14.500h.01"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 20.500V3.500h8l4.5 4.500v12.500zM14 3.500V8h4.5"/></symbol>
+<symbol id="i-ok" viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></symbol>
+</defs></svg>
+<script>
+const $ = id => document.getElementById(id), enc = encodeURIComponent, api = "/api/x/drive?act=";
+const store = {get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }};
+const PHOTO = /\.(jpe?g|png|gif|webp|bmp)$/i, VIDEO = /\.(mp4|webm|m4v|mov|3gp)$/i, SOUND = /\.(mp3|m4a|wav|ogg|opus|flac|aac)$/i;
+const CATS = [["Photos", "!photo", "photo"], ["Videos", "!video", "video"], ["Screenshots", "Pictures/Screenshots", "shot"], ["Downloads", "Download", "down"], ["Music", "Music", "song"], ["Deck files", "PhoneDeck", "deck"]];
+let path = "", items = [], shown = [], sel = new Set(), finding = "", turn = 0, cur = null, grid = false, pics = false, drawn = "", at = 0;
+$("sort").value = store.get("driveSort2", "new");
+
+const NAME = () => (store.get("phone", "") || "Phone") + " files";
+const all = () => path[0] === "!", TITLE = {"!photo": "Photos", "!video": "Videos", "@sd": "SD card", PhoneDeck: "Deck files"};
+const full = n => (path && !all() ? path + "/" : "") + n, title = () => path ? TITLE[path] || path.split("/").pop() : NAME();
+const size = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(b < 1e7 ? 1 : 0) + " MB" : b ? Math.max(1, Math.round(b / 1e3)) + " KB" : "0 KB";
+const dayF = new Intl.DateTimeFormat(undefined, {day: "numeric", month: "short", year: "numeric"}), monthF = new Intl.DateTimeFormat(undefined, {month: "long", year: "numeric"}), day = t => dayF.format(t * 1000);
+const calm = matchMedia("(prefers-reduced-motion:reduce)"), EASE = "cubic-bezier(.2,.8,.2,1)", move = (e, k, ms, more) => e.animate(k, {duration: calm.matches ? 1 : ms, easing: EASE, ...more});
+const many = n => n === 1 ? "1 item" : n + " items";
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+const icons = {}, icon = n => (icons[n] ||= makeIcon(n)).cloneNode(true);
+const makeIcon = n => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), u = document.createElementNS("http://www.w3.org/2000/svg", "use"); s.setAttribute("class", "i"); u.setAttribute("href", "#i-" + n); s.append(u); return s; };
+function toast(t) { const e = $("toast"); e.textContent = t; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => e.hidden = true, 3500); }
+const seen = new Map(); try { const t = JSON.parse(sessionStorage.getItem("driveSeen") || "[]"); for (const [k, v] of t) seen.set(k, v); } catch {}       // a folder opened before shows at once, and is checked again
+const WHY = {unplugged: ["The phone isn't connected", "Plug it into your PC with its USB cable and keep it switched on."], unauthorized: ["The phone is asking for permission", "Unlock it and tap Allow USB debugging."], missing: ["This isn't here anymore", "It was moved or deleted."], slow: ["The phone is slow to answer", "Try again in a moment."]};
+function message(a, b, again) { $("list").textContent = ""; const m = $("msg"); m.textContent = ""; m.append(el("b", "", a)); if (b) m.append(el("span", "", b)); if (again) { const r = el("button", "chip", "Try again"); r.onclick = () => load(); m.append(r); } m.hidden = false; }
+
+const FAIL = {error: "pc"}, soonGot = new Map();
+const link = p => p[0] === "!" ? "media&kind=" + p.slice(1) : "list&path=" + enc(p);
+async function ask(u) { if (window.early && early.u === api + u) { const r = early.r; early = null; return r; } return fetch(api + u); }
+const read = async u => { try { const r = await ask(u); if (r.status === 401) { location.replace("/"); return null; } return await r.json(); } catch { return FAIL; } };
+function ahead(p) { if (!seen.has(p + "|") && !soonGot.has(p)) { soonGot.set(p, read(link(p) + "&was=1")); setTimeout(() => soonGot.delete(p), 4000); } }        // the finger is on it already
+function remember() { clearTimeout(remember.t); remember.t = setTimeout(() => { try { sessionStorage.setItem("driveSeen", JSON.stringify([...seen].filter(([k, v]) => k.endsWith("|") && !v.part && v.items.length < 400).slice(-12))); } catch {} }, 400); }
+let depth = 0, enter = 0;
+async function load() {
+  const me = ++turn, p = decodeURIComponent(location.hash.slice(1)), same = p === path && !finding && items.length, key = p + "|" + finding, d = p ? p.split("/").length : 0;
+  if (p !== path || drawn === "") { enter = p === path ? 0 : d >= depth ? 1 : -1; depth = d; }
+  path = p; stop(); $("title").textContent = title(); $("q").placeholder = path && !all() ? "Search in this folder" : "Search everything"; $("home").hidden = !!path || !!finding; $("tidy").hidden = path !== "PhoneDeck" || !!finding;
+  let old = seen.get(key), j; if (!same) { document.querySelector("main").scrollTop = 0; if (old) show(old); else { items = shown = []; drawn = ""; drop(); end.disconnect(); $("list").textContent = ""; $("msg").hidden = true; $("info").textContent = finding ? "Searching…" : ""; const t = setTimeout(() => { if (me === turn && !items.length && $("msg").hidden) $("info").textContent = finding ? "Searching…" : "Loading…"; }, 150); } }
+  if (finding) j = await read("find&q=" + enc(finding) + "&path=" + enc(all() ? "" : p));
+  else {
+    if (!old) { j = await (soonGot.get(p) || read(link(p) + "&was=1")); soonGot.delete(p); if (me !== turn || !j) return; if (j.old) { old = j; seen.set(key, j); hello(j); if (!sel.size) show(j); } }
+    if (old) { j = await read(link(p) + "&sig=" + (old.sig || "")); if (j?.same && !old.part) j = old; else if (j?.same) j = await read(link(p)); }
+  }
+  if (me !== turn || !j) return;
+  if (j.error) { items = shown = []; drawn = ""; seen.delete(key); $("info").textContent = ""; $("home").hidden = true; const w = WHY[j.error] || (/turned off/.test(j.error) ? ["This is switched off", "Turn it on in PhoneDeck's settings."] : ["Your PC didn't answer", "Check that it's on and PhoneDeck is running."]); return message(w[0], w[1], true); }
+  hello(j);
+  if (seen.size > 40) seen.delete(seen.keys().next().value); seen.delete(key); seen.set(key, j); remember();
+  if (!sel.size) show(j);
+}
+function hello(j) { if (j.phone && j.phone !== store.get("phone", "")) { store.set("phone", j.phone); count(); } }
+function show(j) {
+  const sig = path + "|" + finding + "|" + (j.sig || JSON.stringify(j)) + "|" + (j.part || ""); if (sig === drawn) return; const more = drawn && drawn.startsWith(path + "|" + finding + "|"); drawn = sig;
+  items = finding && all() ? j.items.filter(i => !i.d && (path === "!photo" ? PHOTO : VIDEO).test(i.n)) : j.items; if (j.total) disks(j);
+  const many_ = j.part || items.length;
+  $("info").textContent = finding ? (j.items.length > 299 ? "First 300 results" : items.length + (items.length === 1 ? " result" : " results")) : j.all > many_ ? "Newest " + many_ + " of " + j.all : path ? many(many_) : "Folders";
+  if (!(more && grow())) draw();
+  if (enter) { const x = enter * 22; enter = 0; if (items.length) for (const e of [$("home"), $("list")]) if (!e.hidden) move(e, [{transform: `translateX(${x}px)`, opacity: 0}, {transform: "none", opacity: 1}], 240); }
+}
+function order(l) { const by = $("sort").value; return [...l].sort((a, b) => b.d - a.d || (a.d && b.d && !finding ? 0 : by === "new" ? b.t - a.t : by === "big" ? b.s - a.s : 0) || az.compare(a.n, b.n)); }
+// the rest of a long list, or a few new files at its end: what is on the screen stays as it is
+function grow() {
+  if (!at || items.length < shown.length) return false; const l = order(items);
+  for (let k = 0; k < at; k++) if (l[k].n !== shown[k].n || l[k].t !== shown[k].t || l[k].s !== shown[k].s) return false;
+  for (let k = 0; k < at; k++) l[k] = shown[k]; items = shown = l; end.unobserve($("more")); end.observe($("more")); return true;
+}
+function disks(j) {
+  $("disks").replaceChildren(...[[store.get("phone", "") || "Phone", j, () => $("sub").scrollIntoView({behavior: "smooth"})], j.sd && ["SD card", j.sd, () => go("@sd")]].filter(Boolean).map(([n, d, f]) => {
+    const b = el("button", "disk"), u = d.total ? 1 - d.free / d.total : 0; b.append(el("b", "", n), el("small", "", size(d.free) + " free of " + size(d.total)), el("i")); b.style.setProperty("--u", u * 100 + "%"); b.classList.toggle("full", u > .93); b.onclick = f; if (n === "SD card") b.onpointerdown = () => ahead("@sd"); return b; }));
+}
+CATS.forEach(([t, p, i]) => { const b = el("button", "cat"); b.append(icon(i), el("span", "", t)); b.onclick = () => go(p); b.onpointerdown = () => ahead(p); $("cats").append(b); });
+
+// ---- the pictures: only what is on the screen, the newest seen first, a few at a time
+let want = [], busy = 0, flying = new Set();
+function drop() { eye.disconnect(); want = []; soon = []; for (const m of flying) { m.onload = m.onerror = null; m.src = ""; } flying.clear(); busy = 0; }        // another folder: what is still on its way is not needed
+const eye = new IntersectionObserver(l => { for (const x of l) { const t = x.target; if (x.isIntersecting) { if (!t.got && !want.includes(t)) want.push(t); } else want = want.filter(w => w !== t); } feed(); }, {root: document.querySelector("main"), rootMargin: "350px 0px"});
+function feed() {
+  while (busy < 10 && want.length) { const t = want.pop(), i = t.i; if (!t.isConnected) continue; t.got = true; eye.unobserve(t); fetchPic(t, i, false); }
+}
+function fetchPic(t, i, sharp) {
+  busy++; const m = new Image(), done = ok => { if (!flying.delete(m)) return; busy--; if (ok) { const o = t.querySelector("img"); if (o) { m.style.animation = "none"; o.replaceWith(m); } else t.append(m); if (!sharp && grid && m.naturalWidth < 240 && m.naturalHeight < 240) { t.sharp = true; soon.push([t, i]); } } feed(); if (!busy && !want.length) refine(); };
+  flying.add(m); m.alt = ""; m.decoding = "async"; m.fetchPriority = "low"; m.onload = () => m.decode().then(() => done(true), () => done(true)); m.onerror = () => done(false); m.src = pic(i, sharp);
+}
+let soon = [], scrolled = 0; document.querySelector("main").addEventListener("scroll", () => scrolled = performance.now(), {passive: true});
+function refine() { if (performance.now() - scrolled < 400) return void setTimeout(refine, 450); while (busy < 2 && soon.length) { const [t, i] = soon.shift(); if (t.isConnected && Math.abs(t.getBoundingClientRect().top) < innerHeight * 1.5) fetchPic(t, i, true); } }        // the tiny ones that were inside the photos: a better one after the rest is there
+const pic = (i, sharp) => `${api}thumb&path=${enc(full(i.n))}&m=${i.t}-${i.s}${sharp ? "&sharp=1" : ""}`;
+
+const az = new Intl.Collator(undefined, {numeric: true, sensitivity: "base"}), isPic = i => !i.d && (PHOTO.test(i.n) || VIDEO.test(i.n));
+const month = t => monthF.format(t * 1000);
+function draw() {
+  const L = $("list"); drop(); L.textContent = ""; at = 0; end.unobserve($("more"));
+  pics = items.length > 0 && items.filter(isPic).length > items.length * .6 && !finding; grid = store.get(pics ? "driveGridP" : "driveGridF", pics ? "1" : "0") === "1";
+  L.className = grid ? "g" : ""; $("looki").setAttribute("href", grid ? "#i-list" : "#i-grid"); $("look").setAttribute("aria-label", grid ? "Show as a list" : "Show as a grid");
+  if (!items.length) return message(finding ? "Nothing found" : "This folder is empty", finding ? "Try another part of the name." : "");
+  $("msg").hidden = true;
+  shown = order(items);
+  more(); end.observe($("more"));
+}
+const end = new IntersectionObserver(l => { if (l.some(x => x.isIntersecting) && at < shown.length) { more(); end.unobserve($("more")); end.observe($("more")); } }, {root: document.querySelector("main"), rootMargin: "900px 0px"});      // long folders grow while scrolling
+function more() { const f = document.createDocumentFragment(), heads = all() && grid && $("sort").value === "new", from = at; for (; at < Math.min(shown.length, from + (from ? 60 : 30)); at++) { const i = shown[at]; if (heads && (!at || month(shown[at - 1].t) !== month(i.t))) f.append(el("h2", "", month(i.t))); f.append(row(i)); } $("list").append(f); }
+function row(i) {
+  const name = i.n.split("/").pop(), where = i.n.includes("/") ? i.n.slice(0, i.n.lastIndexOf("/")).replace(/^@sd/, "SD card") : "", e = el("div", "it" + (isPic(i) ? " pic" : "")), th = el("div", "th" + (i.d ? " f" : VIDEO.test(name) ? " v" : "")), nm = el("div", "nm"), ck = icon("ok"); ck.classList.add("ck");
+  e.setAttribute("role", "option"); e.tabIndex = 0; e.i = th.i = i; e.setAttribute("aria-label", name); e.setAttribute("aria-selected", sel.has(i));
+  th.append(icon(i.d ? "folder" : PHOTO.test(name) || /\.heic$/i.test(name) ? "photo" : VIDEO.test(name) || /\.mkv$/i.test(name) ? "video" : SOUND.test(name) ? "song" : "doc")); if (!i.d && !isPic(i) && name.includes(".")) th.append(el("small", "", name.split(".").pop().slice(0, 4).toUpperCase())); th.append(ck);
+  if (isPic(i) || /\.mkv$/i.test(name)) eye.observe(th);
+  nm.append(el("b", "", name), el("small", "", [i.d ? "" : size(i.s), i.d && !finding ? "" : day(i.t), where].filter(Boolean).join(" · "))); if (!nm.lastChild.textContent) nm.lastChild.remove();
+  e.append(th, nm);
+  if (!i.d) { const g = el("button", "ib"); g.setAttribute("aria-label", "Download " + name); g.append(icon("down")); g.onclick = v => { v.stopPropagation(); sel.size ? pick(e) : save([i]); }; e.append(g); }
+  e.onclick = () => { if (e.held) return void (e.held = false); sel.size ? pick(e) : i.d ? go(full(i.n)) : view(i); };
+  e.onkeydown = v => { if (v.target !== e) return; if (v.key === "Enter") e.click(); if (v.key === " ") { v.preventDefault(); pick(e); } };
+  e.onpointerdown = v => { if (i.d && !sel.size) ahead(full(i.n)); e.held = false; const x = v.clientX, y = v.clientY; const off = () => { clearTimeout(e.w); removeEventListener("pointermove", mv); removeEventListener("pointerup", off); removeEventListener("pointercancel", off); }, mv = m => { if (Math.hypot(m.clientX - x, m.clientY - y) > 10) off(); };
+    clearTimeout(e.w); e.w = setTimeout(() => { e.held = true; try { navigator.vibrate && navigator.vibrate(15); } catch {} pick(e); }, 450); addEventListener("pointermove", mv); addEventListener("pointerup", off); addEventListener("pointercancel", off); };
+  e.oncontextmenu = v => v.preventDefault();
+  return e;
+}
+function go(p) { finding = ""; $("q").value = ""; if (decodeURIComponent(location.hash.slice(1)) === p) load(); else location.hash = enc(p).replace(/%2F/g, "/"); }
+
+// ---- choosing several
+function pick(e) { const on = !sel.has(e.i); on ? sel.add(e.i) : sel.delete(e.i); mark(e, on); count(); }
+function mark(e, on) { e.setAttribute("aria-selected", on); }
+function count() {
+  const n = sel.size; document.body.classList.toggle("sel", !!n); $("bar").hidden = $("all").hidden = !n; $("look").hidden = !!n; addShow();
+  $("title").textContent = n ? n + " selected" : title();
+  const l = [...sel]; $("gett").textContent = "Download" + (l.some(i => i.d) ? "" : " " + size(l.reduce((a, i) => a + i.s, 0)));
+}
+function stop() { document.querySelectorAll('[aria-selected="true"]').forEach(e => mark(e, false)); sel.clear(); count(); }
+$("all").onclick = () => { const every = sel.size === shown.length; sel = new Set(every ? [] : shown); document.querySelectorAll(".it").forEach(e => mark(e, !every)); count(); };
+$("get").onclick = () => { const l = [...sel]; stop(); save(l); };
+
+// ---- downloading: one file as it is, a folder or several things as one zip
+function save(l) {
+  if (!l.length) return;
+  let u;
+  if (l.length === 1 && !l[0].d) u = api + "file&path=" + enc(full(l[0].n));
+  else {
+    const names = l.map(i => full(i.n)), sd = names.filter(n => n.startsWith("@sd/")).length;
+    if (sd && sd < names.length) return toast("Choose from the phone or from the SD card, not both at once");
+    const flat = !finding && !all(), root = flat ? path : sd ? "@sd" : "", one = l.length === 1 ? names[0].split("/").pop() : title();
+    u = api + "zip&path=" + enc((root ? root + "/" : "") + one + ".zip") + (flat && l.length === items.length && l.length > 1 ? "" : names.map(n => "&n=" + enc(n.slice(root ? root.length + 1 : 0))).join(""));
+    if (u.length > 18000) return toast("That's too many at once. Choose fewer, or the whole folder");
+  }
+  const a = el("a"); a.href = u; a.download = ""; document.body.append(a); a.click(); a.remove(); toast(l.length === 1 && !l[0].d ? "Downloading " + l[0].n.split("/").pop() : "Downloading as one zip");
+}
+
+// ---- uploading: one file after the other into the open folder. From the start page and the lists of all photos and videos they go to a folder that DECK shows on the PC (its Phone files page has a tab for it)
+const NOT = {...WHY, nowrite: ["", "The phone doesn't allow new files in this folder. Choose another one."], full: ["", "There isn't enough room on the phone."], cut: ["", "The connection dropped."], pc: ["", "Your PC didn't answer."], file: ["", "The file couldn't be read from this device."], missing: ["", "The folder isn't there anymore."]};
+const into = () => !path || all() ? "PhoneDeck/From 4a" : path, called = p => TITLE[p] || (p === "Download" ? "Downloads" : p.split("/").pop());
+let ups = [], going = null, awake = null;
+function addShow() { $("add").hidden = !!(finding || sel.size || ups.length); document.body.classList.toggle("up", !!ups.length); $("up").hidden = !ups.length; }
+$("add").onclick = () => { $("files").value = ""; $("files").to = into(); $("files").click(); };
+$("files").onchange = () => { upload([...$("files").files], $("files").to); };
+function upload(l, to) {
+  if (!l.length) return; const t = Date.now().toString(36);
+  for (const f of l) ups.push({f, to, id: t + Math.random().toString(36).slice(2, 12), size: f.size, got: 0, tries: 0, state: ""});
+  addShow(); if (!going) run();
+}
+const seenAgain = () => document.visibilityState === "visible" ? Promise.resolve() : new Promise(o => document.addEventListener("visibilitychange", o, {once: true}));
+async function room(to, n) { try { const r = await fetch(`${api}room&path=${enc(to)}&s=${n}`); if (r.status === 401) return "locked"; const j = await r.json(); return j.ok ? "" : j.error || "pc"; } catch { return "pc"; } }
+const post = u => new Promise(o => {
+  const x = going = new XMLHttpRequest(); x.open("POST", `${api}put&path=${enc(u.to)}&n=${enc(u.f.name)}&s=${u.size}&t=${Math.floor((u.f.lastModified || 0) / 1000)}&id=${u.id}`); x.setRequestHeader("Content-Type", "application/octet-stream");
+  x.upload.onprogress = e => { u.got = Math.min(e.loaded, u.size); progress(); };
+  x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} o(x.status === 401 ? "locked" : j.ok ? "" : NOT[j.error] ? j.error : "pc"); }; x.onerror = () => o("pc"); x.onabort = () => o("stop"); x.send(u.f);
+});
+async function run() {
+  going = {abort() {}}; $("up").className = ""; $("upa").hidden = true; try { awake = await navigator.wakeLock?.request("screen"); } catch {}
+  let u; progress();
+  while (u = ups.find(x => !x.state)) {
+    let why = await room(u.to, u.size); if (u.state) continue;
+    if (!why) { why = await post(u); if (u.state) continue; }
+    if (why === "pc" || why === "cut") {        // the connection dropped, or the PC has a better answer than "failed"
+      await seenAgain(); await new Promise(o => setTimeout(o, 1500)); if (u.state) continue;
+      const w = await room(u.to, u.size); if (u.state) continue; if (!w && u.tries++ < 2) { u.got = 0; continue; } why = w || "file";
+    }
+    u.state = why || "done"; u.got = why ? 0 : u.size; if (!why) fresh(u.to);
+    if (["locked", "unplugged", "unauthorized", "pc"].includes(why)) for (const x of ups) if (!x.state) x.state = why;          // the others can't go either
+    progress();
+  }
+  going = null; try { awake?.release(); } catch {} awake = null; finish();
+}
+let soonAgain; function fresh(to) { clearTimeout(soonAgain); soonAgain = setTimeout(() => { if (!finding && !cur && (path === to || all())) load(); }, 700); }       // new files show up in the open folder
+function progress() {
+  const u = ups.find(x => !x.state), n = ups.length; if (!u) return; const total = ups.reduce((a, x) => a + x.size, 0), got = ups.reduce((a, x) => a + (x.state ? x.size : x.got), 0);
+  $("upt").textContent = n === 1 ? u.f.name : `Uploading ${ups.indexOf(u) + 1} of ${n}`; $("ups").textContent = u.size && u.got >= u.size ? "Finishing…" : `${size(got)} of ${size(total)} to ${called(u.to)}`; $("up").style.setProperty("--p", total ? got / total : 0);
+}
+function finish() {
+  const bad = ups.filter(x => x.state !== "done" && x.state !== "stop"), good = ups.filter(x => x.state === "done");
+  if (bad.some(x => x.state === "locked")) toast("Unlock Master Control first, then upload again");
+  if (!bad.length) { const to = good[0]?.to; ups = []; addShow(); if (good.length) toast((good.length === 1 ? "Uploaded" : `Uploaded ${good.length} files`) + ` to ${called(to)}`); return; }
+  $("up").className = "bad"; $("upt").textContent = bad.length === 1 && ups.length === 1 ? "Not uploaded" : `${bad.length} of ${ups.length} not uploaded`; const w = NOT[bad[0].state]; $("ups").textContent = bad[0].state === "locked" ? "Master Control is locked." : w ? (["unplugged", "unauthorized"].includes(bad[0].state) ? w[0] + ". " : "") + w[1] : "Try again."; $("up").style.setProperty("--p", good.length / ups.length); $("upa").hidden = false; $("upx").setAttribute("aria-label", "Close");
+}
+$("upa").onclick = () => { ups = ups.filter(x => x.state !== "done" && x.state !== "stop"); for (const x of ups) { x.state = ""; x.got = x.tries = 0; } $("upx").setAttribute("aria-label", "Stop the upload"); run(); };
+$("upx").onclick = () => { if (!going) { ups = []; $("upx").setAttribute("aria-label", "Stop the upload"); return addShow(); } for (const x of ups) if (!x.state) x.state = "stop"; going.abort(); toast("Upload stopped"); };
+addEventListener("beforeunload", e => { if (going) e.preventDefault(); });
+{ let n = 0; const has = e => [...e.dataTransfer?.types || []].includes("Files"), on = v => document.body.classList.toggle("drop", v);           // from a computer: drop files on the page
+  addEventListener("dragenter", e => { if (has(e)) { n++; on(!finding && !cur); } }); addEventListener("dragleave", e => { if (has(e) && --n < 1) { n = 0; on(false); } }); addEventListener("dragover", e => { if (has(e)) e.preventDefault(); });
+  addEventListener("drop", e => { if (!has(e)) return; e.preventDefault(); n = 0; on(false); if (!finding && !cur) upload([...e.dataTransfer.items].filter(i => !i.webkitGetAsEntry?.()?.isDirectory).map(i => i.getAsFile()).filter(Boolean), into()); }); }
+
+// ---- looking at one file
+let Z = 1, X = 0, Y = 0;             // the zoom of a photo. Done here, because the app has none of its own
+const zoomed = () => Z > 1.02 || (window.visualViewport?.scale || 1) > 1.05, tile = i => [...document.querySelectorAll(".it")].find(e => e.i === i)?.querySelector(".th"), PLAIN = /\.(jpe?g|png)$/i;
+const look = i => `${api}look&path=${enc(full(i.n))}&m=${i.t}-${i.s}`;
+function view(i, from) {
+  const n = i.n.split("/").pop(), u = api + "file&view=1&path=" + enc(full(i.n)), b = $("ovb"), first = !cur; if (first) history.pushState({view: 1}, ""); cur = i;
+  quiet(); Z = 1; X = Y = 0; b.classList.toggle("photo", PHOTO.test(n)); b.textContent = ""; const f = el("div"); f.id = "ovp"; b.append(f); $("ovt").textContent = n; $("ovi").textContent = size(i.s) + " · " + day(i.t);
+  const wait = t => { let w = $("wait"); clearTimeout(wait.t); if (!t) return void w?.remove(); if (!w) { w = el("div"); w.id = "wait"; b.append(w); } w.textContent = t; };
+  const none = () => { b.textContent = ""; b.append(el("div", "msg", "No preview for this file")); };
+  const m = PHOTO.test(n) ? new Image() : VIDEO.test(n) ? el("video") : SOUND.test(n) ? el("audio") : null, mine = () => cur === i, big = i.s > 15e6 ? "Loading. " + size(i.s) + " through the USB cable takes a moment…" : "Loading…";
+  if (!m) paper(i, f, wait, mine);
+  else if (m.tagName === "IMG") {
+    m.alt = n; m.decoding = "async"; const s = new Image(); s.alt = ""; s.src = tile(i)?.querySelector("img")?.src || pic(i); s.onerror = () => s.remove(); f.append(s);
+    let small = PLAIN.test(n) && i.s > 6e5; m.onerror = () => { if (!mine()) return; if (small) { small = false; m.src = u; } else none(); };
+    m.onload = () => { if (!mine()) return; m.decode().catch(() => {}).then(() => { if (!mine()) return; clearTimeout(wait.w); wait(); f.append(m); move(m, [{opacity: 0}, {opacity: 1}], 160).onfinish = () => s.remove(); next(i); }); };
+    wait.w = setTimeout(() => mine() && !m.isConnected && wait(big), 350); m.src = small ? look(i) : u;
+    f.sharpen = () => { if (!small || !m.isConnected) return; small = false; const o = new Image(); o.alt = n; o.onload = () => mine() && o.decode().catch(() => {}).then(() => mine() && m.isConnected && m.replaceWith(o)); o.src = u; };       // zoomed in: the whole photo
+  } else { m.onerror = () => mine() && none(); m.controls = true; m.autoplay = true; m.playsInline = true; m.preload = "auto"; if (VIDEO.test(n)) m.poster = pic(i, true); m.oncanplay = m.onplaying = () => mine() && wait(); m.onwaiting = () => mine() && wait(big); f.append(m); wait(big); m.src = u; }
+  $("ov").hidden = false;
+  if (first) { move($("ov"), [{backgroundColor: "#0000"}, {backgroundColor: "#000"}], 200); move($("ov").firstElementChild, [{opacity: 0}, {opacity: 1}], 200); move(f, [{transform: spot(tile(i)), opacity: .3}, {transform: "none", opacity: 1}], 260); }
+  else if (from) move(f, [{transform: `translateX(${from}px)`}, {transform: "none"}], 240);
+}
+// ---- documents, text and zip files: the PC opens them (PhoneDeck's viewer.py) and sends page pictures, text or a list of names
+const CANT = {password: ["This file has a password", "Download it and open it with the password."], unsupported: ["No preview for this kind of file", "Download it to open it in another app."], damaged: ["This file can't be opened", "It may be damaged or not finished."], big: ["This file is too big to look inside", "Download it to open it."], office: ["Your PC can't open Office files yet", "It needs LibreOffice for that."]};
+async function paper(i, f, wait, mine) {
+  const at = `path=${enc(full(i.n))}&m=${i.t}-${i.s}`, url = k => `/api/x/viewer?${k}&${at}`; let j; wait.w = setTimeout(() => mine() && wait("Opening…"), 250);
+  for (let k = 0; k < 15; k++) {
+    try { const r = await fetch(url("act=info")); if (!mine()) return; if (r.status === 401) return void location.replace("/"); j = await r.json(); } catch { j = {error: "pc"}; }
+    if (!mine()) return; if (j.state !== "making") break; wait(j.step || "Opening…"); await new Promise(o => setTimeout(o, 400)); if (!mine()) return;
+  }
+  clearTimeout(wait.w); wait(); f.textContent = "";
+  if (!["pages", "text", "zip"].includes(j.kind)) {
+    const w = CANT[j.error] || WHY[j.error] || (j.state === "making" ? WHY.slow : ["Your PC couldn't open this file", "Check that PhoneDeck is running, or download the file."]), x = el("div", "msg"), again = !["password", "unsupported", "damaged", "big", "office"].includes(j.error), b = el("button", "chip", again ? "Try again" : "Download");
+    b.onclick = () => again ? view(i) : save([i]); x.append(el("b", "", w[0]), el("span", "", w[1]), b); return void f.append(x);
+  }
+  const box = el("div", "doc " + j.kind); box.tabIndex = 0; const inner = el("div", "in"); box.append(inner); f.append(box); if (j.kind !== "zip") pinch(box, inner, j.kind === "text", () => f.sharpen?.()); move(box, [{opacity: 0}, {opacity: 1}], 180);
+  if (j.kind === "text") {
+    // in pieces, so that a long file scrolls smoothly
+    const l = (j.text || "").split("\n"); for (let k = 0; k < l.length; k += 80) { const p = el("pre", "", l.slice(k, k + 80).join("\n") || " "); p.style.containIntrinsicSize = `auto calc(${Math.min(80, l.length - k) * 20}px * var(--z, 1))`; inner.append(p); }
+    if (!j.text) inner.append(el("p", "end", "This file is empty.")); else if (j.cut) inner.append(el("p", "end", "This is only the first part. Download the file to see the rest."));
+  } else if (j.kind === "zip") {
+    inner.append(el("p", "end", `${many(j.count)}, ${size(j.size)} unpacked`)); const u = document.createDocumentFragment();
+    for (const x of j.items) { const e = el("div", "zi"), k = x.n.lastIndexOf("/") + 1, d = el("div"); d.append(el("b", "", x.n.slice(k) || x.n)); if (k && x.n.slice(k)) d.append(el("small", "", x.n.slice(0, k - 1))); e.append(d, el("span", "", x.n.endsWith("/") ? "" : size(x.s))); u.append(e); }
+    inner.append(u); if (j.count > j.items.length) inner.append(el("p", "end", `The first ${j.items.length} of ${j.count}.`));
+  } else {
+    const wide = Math.min(1600, Math.max(600, Math.round(Math.min(innerWidth, 900) * (devicePixelRatio || 1) / 100) * 100)), num = el("div", "", "1 / " + j.pages); num.id = "num"; num.hidden = j.pages < 2; f.parentNode.append(num);
+    const get = (p, w) => { const m = new Image(); m.alt = "Page " + p.n; m.decoding = "async"; m.onload = () => m.decode().catch(() => {}).then(() => { if (!mine()) return; p.replaceChildren(m); p.w = w; }); m.onerror = () => { if (!mine()) return; if (p.w) return; p.got = 0; const b = el("button", "chip", "Load page " + p.n); b.onclick = () => { b.remove(); p.got = w; get(p, w); }; p.replaceChildren(b); }; m.src = url(`act=page&n=${p.n}&w=${w}`); };
+    const near = new IntersectionObserver(l => l.forEach(x => { const p = x.target; if (x.isIntersecting && !p.got) { p.got = wide; get(p, wide); } }), {root: box, rootMargin: "100% 0px"}), here = new Set();
+    const count = new IntersectionObserver(l => { l.forEach(x => x.isIntersecting ? here.add(x.target) : here.delete(x.target)); if (here.size) num.textContent = Math.min(...[...here].map(p => p.n)) + " / " + j.pages; }, {root: box, rootMargin: "-45% 0px -45% 0px"});
+    for (let n = 1; n <= j.pages; n++) { const p = el("div", "pg"); p.n = n; p.style.aspectRatio = "1 / " + (j.ratios[n - 1] || 1.4); inner.append(p); near.observe(p); count.observe(p); }
+    f.sharpen = () => { for (const p of inner.children) { const r = p.getBoundingClientRect(); if (p.w && p.got < 2400 && r.bottom > 0 && r.top < innerHeight) { p.got = 2400; get(p, 2400); } } };      // zoomed in: sharper letters
+  }
+}
+// two fingers on a document: it follows them as a picture, and is laid out at the new size when they let go
+function pinch(box, inner, text, done) {
+  let z = 1, g = null; const mid = e => [(e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2], gap = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  box.addEventListener("touchstart", e => { if (e.touches.length !== 2) return; const r = inner.getBoundingClientRect(), m = mid(e); g = {d: gap(e), m, x: m[0] - r.left, y: m[1] - r.top, k: 1, to: m}; }, {passive: true});
+  box.addEventListener("touchmove", e => { if (!g || e.touches.length !== 2) return; e.preventDefault(); g.k = Math.min((text ? 2.5 : 5) / z, Math.max((text ? .7 : 1) / z, gap(e) / g.d)); g.to = mid(e); inner.style.transform = `translate(${g.to[0] - g.m[0] + g.x * (1 - g.k)}px,${g.to[1] - g.m[1] + g.y * (1 - g.k)}px) scale(${g.k})`; }, {passive: false});
+  const off = e => {
+    if (!g || e.touches.length > 1) return; const {k, x, y, to} = g, h = inner.scrollHeight; g = null; z *= k; if (Math.abs(z - 1) < .04) z = 1; inner.style.transform = ""; text ? inner.style.setProperty("--z", z) : inner.style.width = z * 100 + "%";
+    const b = box.getBoundingClientRect(), r = inner.scrollHeight / h; box.scrollLeft = x * k + 12 - (to[0] - b.left); box.scrollTop = y * r + 4 - (to[1] - b.top); if (z > 1.3) done();
+  };
+  box.addEventListener("touchend", off); box.addEventListener("touchcancel", off);
+}
+// where the small picture is on the page, as a movement of the big one
+function spot(t) { const r = t?.getBoundingClientRect(), b = $("ovb").getBoundingClientRect(); if (!r || !r.width || r.bottom < 0 || r.top > innerHeight) return "scale(.94)"; return `translate(${r.left + r.width / 2 - b.left - b.width / 2}px,${r.top + r.height / 2 - b.top - b.height / 2}px) scale(${Math.max(.08, r.width / b.width)})`; }
+let ahead1; function next(i) { const l = shown.filter(isPic), x = l[l.indexOf(i) + way]; if (x && PLAIN.test(x.n) && x.s > 6e5) { ahead1 = new Image(); ahead1.decoding = "async"; ahead1.src = look(x); } }         // the one that is likely next
+function quiet() { $("ovb").querySelectorAll("video,audio").forEach(m => { m.onerror = null; m.pause(); m.removeAttribute("src"); m.load(); }); }
+let way = 1; function near(d) { const l = shown.filter(isPic), k = l.indexOf(cur); return k >= 0 ? l[k + d] : null; }
+function step(d, x = 0) { const n = near(d); way = d; if (!n) return false; view(n, d * innerWidth + x); return true; }
+let sx = null, sy, dx = 0, st = 0; $("ovb").addEventListener("touchstart", e => { sx = e.touches.length === 1 && !zoomed() && cur && isPic(cur) ? e.touches[0].clientX : null; sy = e.touches[0].clientY; dx = 0; st = e.timeStamp; }, {passive: true});
+$("ovb").addEventListener("touchmove", e => { if (sx === null || !$("ovp")) return; if (e.touches.length > 1) { sx = null; $("ovp").style.transform = ""; return; } const x = e.touches[0].clientX - sx; if (!dx && Math.abs(x) < 8) return; if (!dx && Math.abs(e.touches[0].clientY - sy) > Math.abs(x)) return void (sx = null); dx = x; $("ovp").style.transform = `translateX(${near(x < 0 ? 1 : -1) ? x : x / 4}px)`; }, {passive: true});
+const letGo = e => { if (sx === null || !cur) return; sx = null; const f = $("ovp"), x = dx, fast = Math.abs(x) / Math.max(1, e.timeStamp - st) > .4; if (!f || !x) return; if (e.type === "touchend" && (Math.abs(x) > innerWidth * .28 || fast && Math.abs(x) > 24) && step(x < 0 ? 1 : -1, x)) return; f.style.transform = ""; move(f, [{transform: `translateX(${near(x < 0 ? 1 : -1) ? x : x / 4}px)`}, {transform: "none"}], 220); };
+$("ovb").addEventListener("touchend", letGo); $("ovb").addEventListener("touchcancel", letGo);
+// two fingers or a double tap on a photo
+{
+  const B = $("ovb"), is = () => cur && B.classList.contains("photo") && $("ovp"); let g = null, one = null, tap = 0, tx = 0, ty = 0, still = false;
+  const put = ms => { const f = $("ovp"), w = f.clientWidth, h = f.clientHeight, mx = w * (Z - 1) / 2, my = h * (Z - 1) / 2; X = Math.min(mx, Math.max(-mx, X)); Y = Math.min(my, Math.max(-my, Y)); const to = Z === 1 ? "none" : `translate(${X}px,${Y}px) scale(${Z})`; if (ms) move(f, [{transform: getComputedStyle(f).transform}, {transform: to}], ms); f.style.transform = to === "none" ? "" : to; if (Z > 1.3) f.sharpen?.(); };
+  const at = (x, y) => { const b = B.getBoundingClientRect(), f = $("ovp"); return [x - b.left - f.clientWidth / 2, y - b.top - f.clientHeight / 2]; }, two = e => { const [a, b] = e.touches; return {d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), p: at((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2)}; };
+  B.addEventListener("touchstart", e => {
+    if (!is()) return; const t = e.touches[0];
+    if (e.touches.length === 2) { still = false; one = null; const n = two(e); g = {d: n.d, z: Z, u: [(n.p[0] - X) / Z, (n.p[1] - Y) / Z]}; } else if (e.touches.length === 1) { still = true; tx = t.clientX; ty = t.clientY; one = Z > 1 ? [tx - X, ty - Y] : null; }
+  }, {passive: true});
+  B.addEventListener("touchmove", e => {
+    if (!is()) return; const t = e.touches[0]; if (Math.hypot(t.clientX - tx, t.clientY - ty) > 10) still = false;
+    if (g && e.touches.length === 2) { e.preventDefault(); const n = two(e); Z = Math.min(8, Math.max(1, g.z * n.d / g.d)); X = n.p[0] - g.u[0] * Z; Y = n.p[1] - g.u[1] * Z; put(); } else if (one && e.touches.length === 1) { e.preventDefault(); X = t.clientX - one[0]; Y = t.clientY - one[1]; put(); }
+  }, {passive: false});
+  B.addEventListener("touchend", e => {
+    if (!is()) return; if (g && e.touches.length < 2) { g = null; if (Z < 1.05) { Z = 1; X = Y = 0; put(); } one = e.touches.length && Z > 1 ? [e.touches[0].clientX - X, e.touches[0].clientY - Y] : null; tap = 0; return; }
+    if (!still || e.touches.length) return void (tap = 0); const n = performance.now(); if (n - tap > 320) return void (tap = n); tap = 0;
+    if (Z > 1) { Z = 1; X = Y = 0; } else { const p = at(tx, ty); Z = 2.5; X = -p[0] * 1.5; Y = -p[1] * 1.5; } put(200);
+  });
+}
+function shut() {
+  const i = cur, f = $("ovp"), o = $("ov"); cur = null; quiet(); ahead1 = null; const end = () => { if (cur) return; o.hidden = true; $("ovb").textContent = ""; o.style.pointerEvents = ""; };
+  if (!f || zoomed()) return end(); $("wait")?.remove(); o.style.pointerEvents = "none";
+  move(o.firstElementChild, [{opacity: 1}, {opacity: 0}], 160, {fill: "none"}); move(o, [{backgroundColor: "#000"}, {backgroundColor: "#0000"}], 200, {fill: "forwards"}).onfinish = function () { end(); this.cancel(); }; move(f, [{transform: "none", opacity: 1}, {opacity: 1, offset: .6}, {transform: spot(tile(i)), opacity: 0}], 200, {fill: "forwards"});
+}
+$("ovx").onclick = () => history.back(); $("ovg").onclick = () => cur && save([cur]);
+addEventListener("keydown", e => { if (e.key === "Escape") cur ? history.back() : sel.size && stop(); if (cur && e.key === "ArrowRight") step(1); if (cur && e.key === "ArrowLeft") step(-1); });
+addEventListener("popstate", () => { if (cur) shut(); });
+addEventListener("hashchange", () => { finding = ""; $("q").value = ""; load(); });
+
+$("back").onclick = () => { if (sel.size) return stop(); if (finding) { finding = ""; $("q").value = ""; return load(); } if (!path) return going ? toast("Wait for the upload, or stop it first") : void (location.href = "/"); go(path.split("/").slice(0, -1).join("/")); };
+$("look").onclick = () => { store.set(pics ? "driveGridP" : "driveGridF", grid ? "0" : "1"); if (items.length) draw(); };
+$("sort").onchange = () => { store.set("driveSort2", $("sort").value); stop(); if (items.length) draw(); };
+$("q").oninput = () => { clearTimeout($("q").t); $("q").t = setTimeout(() => { const v = $("q").value.trim(); if (v === finding) return; finding = v; load(); }, 450); };
+$("q").onkeydown = e => { if (e.key === "Enter") $("q").blur(); };
+load();
+</script>
+<script src="/speaker.js"></script><script src="/deck-remote.js"></script>
+</body>
+</html>

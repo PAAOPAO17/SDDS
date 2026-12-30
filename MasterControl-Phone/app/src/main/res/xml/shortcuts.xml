@@ -1,0 +1,11 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="screen" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/short_screen">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.mastercontrol.app" android:targetClass="com.mastercontrol.app.MainActivity"><extra android:name="tab" android:value="screen"/></intent>
+    </shortcut>
+    <shortcut android:shortcutId="deck" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/short_deck">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.mastercontrol.app" android:targetClass="com.mastercontrol.app.MainActivity"><extra android:name="tab" android:value="deck"/></intent>
+    </shortcut>
+    <shortcut android:shortcutId="address" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/short_address">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.mastercontrol.app" android:targetClass="com.mastercontrol.app.SetupActivity"></intent>
+    </shortcut>
+</shortcuts>

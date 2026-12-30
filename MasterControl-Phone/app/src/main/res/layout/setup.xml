@@ -1,0 +1,11 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:fitsSystemWindows="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:padding="28dp">
+        <ImageView android:layout_width="120dp" android:layout_height="120dp" android:src="@drawable/ic_fg" android:importantForAccessibility="no"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/setup_title" android:textColor="#F4F4F2" android:textSize="26sp" android:gravity="center" android:accessibilityHeading="true"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/setup_text" android:textColor="#A8A8AD" android:textSize="16sp" android:gravity="center"/>
+        <EditText android:id="@+id/address" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="24dp" android:paddingHorizontal="18dp" android:background="@drawable/field" android:hint="@string/setup_hint" android:contentDescription="@string/setup_title"
+            android:textColor="#F4F4F2" android:textColorHint="#808085" android:textSize="16sp" android:inputType="textUri|textNoSuggestions" android:imeOptions="actionGo" android:singleLine="true"/>
+        <TextView android:id="@+id/problem" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textColor="#FF8A8A" android:textSize="15sp" android:gravity="center" android:accessibilityLiveRegion="polite"/>
+        <Button android:id="@+id/go" style="@style/Big" android:text="@string/setup_go"/>
+    </LinearLayout>
+</ScrollView>
