@@ -23,7 +23,15 @@ def scan():
     c = "Get-MpComputerStatus|select FullScanStartTime,FullScanEndTime,QuickScanStartTime,QuickScanEndTime,FullScanAge,QuickScanAge,RealTimeProtectionEnabled,AMServiceEnabled|fl; Get-MpPreference|select ScanAvgCPULoadFactor,EnableLowCpuPriority,DisableCpuThrottleOnIdleScans,ScanOnlyIfIdleEnabled,ScanParameters,ScanScheduleDay,ScanScheduleTime|fl; Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Windows Defender/Operational';Id=1000,1001,1002,1005} -MaxEvents 4|%{$_.TimeCreated.ToString('s')+' '+$_.Id+' '+(($_.Message -split \"`n\"|sls 'Scan Type|Scan Parameters|Scan Time') -join ' ')}"
     r = subprocess.run(["powershell", "-NoProfile", "-Command", c.replace('\\"', '"')], capture_output=True, text=True, errors="replace", timeout=100, creationflags=0x08000000); return r.stdout + r.stderr[:400]
 
+def log():
+    """When the last virus scans started and stopped, their kind, and how far the memory and discs are used. Read only."""
+    import subprocess, psutil
+    q = subprocess.run(["wevtutil", "qe", "Microsoft-Windows-Windows Defender/Operational", "/c:6", "/rd:true", "/f:text", "/q:*[System[(EventID=1000 or EventID=1001 or EventID=1002 or EventID=1005 or EventID=5007)]]"], capture_output=True, text=True, errors="replace", timeout=60, creationflags=0x08000000)
+    keep = [l.strip() for l in q.stdout.splitlines() if any(w in l for w in ("Date:", "Event ID:", "Scan Type", "Scan Parameters", "Scan Resources", "Scan Time", "Old value", "New value"))]
+    return {"log": keep, "err": q.stderr[:200], "ram": psutil.virtual_memory().percent, "discs": [[d.device, d.opts[:12], round(psutil.disk_usage(d.mountpoint).used / 1e9)] for d in psutil.disk_partitions()]}
+
 def handle(h, method):
+    if "act=log" in h.path: return h.send(json.dumps(log()))
     import psutil
     if "act=scan" in h.path: return h.send(json.dumps({"t": scan()}))
     if "act=link" in h.path: return h.send(json.dumps(link()))
