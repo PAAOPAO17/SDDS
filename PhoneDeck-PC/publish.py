@@ -47,19 +47,20 @@ def personal(folder):
 
 def build(app, version, src=ROOT):
     """Fill the folder app with the program people get."""
-    app = Path(app); src = Path(src); d = app / "defaults"; app.mkdir(parents=True)
+    import git_sync as g
+    names = g.private(); app = Path(app); src = Path(src); d = app / "defaults"; app.mkdir(parents=True)
     for m in modules(src): shutil.copy(src / (m + ".py"), app)
     for n in WEB:
         if n != "version.json": shutil.copy(src / n, app)
     for n in EXTRA:
         if (src / n).is_file(): shutil.copyfile(src / n, app / n)
     for n in FOLDERS: shutil.copytree(src / n, app / n)
-    for n in ("ext", "pages", "plugins"): shutil.copytree(src / n, d / n, ignore=lambda _, f: [x for x in f if x in HELPERS or x == "__pycache__" or x.endswith((".bak", ".part", ".tmp"))])
+    for n in ("ext", "pages", "plugins"): shutil.copytree(src / n, d / n, ignore=lambda _, f: [x for x in f if g.hidden(x, names) or x in HELPERS or x == "__pycache__" or x.endswith((".bak", ".part", ".tmp"))])
     (app / "version.json").write_text(json.dumps({"version": version, "runtime": RUNTIME}), encoding="utf-8")
-    feats = [f for f in json.loads((src / "features.json").read_text(encoding="utf-8")) if f["id"] not in NOFEAT]; known = {f["id"] for f in feats}; keep = []
+    feats = [f for f in json.loads((src / "features.json").read_text(encoding="utf-8")) if f["id"] not in NOFEAT and not g.hidden(f, names)]; known = {f["id"] for f in feats}; keep = []
     for b in json.loads((src / "buttons.json").read_text(encoding="utf-8"))["buttons"]:
         a = b["action"]
-        if b["id"] in DROP or a["type"] in ("launch", "cmd") or re.search(r"[A-Za-z]:\\", json.dumps(a).replace("\\\\", "\\")) or (b.get("feature") and b["feature"] not in known): continue
+        if g.hidden(b, names) or b["id"] in DROP or a["type"] in ("launch", "cmd") or re.search(r"[A-Za-z]:\\", json.dumps(a).replace("\\\\", "\\")) or (b.get("feature") and b["feature"] not in known): continue
         b = {k: b[k] for k in ("id", "page", "label", "icon", "color", "action", "feature", "lock", "img") if k in b}
         if not (b.get("img") or "").startswith("/icons/pkg") or not (src / b["img"][1:]).is_file(): b.pop("img", None)
         keep.append(b)
@@ -71,6 +72,7 @@ def build(app, version, src=ROOT):
     for p in app.rglob("*.py"): compile(p.read_bytes(), p.name, "exec")      # a typing mistake stops here, not on other people's PCs
     hits = personal(app)
     if hits: raise RuntimeError("Not published, because something personal is in these files:\n" + "\n".join(hits[:8]))
+    if any(g.hidden(p.relative_to(app).as_posix(), names) or p.suffix in TEXT and g.hidden(p.read_text(encoding="utf-8", errors="replace"), names) for p in app.rglob("*") if p.is_file()): raise RuntimeError("Not published: a private app would be in it.")
     left = [m for m in OWNER if (app / (m + ".py")).exists()]
     if left: raise RuntimeError("Not published: " + ", ".join(left) + " belongs to this PC only.")
     return app
