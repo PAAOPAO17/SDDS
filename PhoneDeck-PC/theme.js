@@ -6,24 +6,36 @@ const ls=k=>{try{return localStorage[k]}catch(e){}},cache=(k,v)=>{try{v==null?lo
 const S={theme:ls("theme")||"midnight",accent:ls("accent")||null,artAccent:ls("artAccent")!=="false",lyricStyle:ls("lyricStyle")||"auto",stageLook:ls("stageLook")||"classic",lyricOffsets:{},lyricLead:+(ls("lyricLead")||0.1),haptics:ls("haptics")!=="false",hapticMs:+(ls("hapticMs")||14),wallpaper:ls("wallpaper")||"",wallDim:+(ls("wallDim")||45),wallBlur:+(ls("wallBlur")||0),features:{}};
 const lum=h=>{const n=parseInt(h.slice(1),16);return(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255};
 let SD=ls("superDark")==="1";   // super dark: pure black, near-black surfaces, softer text, dimmed accent, no glow/wallpaper; works on top of any theme
-const pal=()=>{const p=P[S.theme]||P.midnight||Object.values(P)[0];return SD?[p[0],"#000000","#070707","#101010","#c4c4c4","#686868",p[6]]:p};
+// ---- the New look (black and white): a theme named "mono" (light) or "monodark". Its deck, idle screen and app pages live on one page, /x/mono; every other page takes its colours and letters
+const MONO={mono:["New look, light","#ffffff","#f3f3f4","#e6e6e8","#0a0a0b","#66666b","#0a0a0b"],monodark:["New look, dark","#0a0a0b","#1b1b1d","#2b2b2e","#f7f7f8","#9d9da3","#f7f7f8"]};for(const k in MONO)P[k]=P[k]||MONO[k];
+const isMono=()=>S.theme==="mono"||S.theme==="monodark",MP="/x/mono",MPG={"/":"","/tv":"tv","/x/fps":"fps","/x/crypto":"crypto","/x/health":"health","/x/voicemod":"voicemod","/x/lyricdoctor":"lyricdoctor","/x/diag":"diag"};
+const mroute=u=>{const[p,q]=u.split("#")[0].split("?");return isMono()&&p in MPG&&!/(^|&)full/.test(q||"")?MP+(MPG[p]?"#"+MPG[p]:""):u};
+// true when this page is about to be replaced by the one that belongs to the current look
+function where(){const l=location,u=mroute(l.pathname+l.search);if(u!==l.pathname+l.search){l.replace(u);return true}if(l.pathname===MP&&!isMono()){const k=Object.keys(MPG).find(k=>MPG[k]&&"#"+MPG[k]===l.hash);l.replace(k||"/");return true}return false}
+window.monoLook=()=>isMono()?S.theme==="monodark"||SD?"dark":"light":"";
+window.setMono=v=>{if(v){const p={theme:v==="light"?"mono":"monodark",accent:null};if(!isMono()){p.themeBefore=S.theme;p.accentBefore=S.accent||null}if(v==="light"&&SD)setSuperDark(false);save(p)}else save({theme:S.themeBefore&&!MONO[S.themeBefore]?S.themeBefore:"midnight",accent:S.accentBefore||null});vars();native();document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}));where()};
+const pal=()=>{const p=isMono()&&SD?P.monodark:P[S.theme]||P.midnight||Object.values(P)[0];return SD&&!isMono()?[p[0],"#000000","#070707","#101010","#c4c4c4","#686868",p[6]]:p};
 const dimc=h=>{const n=parseInt(h.slice(1),16),f=.78;return"#"+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*f).toString(16).padStart(2,"0")).join("")};
-function paint(h){if(SD&&/^#[0-9a-f]{6}$/i.test(h))h=dimc(h);root.style.setProperty("--accent",h);root.style.setProperty("--on",lum(h)>.6?"#111":"#fff")}
+function paint(h){if(SD&&!isMono()&&/^#[0-9a-f]{6}$/i.test(h))h=dimc(h);root.style.setProperty("--accent",h);root.style.setProperty("--on",lum(h)>.6?"#111":"#fff")}
 function native(){const N=window.PhoneDeckNative,p=pal();if(N&&N.setPalette)try{N.setPalette([p[1],p[2],p[4],p[5],S.accent||p[6]].join(","))}catch(e){}
   if(N&&N.setHaptics)try{N.setHaptics(!!S.haptics)}catch(e){}}
 function wall(){let w=document.getElementById("pd-wall");
-  if(!S.wallpaper||/^\/(music|edit)/.test(location.pathname)){w&&w.remove();root.classList.remove("pd-wall");return}
+  if(!S.wallpaper||isMono()||/^\/(music|edit)/.test(location.pathname)){w&&w.remove();root.classList.remove("pd-wall");return}
   if(!document.getElementById("pd-wall-css")){const c=document.createElement("style");c.id="pd-wall-css";c.textContent="html.pd-wall body{background:transparent!important}html.pd-wall:has(#pd-scene) #pd-wall{display:none}";document.head.append(c)}
   if(!w){w=document.createElement("div");w.id="pd-wall";document.documentElement.append(w)}
   const d=(S.wallDim==null?45:S.wallDim)/100,b=+S.wallBlur||0;
   w.style.cssText=`position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(0,0,0,${d}),rgba(0,0,0,${d})),url(/wallpaper/${S.wallpaper}) center/cover no-repeat;filter:blur(${b}px);transform:scale(${b?1.1:1})`;
   root.classList.add("pd-wall")}
-function vars(){const p=pal();window.__sk&&__sk();["bg","s1","s2","text","muted"].forEach((n,i)=>root.style.setProperty("--"+n,p[i+1]));
+function vars(){const p=pal();monoSkin();window.__sk&&__sk();["bg","s1","s2","text","muted"].forEach((n,i)=>root.style.setProperty("--"+n,p[i+1]));
   root.style.colorScheme=lum(p[1])>.5?"light":"dark";const n=parseInt(p[4].slice(1),16);root.style.setProperty("--dim",`rgba(${n>>16},${n>>8&255},${n&255},.34)`);paint(S.accent||p[6]);wall()}
+// letters, rounding and grey pictures of the New look on the pages that keep their own layout
+function monoSkin(){const on=isMono();root.classList.toggle("mono",on);let e=document.getElementById("pd-mono");if(!on){e&&e.remove();return}if(location.pathname==="/idle"&&!document.getElementById("pd-monoidle")){const j=document.createElement("script");j.id="pd-monoidle";j.src="/x/monoidle.js";document.body?document.body.append(j):addEventListener("DOMContentLoaded",()=>document.body.append(j))}if(e||location.pathname===MP||location.pathname==="/music")return;e=document.createElement("style");e.id="pd-mono";
+  e.textContent=`@font-face{font-family:Geist;src:url(/fonts/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
+html.mono body,html.mono button,html.mono input,html.mono select,html.mono textarea,html.mono h1,html.mono h2,html.mono b{font-family:Geist,system-ui,sans-serif!important}html.mono button{border-radius:11px;text-shadow:none}html.mono body::before{display:none!important}html.mono .key,html.mono .card,html.mono .it,html.mono .pill{box-shadow:none!important}html.mono img:not([data-photo]),html.mono .ic{filter:grayscale(1)}html.mono #fab{border-radius:11px;box-shadow:none;opacity:.9!important}html.mono #toast{color:var(--on);border-radius:16px}html.mono .th img,html.mono #ovb img{filter:none}`;document.head.append(e)}
 function save(patch){Object.assign(S,patch);for(const k in patch)if(patch[k]===null||typeof patch[k]!=="object")cache(k,patch[k]);
   fetch("/api/settings",{method:"POST",body:JSON.stringify(patch)}).catch(()=>{})}
 window.setAccent=(h,temp)=>{paint(h);if(!temp){save({accent:h});native()}};
-window.PD={settings:()=>S,save};
+window.PD={settings:()=>S,save};if(where())try{window.stop()}catch(e){}
  
 const SDCSS="html.sd body{background:#000!important}html.sd #pd-wall,html.sd #glow,html.sd #shade{display:none!important}html.sd *{text-shadow:none!important}html.sd .key,html.sd .wd{opacity:.78}html.sd body[data-m=stage] #stage,html.sd body[data-m=amb] #stage{opacity:.78}";
 function applySd(){root.classList.toggle("sd",SD);let e=document.getElementById("pd-sd");if(SD&&!e){e=document.createElement("style");e.id="pd-sd";e.textContent=SDCSS;document.head.append(e)}if(!SD&&e)e.remove()}
@@ -128,7 +140,7 @@ function skin(){const k=UI==="minimal"?null:SKEY[S.theme],old=document.getElemen
   root.classList.add(k);if(was===k&&old)return;
   root.dataset.skin=k;const s=old||document.createElement("style");s.id="pd-skin";s.textContent=SKIN[S.theme].replace(/(^|[{},\n])\.([GA]) /g,(m,a,b)=>`${a}html[data-skin=${b}] `);if(!old)document.head.append(s);
   let seen="";try{seen=sessionStorage.pdSkin;sessionStorage.pdSkin=k}catch(e){}if(seen!==k&&/^\/($|x\/uimode)/.test(location.pathname))enter(k)}
-window.setTheme=k=>{save({theme:k,accent:null});vars();native()};
+window.setTheme=k=>{save({theme:k,accent:null});vars();native();where()};
 window.uiMode=()=>UI;
 window.setUiMode=m=>{UI=["minimal","classic"].includes(m)?m:"glass";cache("uiMode",UI);applyUi();document.dispatchEvent(new CustomEvent("pduimode",{detail:UI}))};
 window.__sk=skin;applyUi();applySd();
@@ -162,7 +174,8 @@ body.l-toidle{transition-duration:.3s;transform:scale(.9)}
 body.l-fromidle{transition-duration:.2s;transform:scale(1.1)}`;
 document.head.append(css);
 const ORDER=["/","/music","/files","/tv","/edit"];
-window.go=(url,kind)=>{const from=location.pathname,to=url.split("?")[0];let k=kind||"fade";
+window.go=(url,kind)=>{url=mroute(url);if(url.startsWith(MP)&&location.pathname===MP){const k=Object.keys(MPG).find(k=>MPG[k]===(url.split("#")[1]||""));return void document.dispatchEvent(new CustomEvent("pdopen",{detail:k}))}
+  const from=location.pathname,to=url.split(/[?#]/)[0];let k=kind||"fade";
   if(kind){}else if(to==="/idle")k="toidle";else if(from==="/idle")k="fromidle";
   else{const a=ORDER.indexOf(from),b=ORDER.indexOf(to);if(a>=0&&b>=0)k=b>a?"fwd":"back"}
   try{sessionStorage.pdEnter=k}catch(e){}
@@ -175,7 +188,7 @@ function waitPc(url){if(document.getElementById("pd-wait"))return;const o=docume
   o.innerHTML="<div>Waiting for the PC…</div><div style='font:400 13px system-ui;opacity:.7'>It opens by itself when the PC is back · tap to cancel</div>";document.body.append(o);
   const t=setInterval(async()=>{if(await reach()){clearInterval(t);location.href=url}},1500);o.onclick=()=>{clearInterval(t);o.remove()}}
 // ---- slide down to leave an app and go home: pull the page down from anywhere that doesn't scroll, or from the top strip of the screen
-(()=>{const P=location.pathname;if(P==="/"||P==="/idle")return;let x0,y0,m,on,B=document.body;
+(()=>{const P=location.pathname;if(P==="/"||P==="/idle"||P===MP)return;let x0,y0,m,on,B=document.body;
 const scrolled=el=>{for(;el&&el.nodeType===1;el=el.parentElement){const o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll"||el===document.documentElement)&&el.scrollHeight>el.clientHeight+2&&el.scrollTop>0)return true}return false};
 addEventListener("touchstart",e=>{B=document.body;m=0;on=0;if(e.touches.length!==1||e.target.closest("input,select,textarea,.pdv,[data-noswipe]")){x0=null;return}
  const t=e.touches[0];x0=t.clientX;y0=t.clientY;if(scrolled(e.target)&&y0>innerHeight*.28)x0=null},{passive:true});
@@ -229,7 +242,7 @@ if(window.PhoneDeckNative){const s=document.createElement("script");s.src="/x/sp
 // ---- PC <-> phone sync: settings, layout and even updated pages show up live
 let ver=null;
 async function pull(){try{const s=await(await fetch("/api/settings")).json();if(s.error)return;
-  Object.assign(S,s);["theme","accent","artAccent","lyricStyle","stageLook","lyricLead","haptics","hapticMs","wallpaper","wallDim","wallBlur"].forEach(k=>cache(k,S[k]));vars();native();loadFeat();
+  Object.assign(S,s);["theme","accent","artAccent","lyricStyle","stageLook","lyricLead","haptics","hapticMs","wallpaper","wallDim","wallBlur"].forEach(k=>cache(k,S[k]));if(where())return;vars();native();loadFeat();
   document.dispatchEvent(new CustomEvent("pdsettings",{detail:S}))}catch(e){}}
 let pT=0;
 async function poll(){if(pT&&Date.now()-pT<6000)return;pT=Date.now();try{const v=await(await fetch("/api/sync")).json();
@@ -263,11 +276,12 @@ document.addEventListener("DOMContentLoaded",()=>{
   const wake=()=>{fab.style.opacity=".85";clearTimeout(t);t=setTimeout(()=>{if(!open)fab.style.opacity=""},3000)};
   document.addEventListener("touchstart",wake,{passive:true});wake();
   function menu(){
-    fm.innerHTML=navItems().filter(n=>n[0]!==location.pathname).map(n=>`<a href="${n[0]}"><span>${glyph(n[1])||n[1]}</span>${n[2]}</a>`).join("")+
-      (featureOn("audio")?'<button id="pa"><span>'+glyph("🔊")+'</span>Phone speaker: '+(phoneAudioOn()?"On":"Off")+'</button><button id="vb"><span>'+glyph("🔊")+'</span>Volume boost: '+(S.audioBoost>1?Math.round(S.audioBoost*100)+"%":"Off")+'</button>':'')+'<button id="ui"><span>'+glyph("◐")+'</span>Interface: '+(UI==="minimal"?"Minimal":UI==="classic"?"Original":"Glass")+'</button><button id="sd"><span>'+glyph("●")+'</span>Super dark: '+(SD?"On":"Off")+'</button><button id="hv"><span>'+glyph("📳")+'</span>Vibration: '+(S.haptics?"On":"Off")+'</button><button id="thm"><span>'+glyph("🎨")+'</span>Theme &amp; colors</button><div id="tp"></div>';
+    fm.innerHTML=navItems().filter(n=>n[0]!==location.pathname&&!(location.pathname===MP&&n[0]==="/")).map(n=>`<a href="${n[0]}"><span>${glyph(n[1])||n[1]}</span>${n[2]}</a>`).join("")+
+      (featureOn("audio")?'<button id="pa"><span>'+glyph("🔊")+'</span>Phone speaker: '+(phoneAudioOn()?"On":"Off")+'</button><button id="vb"><span>'+glyph("🔊")+'</span>Volume boost: '+(S.audioBoost>1?Math.round(S.audioBoost*100)+"%":"Off")+'</button>':'')+'<button id="nl"><span>'+glyph("●")+'</span>'+(isMono()?"Classic look":"New look")+'</button>'+(isMono()?'<button id="ld"><span>'+glyph("◐")+'</span>'+(monoLook()==="dark"?"Light":"Dark")+'</button>':"")+'<button id="ui"><span>'+glyph("◐")+'</span>Interface: '+(UI==="minimal"?"Minimal":UI==="classic"?"Original":"Glass")+'</button><button id="sd"><span>'+glyph("●")+'</span>Super dark: '+(SD?"On":"Off")+'</button><button id="hv"><span>'+glyph("📳")+'</span>Vibration: '+(S.haptics?"On":"Off")+'</button><button id="thm"><span>'+glyph("🎨")+'</span>Theme &amp; colors</button><div id="tp"></div>';
     fm.querySelectorAll("a").forEach(a=>a.onclick=e=>{e.preventDefault();go(a.getAttribute("href"))});
     const pa=fm.querySelector("#pa");if(pa)pa.onclick=async()=>{await togglePhoneAudio();menu()};
     const vb=fm.querySelector("#vb");if(vb)vb.onclick=e=>{e.stopPropagation();const n=[1.5,2,3,4].find(x=>x>(S.audioBoost||1)+.01)||1;save({audioBoost:n});buzz(10);menu()};   // stopPropagation: the menu stays open for more taps. The phones' sound, made louder on the PC (audio_api.py)
+    fm.querySelector("#nl").onclick=()=>setMono(isMono()?null:"dark");const ld=fm.querySelector("#ld");if(ld)ld.onclick=()=>{setMono(monoLook()==="dark"?"light":"dark");menu()};if(isMono())["ui","sd","thm"].forEach(i=>{const e=fm.querySelector("#"+i);if(e)e.style.display="none"});
     fm.querySelector("#ui").onclick=()=>{setUiMode({glass:"classic",classic:"minimal",minimal:"glass"}[UI]);menu()};
     fm.querySelector("#sd").onclick=()=>{setSuperDark(!SD);menu()};
     fm.querySelector("#hv").onclick=()=>{save({haptics:!S.haptics});native();buzz(20);menu()};
@@ -276,7 +290,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     p.innerHTML='<div class=g>'+Object.entries(P).map(([k,v])=>`<button class="sw ${k===S.theme?"on":""}" data-k=${k} style="color:${v[4]};background:${v[1]}"><i style="background:${v[6]}"></i>${v[0]}</button>`).join("")+
     `</div><label>Accent <input type=color id=ac value="${S.accent||pal()[6]}"></label>
      <label>Album-art accent <input type=checkbox id=aa ${S.artAccent?"checked":""}></label>`;
-    p.querySelectorAll(".sw").forEach(e=>e.onclick=()=>{save({theme:e.dataset.k,accent:null});vars();native();themes(p)});
+    p.querySelectorAll(".sw").forEach(e=>e.onclick=()=>{if(MONO[e.dataset.k])return setMono(e.dataset.k==="mono"?"light":"dark");save({theme:e.dataset.k,accent:null});vars();native();if(where())return;themes(p)});
     p.querySelector("#ac").oninput=e=>setAccent(e.target.value);
     p.querySelector("#aa").onchange=e=>save({artAccent:e.target.checked})}
   fab.onclick=()=>{open=!open;if(open){menu();fm.style.display="grid";fab.style.opacity="1";fab.textContent="✕";fab.style.transform="rotate(90deg)"}else{fm.style.display="none";fab.textContent="⋯";fab.style.transform="";wake()}};

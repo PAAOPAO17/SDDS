@@ -15,6 +15,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-
 .o i{box-shadow:inset 0 1px 0 #ffffff30,0 4px 8px #0005}.o i:nth-child(4n+1){background:linear-gradient(160deg,#6366f1,#3730a3)}.o i:nth-child(4n+2){background:linear-gradient(160deg,#ec4899,#9d174d)}.o i:nth-child(4n+3){background:linear-gradient(160deg,#10b981,#065f46)}.o i:nth-child(4n){background:linear-gradient(160deg,#f59e0b,#92400e)}
 .gl i{background:radial-gradient(120% 90% at 50% 135%,color-mix(in srgb,var(--k) 35%,transparent),transparent 62%),linear-gradient(160deg,var(--s2),var(--s1));border:1px solid #ffffff14;border-bottom:3px solid var(--k)}.gl i:nth-child(4n+1){--k:#6366f1}.gl i:nth-child(4n+2){--k:#ec4899}.gl i:nth-child(4n+3){--k:#10b981}.gl i:nth-child(4n){--k:#f59e0b}
 .m i{background:var(--s1);border-bottom:3px solid var(--k)}.m i:nth-child(4n+1){--k:#6366f1}.m i:nth-child(4n+2){--k:#ec4899}.m i:nth-child(4n+3){--k:#10b981}.m i:nth-child(4n){--k:#f59e0b}
+.nw{background:#0a0a0b;overflow:hidden;padding:0;display:block}.nw svg{display:block;width:100%;height:100%}
 .gt,.al{overflow:hidden;padding:0;display:block}.gt svg,.al svg{display:block;width:100%;height:100%}
 .gt{background:linear-gradient(#0c1220,#17203a 60%,#3d3850)}.al{background:radial-gradient(circle,#1c6a0b,#0a2a05 60%,#030903)}
 .nm{font:700 17px system-ui;display:flex;align-items:center;gap:8px}.tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--accent);color:var(--on);display:none}.on .tag{display:inline-block}
@@ -23,6 +24,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-
 </style></head><body><div class="w">
 <div class="top"><h1>◐ Interface</h1><button class="pill" id="back">Back</button></div>
 <div class="g">
+ <button class="c" data-m="newlook"><div class="pv nw"><svg viewBox="0 0 360 104" aria-hidden="true"><rect x="44" y="10" width="92" height="84" rx="20" fill="#1b1b1d"/><circle cx="90" cy="44" r="25" fill="none" stroke="#f7f7f8" stroke-width="4" stroke-dasharray="104 200"/><rect x="78" y="33" width="24" height="23" rx="7" fill="#f7f7f8"/><path d="M85 43v4M95 43v4" stroke="#0a0a0b" stroke-width="3" stroke-linecap="round"/><g fill="#1b1b1d"><rect x="164" y="14" width="32" height="30" rx="10" fill="#f7f7f8"/><rect x="210" y="14" width="32" height="30" rx="10"/><rect x="256" y="14" width="32" height="30" rx="10"/><rect x="164" y="58" width="32" height="30" rx="10"/><rect x="210" y="58" width="32" height="30" rx="10"/><rect x="256" y="58" width="32" height="30" rx="10"/></g></svg></div><div class="nm">New look <span class="tag">Active</span></div><div class="sb">Black and white, with the living ring and the key. The PC app changes with it. Light or dark.</div></button>
  <button class="c" data-m="glass"><div class="pv gl"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="nm">Glass <span class="tag">Active</span></div><div class="sb">Dark glass tiles with a soft glow and a thin colour underline. Clean and light on the phone.</div></button>
  <button class="c" data-m="classic"><div class="pv o"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="nm">Original <span class="tag">Active</span></div><div class="sb">The earlier look: fully coloured tiles, glow, blur and animations.</div></button>
  <button class="c" data-m="minimal"><div class="pv m"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="nm">Minimal <span class="tag">Active</span></div><div class="sb">Flat, quiet and lighter on the phone: no blur, glow or animations, and one tile style everywhere.</div></button>
@@ -33,9 +35,10 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-
 </div>
 <script>
 const SK=["gotham","alienhero"],th=()=>PD.settings().theme;
-const cur=()=>uiMode()==="minimal"?"minimal":SK.includes(th())?th():uiMode();
+const cur=()=>window.monoLook&&monoLook()?"newlook":uiMode()==="minimal"?"minimal":SK.includes(th())?th():uiMode();
 const mark=()=>document.querySelectorAll(".c").forEach(b=>b.classList.toggle("on",b.dataset.m===cur()));
 function pick(m){const was=cur();if(m===was)return;window.buzz&&buzz();
+  if(m==="newlook")return setMono("dark");if(was==="newlook"){if(SK.includes(m)){setUiMode("glass");return setTheme(m)}setUiMode(m);setMono(null);return mark()}
   if(!SK.includes(th())){try{localStorage.pdPrevTheme=th()}catch(e){}}
   if(SK.includes(m)){setUiMode("glass");setTheme(m)}
   else{if(SK.includes(th())){let p="midnight";try{p=localStorage.pdPrevTheme||p}catch(e){}if(SK.includes(p))p="midnight";setTheme(p)}setUiMode(m)}
