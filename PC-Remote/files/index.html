@@ -100,9 +100,9 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 /* PC screen */
 #vscreen{padding:0 0 8px;gap:10px;overflow:hidden}
 #stage{position:relative;overflow:hidden;background:var(--s1);aspect-ratio:16/9;max-height:46vh;width:100%;touch-action:none}
-#pic{position:absolute;left:0;top:0;transform-origin:0 0;width:100%;height:100%;object-fit:fill}
+#pic,#scr{position:absolute;left:0;top:0;transform-origin:0 0;width:100%;height:100%;object-fit:fill}
 #ptr{position:absolute;left:0;top:0;width:22px;height:22px;margin:-2px 0 0 -4px;pointer-events:none;filter:drop-shadow(0 1px 1px #000)}
-#note{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;color:var(--muted)}
+#note{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;color:var(--muted)}#note.dim{background:#000b;color:var(--text)}#note.over{inset:auto auto 10px 50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:7px 14px;border-radius:18px;background:#000c;color:var(--text);font-size:13px;pointer-events:none}
 #pad{flex:1 1 0!important;min-height:120px;margin:0 16px;border-radius:var(--r);background:radial-gradient(circle,#3a3a3a 1px,transparent 1.5px) 0 0/16px 16px var(--s1);touch-action:none;display:grid;place-items:center;color:var(--muted);font-size:14px;text-align:center;padding:12px}
 #pad span{background:var(--s1);padding:4px 10px;border-radius:10px}
 .row{display:flex;gap:8px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
@@ -194,8 +194,8 @@ select option{background:#141414}
 
 
     <section class="view" id="vscreen" role="tabpanel" aria-label="PC screen" hidden>
-      <div id="stage"><img id="pic" alt="Live picture of the PC screen" draggable="false" hidden><svg id="ptr" viewBox="0 0 24 24" hidden><path d="M4 2l15 12h-7l4 7-3 1.5-4-7-5 5z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg><div id="note">Connecting…</div></div>
-      <div class="row" id="tools"><button class="chip" id="zoom" aria-label="Zoom">1×</button><button class="chip" id="mon" hidden>Screen 1</button><button class="chip" data-q="low">Data saver</button><button class="chip" data-q="med">Balanced</button><button class="chip" data-q="high">Sharp</button></div>
+      <div id="stage"><img id="pic" alt="Live picture of the PC screen" draggable="false" hidden><canvas id="scr" role="img" aria-label="Live picture of the PC screen" hidden></canvas><svg id="ptr" viewBox="0 0 24 24" hidden><path d="M4 2l15 12h-7l4 7-3 1.5-4-7-5 5z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg><div id="note">Connecting…</div></div>
+      <div class="row" id="tools"><button class="chip" id="zoom" aria-label="Zoom">1×</button><button class="chip" id="mon" hidden>Screen 1</button><button class="chip" data-q="auto">Auto</button><button class="chip" data-q="low">Data saver</button><button class="chip" data-q="high">Sharp</button></div>
       <div id="pad" aria-label="Trackpad"><span>Slide to move. Tap to click.<br>Two fingers scroll, or tap for right click.<br>Hold, then slide to drag.</span></div>
       <form id="typer"><input class="t" id="text" placeholder="Type on your PC" aria-label="Text to type on the PC" autocomplete="off" autocapitalize="off" enterkeyhint="send" maxlength="2000"><button class="chip" aria-label="Send text"><svg class="i"><use href="#i-send"/></svg></button></form>
       <div class="row" id="keys"></div>
@@ -402,8 +402,8 @@ function show(v) {
 }
 $("up").onclick = () => { if (S.unlocked) { buzz(8); HUB.open(); } };
 all("nav button").forEach(b => b.onclick = () => { buzz(8); show(b.dataset.v); });
-function enter() { if (tab !== "screen") stopPic(); if (tab === "home") { song(); stats(); } loadDeck(!cfg); if (tab === "screen") startPic(); }
-document.addEventListener("visibilitychange", () => { if (document.hidden) stopPic(); else { ping(); if (S.unlocked) enter(); } });
+function enter() { if (tab !== "screen") stopPic(true); if (tab === "home") { song(); stats(); } loadDeck(!cfg); if (tab === "screen") startPic(); }
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopPic(true); else { ping(); if (S.unlocked) enter(); } });
 
 // ---- volume: follows the finger, one request at a time
 let volBusy = false, volSending = false, volNext = null, volT;
@@ -546,38 +546,90 @@ async function press(k, b) {
 }
 
 // ---- PC screen. With PhoneDeck: live picture and mouse. Without it: PC Remote's own picture, to look at only
-let live = "", mons = [], M = 0, cur = {x: .5, y: .5}, zoom = 1, vq = store.get("vq", "") || (navigator.connection && (navigator.connection.type === "cellular" || navigator.connection.saveData) ? "low" : "med"), picT;
-const saveQ = () => document.cookie = "pcr_q=" + vq + ";path=/;max-age=31536000;samesite=strict" + (location.protocol === "https:" ? ";secure" : "");
-const note = t => { $("note").textContent = t; $("note").hidden = !t; };
+let live = "", mons = [], M = 0, cur = {x: .5, y: .5}, zoom = 1, vq = store.get("vq2", "") || (navigator.connection?.saveData ? "low" : "auto"), picT;
+const saveQ = () => document.cookie = "pcr_q=" + (vq === "auto" ? "med" : vq) + ";path=/;max-age=31536000;samesite=strict" + (location.protocol === "https:" ? ";secure" : "");
+// The PC sends only what changed, and the phone asks for the next change when one has arrived: so nothing queues up on a slow connection,
+// and what comes is always the screen as it is now. The last picture stays until there is a newer one
+let V = null, old = "", drawnAt = 0;         // V: the running picture. old: PhoneDeck without mcscreen.py: a plain stream of whole pictures
+const scr = $("scr"), ink = scr.getContext("2d", {alpha: false}), MODE = {low: {w: 960, gap: .15}, auto: {gap: .033}, high: {gap: .033, floor: 2, w: 1920}};
+const wide = () => MODE[vq].w || Math.min(1920, Math.max(960, Math.ceil(Math.max($("stage").clientWidth, 320) * (devicePixelRatio || 1) * (zoom > 1 ? 2 : 1) / 160) * 160));
+const note = (t, dim) => { const n = $("note"); n.textContent = t; n.hidden = !t; n.className = drawnAt && live === "mouse" ? dim ? "dim" : "over" : ""; };
 async function startPic(again) {
-  if (live && !again) return; stopPic(); live = "starting"; note("Connecting…"); saveQ();
+  if (live && !again) return; stopPic(true); live = "starting"; if (!drawnAt) note("Connecting…"); saveQ();
   all("[data-q]").forEach(b => b.setAttribute("aria-pressed", b.dataset.q === vq));
-  let j = null; if (S.deck) try { j = await (await fetch("/api/x/monitor")).json(); } catch {}
+  const later = ms => { clearTimeout(picT); picT = setTimeout(() => { if (tab === "screen" && !document.hidden && S.unlocked) startPic(true); }, ms); };
+  if (S.deck && !old && mons.length) { begin(); screens(); return; }          // the PC's screens are known already: straight to the picture
+  let j = null; if (S.deck) try { j = await screens(); } catch { if (live === "starting") { note("Connecting to your PC…"); later(2000); } return; }
   if (live !== "starting" || tab !== "screen") return;
-  const img = $("pic");
-  if (j && j.monitors && j.monitors.length) {
-    mons = j.monitors; M = Math.min(M, mons.length - 1); live = "mouse"; $("mon").hidden = mons.length < 2; $("mon").textContent = "Screen " + (M + 1);
-    const m = mons[M]; $("stage").style.aspectRatio = (m.r - m.l) + "/" + (m.b - m.t);
-    img.src = `/api/x/monitor?act=stream&m=${M}&w=1600&q=65&fps=30&t=${Date.now()}`;
-  } else try {
+  if (j && mons.length && !old) return begin();
+  const img = $("pic"); wipe();
+  if (j && mons.length) { live = "mouse"; shape(); img.src = `/api/x/monitor?act=stream&m=${M}&w=1600&q=65&fps=30&t=${Date.now()}`; }
+  else try {
     const r = check(await post("/api/view/start"), "Couldn't show the screen"); const t = (await r.json()).token;
-    if (live !== "starting") return; live = "look"; $("mon").hidden = true; img.src = "/api/stream?t=" + t + "&q=" + vq;
-  } catch (e) { live = "failed"; return note(why(e)); }
+    if (live !== "starting") return; live = "look"; $("mon").hidden = true; img.src = "/api/stream?t=" + t + "&q=" + (vq === "auto" ? "med" : vq);
+  } catch (e) { live = "failed"; note(why(e)); return later(4000); }
   $("pad").style.opacity = live === "mouse" ? "" : ".4"; $("ptr").toggleAttribute("hidden", live !== "mouse"); img.hidden = false; move(0, 0, true);
-  img.onerror = () => { if (!live) return; note("The picture stopped. Trying again…"); clearTimeout(picT); picT = setTimeout(() => { if (tab === "screen" && !document.hidden && S.unlocked) startPic(true); }, 2500); };
-  let n = 0; const seen = () => { if (!live) return; if (img.naturalWidth) { note(""); if (live === "look") $("stage").style.aspectRatio = img.naturalWidth + "/" + img.naturalHeight; return frame(); } if (++n === 24) note("No picture yet. The PC may be locked."); picT = setTimeout(seen, 250); }; seen();
+  let whole = false; img.onload = () => whole = true;
+  img.onerror = () => { if (!live) return; note("The picture stopped. Trying again…"); later(2500); };
+  let n = 0; const seen = () => { if (!live) return; if (img.naturalWidth && (whole || n > 40)) { note(""); if (live === "look") $("stage").style.aspectRatio = img.naturalWidth + "/" + img.naturalHeight; return frame(); } if (++n === 24) note("No picture yet. The PC may be locked, or the connection is slow."); picT = setTimeout(seen, 250); }; seen();
 }
-function stopPic() { live = ""; clearTimeout(picT); const i = $("pic"); i.onerror = null; i.removeAttribute("src"); i.hidden = true; $("ptr").setAttribute("hidden", ""); }
-$("mon").onclick = () => { M = (M + 1) % mons.length; startPic(true); };
-all("[data-q]").forEach(b => b.onclick = () => { vq = b.dataset.q; store.set("vq", vq); startPic(true); });
-$("zoom").onclick = () => { zoom = zoom === 1 ? 2 : zoom === 2 ? 3 : 1; $("zoom").textContent = zoom + "×"; frame(); };
+async function screens() {
+  const r = await fetch("/api/x/mcscreen", {signal: AbortSignal.timeout(8000)}); if (r.status === 401) { check(r); return null; }
+  let j = await r.json(); if (r.status === 502) throw Error("off");
+  if (!j.monitors) { old = "1"; j = await (await fetch("/api/x/monitor")).json(); } if (!j.monitors) return null;
+  mons = j.monitors; M = Math.min(M, mons.length - 1); if (live === "mouse") shape(); return j;
+}
+function shape() { const m = mons[M]; $("mon").hidden = mons.length < 2; $("mon").textContent = "Screen " + (M + 1); $("stage").style.aspectRatio = (m.r - m.l) + "/" + (m.b - m.t); }
+function begin() { live = "mouse"; shape(); $("pad").style.opacity = ""; scr.hidden = !drawnAt; $("ptr").removeAttribute("hidden"); if (drawnAt) note("Updating…"); move(0, 0, true); pull(); }
+function pull(before) {
+  const now = () => performance.now(), me = V = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), was: before?.id || "", bw: before ? before.bw : Math.min(4e5, Math.max(15e3, (+store.get("bw", "") || 8e4) * .7)), rtt: before?.rtt || .15, next: 0, got: new Map(), heard: now(), last: 0, stop: new AbortController(), fails: before?.fails || 0, out: 0, line: Promise.resolve(), w: wide()};
+  const over = ms => { if (V !== me) return; me.stop.abort(); V = null; clearInterval(me.eye); if (live !== "mouse") return; clearTimeout(picT); picT = setTimeout(() => { if (live === "mouse" && !V && !document.hidden) pull(me); }, ms); };
+  me.over = over;
+  const lost = off => { if (V !== me) return; me.fails++; me.bw = Math.max(6e3, me.bw * .6); if (me.fails > 1 || !drawnAt) note(off || "Slow connection. Trying again…"); over(Math.min(4000, 250 * 2 ** me.fails)); };
+  const ask = async () => {
+    me.out++;
+    try {
+      const t0 = now(), o = MODE[vq], r = await fetch(`/api/x/mcscreen?act=next&id=${me.id}&was=${me.was}&m=${M}&w=${me.w}&bw=${Math.round(me.bw)}&gap=${o.gap}${o.floor === undefined ? "" : "&floor=" + o.floor}`, {signal: me.stop.signal}), t1 = now();
+      if (V !== me) return;
+      if (r.status === 401) { check(r); return over(1e6); }
+      if (!r.ok) { if (r.status === 502 || r.status === 504) return lost("PhoneDeck on your PC doesn't answer. Trying again…"); old = "1"; return void startPic(true); }
+      const b = await r.arrayBuffer(), t2 = now(); if (V !== me) return;
+      const n = new DataView(b).getUint32(0, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), from = Math.max(t1, me.last); me.last = me.heard = t2;
+      if (b.byteLength > 6000) { const s = (t2 - from) / 1000, v = s < .004 ? me.bw * 1.6 : b.byteLength / s; me.bw = Math.min(2e7, Math.max(4e3, me.bw * .65 + Math.min(v, me.bw * 4) * .35)); store.set("bw", Math.round(me.bw)); }
+      if (t1 - t0 > j.wait) me.rtt = me.rtt * .8 + (t1 - t0 - j.wait) / 1000 * .2;
+      me.got.set(j.n, [j, b, n + 4]);
+      while (me.got.has(me.next)) { const x = me.got.get(me.next); me.got.delete(me.next++); me.line = me.line.then(() => put(...x)); }
+    } catch (e) { return lost(); } finally { me.out--; }
+    more();
+  };
+  // each part as a small picture. All parts of one answer are drawn together
+  const put = async (j, b, at) => {
+    if (V !== me) return; let l; try { l = await Promise.all(j.r.map(r => { const s = new Blob([new Uint8Array(b, at, r[4])], {type: "image/jpeg"}); at += r[4]; return createImageBitmap(s); })); } catch { return lost(); }
+    if (V !== me) return l.forEach(p => p.close());
+    if (l.length) {
+      if (scr.width !== j.w || scr.height !== j.h) { const k = drawnAt && document.createElement("canvas"); if (k) { k.width = scr.width; k.height = scr.height; k.getContext("2d").drawImage(scr, 0, 0); } scr.width = j.w; scr.height = j.h; if (k) ink.drawImage(k, 0, 0, j.w, j.h); }
+      ink.imageSmoothingQuality = "medium"; l.forEach((p, i) => { const r = j.r[i]; ink.drawImage(p, r[0], r[1], r[2], r[3]); p.close(); });
+      if (!drawnAt) { scr.hidden = false; frame(); } drawnAt = Date.now(); me.fails = 0;
+    }
+    note(j.why === "blocked" ? "Windows is locked or asks for permission. The picture comes back after that." : j.why === "dark" ? "Your PC's screen is black. It may be asleep." : drawnAt ? "" : "Connecting…", true);
+  };
+  const more = () => { if (V === me) for (const most = Math.min(4, 2 + Math.floor(me.rtt / .12)); me.out < most;) ask(); };
+  me.eye = setInterval(() => { const s = (now() - me.heard) / 1000 - me.rtt; if (s > 10) lost(); else if (s > 3.5) note("Slow connection…"); }, 500);
+  more();
+}
+const wipe = () => { drawnAt = 0; scr.hidden = true; scr.width = scr.height = 1; };
+function stopPic(keep) { live = ""; clearTimeout(picT); if (V) { const v = V; V = null; v.stop.abort(); clearInterval(v.eye); } if (!keep) wipe(); const i = $("pic"); i.onerror = i.onload = null; i.removeAttribute("src"); i.hidden = true; $("ptr").setAttribute("hidden", ""); }
+addEventListener("online", () => { if (live === "mouse" && !old) startPic(true); });
+$("mon").onclick = () => { M = (M + 1) % mons.length; wipe(); startPic(true); };
+all("[data-q]").forEach(b => b.onclick = () => { vq = b.dataset.q; store.set("vq2", vq); startPic(true); });
+$("zoom").onclick = () => { zoom = zoom === 1 ? 2 : zoom === 2 ? 3 : 1; $("zoom").textContent = zoom + "×"; frame(); if (V && V.w !== wide()) V.over(0); };
 // the picture box inside the stage (letterboxed when the phone lies on its side), zoomed around the pointer
 let box = {x: 0, y: 0, w: 1, h: 1};
 function frame() {
   const W = $("stage").clientWidth, H = $("stage").clientHeight, m = mons[M], ar = live === "mouse" ? (m.r - m.l) / (m.b - m.t) : ($("pic").naturalWidth || 16) / ($("pic").naturalHeight || 9);
   let w = Math.min(W, H * ar) * zoom, h = w / ar; const at = (S0, s, c) => s <= S0 ? (S0 - s) / 2 : Math.min(0, Math.max(S0 - s, S0 / 2 - c * s));
   box = {x: at(W, w, cur.x), y: at(H, h, cur.y), w, h};
-  $("pic").style.width = w + "px"; $("pic").style.height = h + "px"; $("pic").style.transform = `translate(${box.x}px,${box.y}px)`; $("ptr").style.transform = `translate(${box.x + cur.x * w}px,${box.y + cur.y * h}px)`;
+  for (const e of [$("pic"), scr]) { e.style.width = w + "px"; e.style.height = h + "px"; e.style.transform = `translate(${box.x}px,${box.y}px)`; } $("ptr").style.transform = `translate(${box.x + cur.x * w}px,${box.y + cur.y * h}px)`;
 }
 new ResizeObserver(() => { if (live) frame(); }).observe($("stage"));
 

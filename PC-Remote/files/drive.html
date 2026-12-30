@@ -234,9 +234,9 @@ function save(l) {
   const a = el("a"); a.href = u; a.download = ""; document.body.append(a); a.click(); a.remove(); toast(l.length === 1 && !l[0].d ? "Downloading " + l[0].n.split("/").pop() : "Downloading as one zip");
 }
 
-// ---- uploading: one file after the other into the open folder. The start page and the lists of all photos and videos have a folder of their own for it
+// ---- uploading: one file after the other into the open folder. From the start page and the lists of all photos and videos they go to a folder that DECK shows on the PC (its Phone files page has a tab for it)
 const NOT = {...WHY, nowrite: ["", "The phone doesn't allow new files in this folder. Choose another one."], full: ["", "There isn't enough room on the phone."], cut: ["", "The connection dropped."], pc: ["", "Your PC didn't answer."], file: ["", "The file couldn't be read from this device."], missing: ["", "The folder isn't there anymore."]};
-const into = () => path === "" ? "Download" : path === "!photo" ? "Pictures" : path === "!video" ? "Movies" : path, called = p => TITLE[p] || (p === "Download" ? "Downloads" : p.split("/").pop());
+const into = () => !path || all() ? "PhoneDeck/From 4a" : path, called = p => TITLE[p] || (p === "Download" ? "Downloads" : p.split("/").pop());
 let ups = [], going = null, awake = null;
 function addShow() { $("add").hidden = !!(finding || sel.size || ups.length); document.body.classList.toggle("up", !!ups.length); $("up").hidden = !ups.length; }
 $("add").onclick = () => { $("files").value = ""; $("files").to = into(); $("files").click(); };
