@@ -235,54 +235,77 @@ function save(l) {
 }
 
 // ---- uploading: one file after the other into the open folder. From the start page and the lists of all photos and videos they go to a folder that DECK shows on the PC (its Phone files page has a tab for it)
-const NOT = {...WHY, nowrite: ["", "The phone doesn't allow new files in this folder. Choose another one."], full: ["", "There isn't enough room on the phone."], cut: ["", "The connection dropped."], pc: ["", "Your PC didn't answer."], file: ["", "The file couldn't be read from this device."], missing: ["", "The folder isn't there anymore."]};
+const NOT = {...WHY, nowrite: ["", "The phone doesn't allow new files in this folder. Choose another one."], full: ["", "There isn't enough room on the phone."], pcfull: ["", "Your PC doesn't have enough free space for it."], cut: ["", "The connection dropped."], pc: ["", "Your PC didn't answer."], file: ["", "The file couldn't be read from this device."], missing: ["", "The folder isn't there anymore."]};
 const into = () => !path || all() ? "PhoneDeck/From 4a" : path, called = p => TITLE[p] || (p === "Download" ? "Downloads" : p.split("/").pop());
 let ups = [], going = null, awake = null;
-function addShow() { $("add").hidden = !!(finding || sel.size || ups.length); document.body.classList.toggle("up", !!ups.length); $("up").hidden = !ups.length; }
+function addShow() { const on = !!(ups.length || left.known?.length && !$("up").hidden); if (ups.length) $("upa").textContent = "Try again"; $("add").hidden = !!(finding || sel.size || on); document.body.classList.toggle("up", on); $("up").hidden = !on; }
 $("add").onclick = () => { $("files").value = ""; $("files").to = into(); $("files").click(); };
 $("files").onchange = () => { upload([...$("files").files], $("files").to); };
-function upload(l, to) {
-  if (!l.length) return; const t = Date.now().toString(36);
-  for (const f of l) ups.push({f, to, id: t + Math.random().toString(36).slice(2, 12), size: f.size, got: 0, tries: 0, state: ""});
-  addShow(); if (!going) run();
+// The PC keeps what has arrived. So after a lost connection, or when Android put the app to sleep, the upload goes on where it stopped. The id comes from
+// the file itself: chosen again after the app was closed, it goes on too
+const left = {get() { try { return JSON.parse(store.get("upLeft", "[]")); } catch { return []; } }, set(l) { store.set("upLeft", JSON.stringify(l)); }};
+async function idOf(f, to) {
+  const h = async b => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map(x => x.toString(16).padStart(2, "0")).join("");
+  return (await h(await new Blob([to + "|" + f.name + "|" + f.size + "|", f.slice(0, 65536), f.slice(-65536)]).arrayBuffer())).slice(0, 32);
 }
-const seenAgain = () => document.visibilityState === "visible" ? Promise.resolve() : new Promise(o => document.addEventListener("visibilitychange", o, {once: true}));
-async function room(to, n) { try { const r = await fetch(`${api}room&path=${enc(to)}&s=${n}`); if (r.status === 401) return "locked"; const j = await r.json(); return j.ok ? "" : j.error || "pc"; } catch { return "pc"; } }
+function upload(l, to) {
+  if (!l.length) return; left.known = left.known || left.get();
+  for (const f of l) { const o = left.known.find(x => x.n === f.name && x.s === f.size), u = {f, to: o ? o.to : to, run: Math.random().toString(36).slice(2, 12), size: f.size, got: 0, tries: 0, state: ""}; ups.push(u); }
+  keepLeft(); $("up").className = ""; addShow(); if (!going) run();
+}
+const keepLeft = () => { const now = ups.filter(x => x.state !== "done" && x.state !== "stop").map(x => ({n: x.f.name, s: x.size, to: x.to})); left.known = (left.known || []).filter(o => !ups.some(x => x.f.name === o.n && x.size === o.s)); left.set([...now, ...left.known]); };
+const nap = ms => new Promise(o => { const t = setTimeout(o, ms); nap.wake = () => { clearTimeout(t); o(); }; });
+async function room(to, n) { try { const r = await fetch(`${api}room&path=${enc(to)}&s=${n}`, {signal: AbortSignal.timeout(15000)}); if (r.status === 401) return "locked"; const j = await r.json(); return j.ok ? "" : NOT[j.error] ? j.error : "pc"; } catch { return "pc"; } }
+async function here(u) { const r = await fetch(`${api}part&id=${u.id}&run=${u.run}`, {signal: AbortSignal.timeout(15000)}); if (r.status === 401) throw "locked"; const j = await r.json(); if (j.ok) return -1; if (!(j.at >= 0)) throw NOT[j.error] ? j.error : "pc"; return j.at; }
 const post = u => new Promise(o => {
-  const x = going = new XMLHttpRequest(); x.open("POST", `${api}put&path=${enc(u.to)}&n=${enc(u.f.name)}&s=${u.size}&t=${Math.floor((u.f.lastModified || 0) / 1000)}&id=${u.id}`); x.setRequestHeader("Content-Type", "application/octet-stream");
-  x.upload.onprogress = e => { u.got = Math.min(e.loaded, u.size); progress(); };
-  x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} o(x.status === 401 ? "locked" : j.ok ? "" : NOT[j.error] ? j.error : "pc"); }; x.onerror = () => o("pc"); x.onabort = () => o("stop"); x.send(u.f);
+  const x = going = new XMLHttpRequest(), at = u.at; x.moved = Date.now(); x.end = o; x.open("POST", `${api}part&path=${enc(u.to)}&n=${enc(u.f.name)}&s=${u.size}&t=${Math.floor((u.f.lastModified || 0) / 1000)}&id=${u.id}&run=${u.run}&at=${at}`); x.setRequestHeader("Content-Type", "application/octet-stream");
+  x.upload.onprogress = e => { x.moved = Date.now(); u.got = Math.min(at + e.loaded, u.size); progress(); };
+  x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} o(x.status === 401 ? "locked" : j.ok ? "" : j.at >= 0 ? "cut" : NOT[j.error] ? j.error : "pc"); }; x.onerror = () => o("pc"); x.onabort = () => o("cut"); x.send(u.f.slice(at));
 });
+// back in the app: if nothing has moved since, the connection is a dead one. Start a new one now instead of waiting for it to time out
+const revive = () => { if (document.visibilityState !== "visible" || !going) return; nap.wake?.(); const x = going, t = Date.now(); setTimeout(() => { if (going === x && x.moved && x.moved < t) check1(x); }, 4000); };
+const cur1 = () => ups.find(x => !x.state);
+// nothing moves. Everything sent only means that it left this phone: the PC knows how much is really there
+async function check1(x) { const u = cur1(); if (!u || x.asked) return; if (u.got < u.size) return x.abort(); x.asked = true; const was = x.at; try { x.at = await here(u); } catch { x.at = null; } x.asked = false; if (going !== x) return; if (x.at === -1 || x.at === was && x.at !== null && x.at < u.size) x.abort(); else x.moved = Date.now(); }
+document.addEventListener("visibilitychange", revive); addEventListener("online", revive);
+setInterval(() => { const u = cur1(); if (going?.moved && u && Date.now() - going.moved > (u.got < u.size ? 30000 : 6000)) check1(going); }, 3000);
 async function run() {
   going = {abort() {}}; $("up").className = ""; $("upa").hidden = true; try { awake = await navigator.wakeLock?.request("screen"); } catch {}
   let u; progress();
-  while (u = ups.find(x => !x.state)) {
-    let why = await room(u.to, u.size); if (u.state) continue;
-    if (!why) { why = await post(u); if (u.state) continue; }
-    if (why === "pc" || why === "cut") {        // the connection dropped, or the PC has a better answer than "failed"
-      await seenAgain(); await new Promise(o => setTimeout(o, 1500)); if (u.state) continue;
-      const w = await room(u.to, u.size); if (u.state) continue; if (!w && u.tries++ < 2) { u.got = 0; continue; } why = w || "file";
+  while (u = cur1()) {
+    let why = "";
+    try { u.id ||= await idOf(u.f, u.to); } catch { why = "file"; }
+    if (!why) why = await room(u.to, u.size); if (u.state) continue;
+    if (!why) try { const at = await here(u); if (at < 0) { u.got = u.size; u.state = "done"; fresh(u.to); keepLeft(); progress(); continue; } if (at > (u.at || 0)) u.tries = 0; u.at = u.got = Math.min(at, u.size); progress(); if (!u.state) why = await post(u); } catch (e) { why = typeof e === "string" ? e : "pc"; }
+    if (u.state) continue;
+    if (why === "pc" || why === "cut" || why === "slow") {        // wait for the connection as long as it takes. Only when the file itself can't be sent there is no point
+      if (why === "pc" && navigator.onLine && u.tries++ > 5 && !await room(u.to, u.size)) why = "file"; else { going = {abort() { nap.wake?.(); }}; if (why !== "cut" || u.tries) u.wait = true; progress(); await nap(Math.min(10000, 700 * 2 ** Math.min(u.tries, 4))); u.wait = false; continue; }
     }
-    u.state = why || "done"; u.got = why ? 0 : u.size; if (!why) fresh(u.to);
-    if (["locked", "unplugged", "unauthorized", "pc"].includes(why)) for (const x of ups) if (!x.state) x.state = why;          // the others can't go either
+    if (u.state) continue; u.state = why || "done"; if (!why) { u.got = u.size; fresh(u.to); } keepLeft();
+    if (["locked", "unplugged", "unauthorized"].includes(why)) for (const x of ups) if (!x.state) x.state = why;          // the others can't go either
     progress();
   }
-  going = null; try { awake?.release(); } catch {} awake = null; finish();
+  going = null; try { awake?.release(); } catch {} awake = null; finish(); tell();
 }
+// the app shows the progress as a notification, and keeps this page running while it is in the background
+function tell() { const u = cur1(), t = Date.now(); if (!window.MasterUpload || u && t - (tell.t || 0) < 700) return; tell.t = t; const total = ups.reduce((a, x) => a + x.size, 0), got = ups.reduce((a, x) => a + (x.state ? x.size : x.got), 0); MasterUpload.show(!!u && !!going, u ? $("upt").textContent : "", total ? got / total : 0); }
+window.stopUpload = () => { if (going) $("upx").click(); };
 let soonAgain; function fresh(to) { clearTimeout(soonAgain); soonAgain = setTimeout(() => { if (!finding && !cur && (path === to || all())) load(); }, 700); }       // new files show up in the open folder
 function progress() {
   const u = ups.find(x => !x.state), n = ups.length; if (!u) return; const total = ups.reduce((a, x) => a + x.size, 0), got = ups.reduce((a, x) => a + (x.state ? x.size : x.got), 0);
-  $("upt").textContent = n === 1 ? u.f.name : `Uploading ${ups.indexOf(u) + 1} of ${n}`; $("ups").textContent = u.size && u.got >= u.size ? "Finishing…" : `${size(got)} of ${size(total)} to ${called(u.to)}`; $("up").style.setProperty("--p", total ? got / total : 0);
+  $("upt").textContent = n === 1 ? u.f.name : `Uploading ${ups.indexOf(u) + 1} of ${n}`; $("ups").textContent = u.wait ? `Waiting for the connection. ${size(got)} of ${size(total)} is done` : u.size && u.got >= u.size ? "Finishing…" : `${size(got)} of ${size(total)} to ${called(u.to)}`; $("up").style.setProperty("--p", total ? got / total : 0); tell();
 }
 function finish() {
-  const bad = ups.filter(x => x.state !== "done" && x.state !== "stop"), good = ups.filter(x => x.state === "done");
+  if (!ups.length) return; const bad = ups.filter(x => x.state !== "done" && x.state !== "stop"), good = ups.filter(x => x.state === "done");
   if (bad.some(x => x.state === "locked")) toast("Unlock Master Control first, then upload again");
   if (!bad.length) { const to = good[0]?.to; ups = []; addShow(); if (good.length) toast((good.length === 1 ? "Uploaded" : `Uploaded ${good.length} files`) + ` to ${called(to)}`); return; }
   $("up").className = "bad"; $("upt").textContent = bad.length === 1 && ups.length === 1 ? "Not uploaded" : `${bad.length} of ${ups.length} not uploaded`; const w = NOT[bad[0].state]; $("ups").textContent = bad[0].state === "locked" ? "Master Control is locked." : w ? (["unplugged", "unauthorized"].includes(bad[0].state) ? w[0] + ". " : "") + w[1] : "Try again."; $("up").style.setProperty("--p", good.length / ups.length); $("upa").hidden = false; $("upx").setAttribute("aria-label", "Close");
 }
-$("upa").onclick = () => { ups = ups.filter(x => x.state !== "done" && x.state !== "stop"); for (const x of ups) { x.state = ""; x.got = x.tries = 0; } $("upx").setAttribute("aria-label", "Stop the upload"); run(); };
-$("upx").onclick = () => { if (!going) { ups = []; $("upx").setAttribute("aria-label", "Stop the upload"); return addShow(); } for (const x of ups) if (!x.state) x.state = "stop"; going.abort(); toast("Upload stopped"); };
+$("upa").onclick = () => { ups = ups.filter(x => x.state !== "done" && x.state !== "stop"); if (!ups.length) return $("files").click(); for (const x of ups) { x.state = ""; x.tries = 0; } $("upx").setAttribute("aria-label", "Stop the upload"); run(); };
+const forget = l => l.forEach(x => x.id && fetch(`${api}drop&id=${x.id}`, {method: "POST"}).catch(() => {}));
+$("upx").onclick = () => { if (!going) { forget(ups.filter(x => x.state !== "done")); ups = []; left.known = []; left.set([]); $("upx").setAttribute("aria-label", "Stop the upload"); return addShow(); } forget(ups.filter(x => !x.state)); for (const x of ups) if (!x.state) x.state = "stop"; left.known = []; left.set([]); going.abort(); toast("Upload stopped"); };
 addEventListener("beforeunload", e => { if (going) e.preventDefault(); });
+{ const l = left.known = left.get(); if (l.length) { $("up").hidden = false; $("up").className = "bad"; document.body.classList.add("up"); $("add").hidden = true; $("files").to = l[0].to; $("upt").textContent = l.length === 1 ? l[0].n : `${l.length} uploads stopped`; $("ups").textContent = "Master Control was closed before this finished. Choose the same file" + (l.length > 1 ? "s" : "") + " again to continue where it stopped."; $("upa").textContent = "Choose"; $("upa").hidden = false; $("up").style.setProperty("--p", 0); } }
 { let n = 0; const has = e => [...e.dataTransfer?.types || []].includes("Files"), on = v => document.body.classList.toggle("drop", v);           // from a computer: drop files on the page
   addEventListener("dragenter", e => { if (has(e)) { n++; on(!finding && !cur); } }); addEventListener("dragleave", e => { if (has(e) && --n < 1) { n = 0; on(false); } }); addEventListener("dragover", e => { if (has(e)) e.preventDefault(); });
   addEventListener("drop", e => { if (!has(e)) return; e.preventDefault(); n = 0; on(false); if (!finding && !cur) upload([...e.dataTransfer.items].filter(i => !i.webkitGetAsEntry?.()?.isDirectory).map(i => i.getAsFile()).filter(Boolean), into()); }); }
