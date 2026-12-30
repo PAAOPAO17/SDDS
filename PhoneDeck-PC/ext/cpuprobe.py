@@ -1,8 +1,19 @@
 """Which programs use the processor (names and numbers only, nothing is changed). GET ?s=8 : the average over that many seconds; % is of the WHOLE processor."""
 import json, time, urllib.parse, os
 
+def rust():
+    """deckfast.dll against the Python version, on made-up sound: same samples, and how long each takes."""
+    import array, importlib.util, math, random, warnings; warnings.simplefilter("ignore"); f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "audio_api.py"); sp = importlib.util.spec_from_file_location("audio_try", f); A = importlib.util.module_from_spec(sp); sp.loader.exec_module(A)
+    if not A.FAST: return {"rust": False}
+    r, P, R, worst, tp, tr = random.Random(1), A.Booster(), A.Booster(), 0, 0, 0
+    for k in range(150):
+        d = array.array("h", [int(r.choice((900, 9000, 30000)) * math.sin(i * .05)) for i in range(2048)]).tobytes(); v, b = r.choice((.3, .8, 1)), r.choice((1, 2, 3)); t0 = time.perf_counter(); x = P.run(A.scaled(d, v), 2, b); t1 = time.perf_counter(); y = R.play(d, 2, v, b); t2 = time.perf_counter(); tp += t1 - t0; tr += t2 - t1
+        worst = max(worst, max(abs(i - j) for i, j in zip(array.array("h", x), array.array("h", y))))
+    return {"rust": True, "difference": worst, "python_ms": round(tp * 1000, 1), "rust_ms": round(tr * 1000, 2)}
+
 def handle(h, method):
     import psutil
+    if "act=rust" in h.path: return h.send(json.dumps(rust()))
     s = min(20, max(2, float(urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query).get("s", ["8"])[0]))); n = psutil.cpu_count() or 1; root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).lower()
     def snap():
         r = {}
