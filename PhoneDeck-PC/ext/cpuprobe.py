@@ -101,17 +101,17 @@ def nets():
     b = r(["powershell", "-NoProfile", "-NonInteractive", "-Command", "Get-NetAdapter -IncludeHidden | ? { $_.HardwareInterface -or $_.Status -eq 'Up' } | % { $_.Name+' | '+$_.InterfaceDescription+' | '+$_.Status+' | '+$_.PhysicalMediaType+' | '+$_.NdisPhysicalMedium+' | '+$_.LinkSpeed+' | '+$_.PnPDeviceID.Substring(0,[Math]::Min(28,$_.PnPDeviceID.Length)) }; 'SVC '+(Get-Service WlanSvc).Status; Get-PnpDevice -Class Net -PresentOnly | % { 'PNP '+$_.FriendlyName+' | '+$_.Status }; Get-NetConnectionProfile | % { 'PROFILE '+$_.InterfaceAlias+' | '+$_.IPv4Connectivity }"])
     import re; return [re.sub(r"((?:SSID|address)\s*:\s*)\S.*", r"\1(hidden)", a), b]
 
-def bin_old():
-    """Asked for by the person on 2026-12-30: the unused old copy C:\\PC-Remote goes to the Recycle Bin (not deleted for good). This path only."""
-    import ctypes; from ctypes import wintypes as W
-    class OP(ctypes.Structure): _fields_ = [("hwnd", W.HWND), ("f", W.UINT), ("src", ctypes.c_void_p), ("to", ctypes.c_void_p), ("fl", W.WORD), ("ab", W.BOOL), ("m", W.LPVOID), ("t", W.LPCWSTR)]
-    q = r"C:\PC-Remote"
-    if not os.path.exists(q): return "not there"
-    b = ctypes.create_unicode_buffer(q + "\0"); o = OP(None, 3, ctypes.addressof(b), None, 0x4454, 0, None, None)      # undo allowed, quiet
-    r = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(o)); return [r, bool(o.ab), sorted(os.listdir(q)) if os.path.exists(q) else "in the Recycle Bin"]
+def app():
+    """The DECK app on the phone: its version, who signed it, when it was installed, whether it is on screen, and its last crashes. Read only."""
+    import importlib.util, re; f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server.py"); sp = importlib.util.spec_from_file_location("server_try", f); V = importlib.util.module_from_spec(sp); sp.loader.exec_module(V)
+    import subprocess
+    def sh(*c): r = subprocess.run([V.ADB, "-d", "shell", *c], capture_output=True, text=True, errors="replace", timeout=25, creationflags=0x08000000); return r.stdout + r.stderr[:300]
+    p = sh("dumpsys", "package", "com.phonedeck.app"); keep = [l.strip()[:200] for l in p.splitlines() if re.search(r"versionCode|versionName|signatures|Signing|InstallTime|lastUpdate|installerPackage", l)]
+    x = sh("dumpsys", "activity", "exit-info", "com.phonedeck.app"); ex = [l.strip()[:200] for l in x.splitlines() if re.search(r"timestamp|reason|description", l)][:24]
+    return {"pkg": keep, "exits": ex, "top": [l.strip()[:160] for l in sh("dumpsys", "activity", "activities").splitlines() if "ResumedActivity" in l][:3], "webview": [l.strip()[:120] for l in sh("dumpsys", "webviewupdate").splitlines() if "Current WebView" in l], "sha": sh("sh", "-c", "sha256sum $(pm path com.phonedeck.app | cut -d: -f2)")[:120]}
 
 def handle(h, method):
-    if "act=binold" in h.path and method == "POST": return h.send(json.dumps(bin_old()))
+    if "act=app" in h.path: return h.send(json.dumps(app()))
     if "act=nets" in h.path: return h.send(json.dumps(nets()))
     if "act=boxes" in h.path: return h.send(json.dumps(boxes()))
     if "act=uses" in h.path: return h.send(json.dumps(uses()))
