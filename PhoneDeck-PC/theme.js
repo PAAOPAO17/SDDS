@@ -208,17 +208,19 @@ function waitPc(url){if(document.getElementById("pd-wait"))return;const o=docume
   o.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.86);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 18px system-ui";
   o.innerHTML="<div>Waiting for the PC…</div><div style='font:400 13px system-ui;opacity:.7'>It opens by itself when the PC is back · tap to cancel</div>";document.body.append(o);
   const t=setInterval(async()=>{if(await reach()){clearInterval(t);location.href=url}},1500);o.onclick=()=>{clearInterval(t);o.remove()}}
+// a page that draws itself again takes away what the finger is on, and then the end of the swipe only reaches that taken-away part: the page stayed half swiped. So a swipe also listens there
+const hold=(el,mv,end)=>{const c=new AbortController(),o={signal:c.signal},f=e=>{if(!e.touches.length||e.type==="touchcancel"){c.abort();el.isConnected||end(e)}};el.addEventListener("touchend",f,o);el.addEventListener("touchcancel",f,o);el.addEventListener("touchmove",e=>{el.isConnected||mv(e)},{passive:false,signal:c.signal})};
 // ---- swipe up on the deck: into the New look, and out of it again. The deck follows the finger; let go early and it falls back. A list that still has something below scrolls first, except from the bottom edge
 (()=>{const P=location.pathname;if(P!=="/"&&P!==MP)return;const B=()=>document.body,need=()=>Math.min(170,innerHeight*.26);let x0=null,y0,t0,m,on,go1=0,lab,busy=0;
 const below=el=>{for(;el&&el.nodeType===1;el=el.parentElement){const o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollTop+el.clientHeight<el.scrollHeight-3)return true}return false};
 const last=shade;
 const label=()=>{const l=document.createElement("div");l.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99;display:flex;flex-direction:column;align-items:center;gap:5px;padding-bottom:22px;pointer-events:none;color:var(--text,#fff);font:500 15px Geist,Inter,system-ui,sans-serif;opacity:0";l.innerHTML=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 6-6 6 6"/></svg><span></span>`;document.documentElement.append(l);return l};
 const free=()=>{const b=B();b.style.transition=b.style.transform=b.style.opacity="";lab&&lab.remove();lab=null};
-addEventListener("touchstart",e=>{x0=null;m=on=0;const f=document.getElementById("fm");if(busy||e.touches.length!==1||B().classList.contains("ov")||f&&getComputedStyle(f).display!=="none"||e.target.closest("input,select,textarea,.pdv,#volbar,[data-noswipe]"))return;const t=e.touches[0];if(below(e.target)&&t.clientY<innerHeight*.86)return;x0=t.clientX;y0=t.clientY;t0=performance.now()},{passive:true});
-addEventListener("touchmove",e=>{if(x0==null)return;if(window.__ringDrag||e.touches.length>1){if(on)B().animate([{transform:B().style.transform},{transform:"none"}],180);free();x0=null;return}const t=e.touches[0],dx=t.clientX-x0,up=y0-t.clientY;
+addEventListener("touchstart",e=>{x0=null;m=on=0;const f=document.getElementById("fm");if(busy||e.touches.length!==1||B().classList.contains("ov")||f&&getComputedStyle(f).display!=="none"||e.target.closest("input,select,textarea,.pdv,#volbar,[data-noswipe]"))return;const t=e.touches[0];if(below(e.target)&&t.clientY<innerHeight*.86)return;x0=t.clientX;y0=t.clientY;t0=performance.now();hold(e.target,mv,end)},{passive:true});
+const mv=e=>{if(x0==null)return;if(window.__ringDrag||e.touches.length>1){if(on)B().animate([{transform:B().style.transform},{transform:"none"}],180);free();x0=null;return}const t=e.touches[0],dx=t.clientX-x0,up=y0-t.clientY;
  if(!m){if(Math.abs(dx)<10&&Math.abs(up)<10)return;m=1;on=up>0&&up>Math.abs(dx)*1.5;if(!on){x0=null;return}lab=label();go1=-1}
  if(e.cancelable)e.preventDefault();const u=Math.max(0,up),b=B(),q=u>=need()?1:0;b.style.transition="none";b.style.transform=`translateY(${-u*.5}px)`;b.style.opacity=1-Math.min(u/need(),1)*.55;lab.style.opacity=Math.min(1,u/need()*1.3);
- if(q!==go1){if(go1>=0||q)window.buzz&&buzz(12);go1=q;lab.lastChild.textContent=q?"Let go for "+(isMono()?"Classic look":"New look"):isMono()?"Classic look":"New look"}},{passive:false});
+ if(q!==go1){if(go1>=0||q)window.buzz&&buzz(12);go1=q;lab.lastChild.textContent=q?"Let go for "+(isMono()?"Classic look":"New look"):isMono()?"Classic look":"New look"}};addEventListener("touchmove",mv,{passive:false});
 const end=e=>{if(x0==null||!on){x0=null;return}const u=Math.max(0,y0-(e.changedTouches?e.changedTouches[0].clientY:y0)),fast=u>70&&u/(performance.now()-t0)>.9,b=B(),o=b.style.opacity;x0=null;
  if(e.type==="touchend"&&(u>=need()||fast)){busy=1;b.style.transition="transform .2s cubic-bezier(.4,0,1,1),opacity .2s";b.style.transform=`translateY(${-innerHeight*.6}px)`;b.style.opacity=0;lab.style.transition="opacity .2s";lab.style.opacity=0;
   setTimeout(async()=>{if(!await reach()){free();busy=0;return toast("PC not reached")}try{sessionStorage.pdUp=1}catch(x){}setMono(isMono()?null:last());setTimeout(()=>{free();busy=0},1500)},200);return}
@@ -231,12 +233,13 @@ try{if(sessionStorage.pdUp){delete sessionStorage.pdUp;const f=()=>document.body
 (()=>{const P=location.pathname;if(P==="/"||P==="/idle"||P===MP)return;let x0,y0,m,on,B=document.body;
 const scrolled=el=>{for(;el&&el.nodeType===1;el=el.parentElement){const o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll"||el===document.documentElement)&&el.scrollHeight>el.clientHeight+2&&el.scrollTop>0)return true}return false};
 addEventListener("touchstart",e=>{B=document.body;m=0;on=0;if(e.touches.length!==1||e.target.closest("input,select,textarea,.pdv,[data-noswipe]")){x0=null;return}
- const t=e.touches[0];x0=t.clientX;y0=t.clientY;if(scrolled(e.target)&&y0>innerHeight*.28)x0=null},{passive:true});
-addEventListener("touchmove",e=>{if(x0==null)return;const t=e.touches[0],dx=t.clientX-x0,dy=t.clientY-y0;
+ const t=e.touches[0];if(B.style.transform)back();x0=t.clientX;y0=t.clientY;if(scrolled(e.target)&&y0>innerHeight*.28)x0=null;else hold(e.target,mv,end)},{passive:true});
+const back=()=>{B.style.transition=B.style.transform=B.style.opacity=""};addEventListener("pageshow",e=>{if(e.persisted)back()});      // coming back to this page: never still half way
+const mv=e=>{if(x0==null)return;const t=e.touches[0],dx=t.clientX-x0,dy=t.clientY-y0;
  if(!m){if(Math.abs(dx)<12&&Math.abs(dy)<12)return;m=1;on=dy>0&&dy>Math.abs(dx)*1.4;if(!on){x0=null;return}}
- if(!on)return;if(e.cancelable)e.preventDefault();B.style.transition="none";B.style.transform=`translateY(${dy*.55}px) scale(${1-Math.min(dy/1800,.07)})`;B.style.opacity=1-Math.min(dy/900,.4)},{passive:false});
-const end=e=>{if(x0==null||!on){x0=null;return}const dy=(e.changedTouches?e.changedTouches[0].clientY:y0)-y0;x0=null;if(VT&&dy>110)return go("/","down");      // the page goes on from where your finger left it
- B.style.transition="";B.style.transform="";B.style.opacity="";
+ if(!on)return;if(e.cancelable)e.preventDefault();B.style.transition="none";B.style.transform=`translateY(${dy*.55}px) scale(${1-Math.min(dy/1800,.07)})`;B.style.opacity=1-Math.min(dy/900,.4)};addEventListener("touchmove",mv,{passive:false});
+const end=e=>{if(x0==null||!on){x0=null;return}const dy=(e.changedTouches?e.changedTouches[0].clientY:y0)-y0;x0=null;if(VT&&dy>110){setTimeout(back,2500);return go("/","down")}      // the page goes on from where your finger left it
+ back();
  if(dy>110)go("/","down");else B.animate([{transform:`translateY(${dy*.55}px)`},{transform:"none"}],{duration:260,easing:"cubic-bezier(.2,1.4,.4,1)"})};
 addEventListener("touchend",end);addEventListener("touchcancel",end)})();
 // ---- icons
