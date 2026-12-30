@@ -282,7 +282,7 @@ const B={
        else{r.querySelector("i").style.width=v+"%";r.querySelector("em").textContent=n+"%"}});
      const u=s.uptime;e.lastChild.textContent="Up "+(u/3600|0)+"h "+(u/60%60|0)+"m"+(s.battery&&!keys.includes("bat")?" · 🔋 "+s.battery.pct+"%"+(s.battery.plugged?" ⚡":""):"")}catch(x){}}},
  music(w,e){e.classList.add("ms-"+((w.opts||{}).style||autoSt(e,"music")||"card"));e.innerHTML="<div class=mw><div class=cv></div><div style='flex:1;min-width:0'><b>Nothing playing</b><small></small><div class=pb><i></i></div></div></div>";let id="";
-   e.tick=async()=>{try{const s=await(await fetch("/api/music/now")).json();const t=e.querySelector("b");
+   e.tick=async()=>{try{const s=await(await fetch("/api/music/now")).json();window.pdSongs&&pdSongs.see(s);const t=e.querySelector("b");
      if(!s.active){t.textContent="Nothing playing";return}t.textContent=s.title;e.querySelector("small").textContent=s.artist;
      e.querySelector(".pb i").style.width=(s.dur?s.pos/s.dur*100:0)+"%";
      const ak=s.art?s.id+":"+s.artv:"";if(ak!==id){id=ak;const cu=ak?`url(/api/music/art?k=${s.id}&v=${s.artv})`:"none";e.querySelector(".cv").style.backgroundImage=cu;e.style.setProperty("--cv",cu)}}catch(x){}}}
