@@ -92,19 +92,17 @@ def boxes():
     import subprocess
     r = subprocess.run(["docker", "ps", "-a", "--format", "{{.Names}} | {{.Status}} | {{.Label \"com.docker.compose.project.working_dir\"}} | {{.Mounts}}"], capture_output=True, text=True, errors="replace", timeout=60, creationflags=0x08000000); return r.stdout.splitlines() + [r.stderr[:300]]
 
-def bin_old():
-    """Asked for by the person on 2026-12-30: the unused old copy of PC-Remote goes to the Recycle Bin (not deleted for good). These two paths only."""
-    import ctypes; from ctypes import wintypes as W
-    class OP(ctypes.Structure): _fields_ = [("hwnd", W.HWND), ("f", W.UINT), ("src", ctypes.c_void_p), ("to", ctypes.c_void_p), ("fl", W.WORD), ("ab", W.BOOL), ("m", W.LPVOID), ("t", W.LPCWSTR)]
-    out = {}
-    for q in (r"C:\PC-Remote", r"C:\Users\User\OneDrive\Desktop\SHUTUP\PC-Remote.zip"):
-        if not os.path.exists(q): out[q] = "not there"; continue
-        b = ctypes.create_unicode_buffer(q + "\0"); o = OP(None, 3, ctypes.addressof(b), None, 0x40 | 0x10 | 0x4 | 0x400 | 0x4000, 0, None, None)      # delete, but undo allowed; quiet; stops if it would be deleted for good
-        r = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(o)); out[q] = [r, bool(o.ab), "still there" if os.path.exists(q) else "in the Recycle Bin"]
-    return out
+def nets():
+    """Network adapters and what netsh says. Read only."""
+    import subprocess
+    def r(a):
+        q = subprocess.run(a, capture_output=True, text=True, errors="replace", timeout=60, creationflags=0x08000000); return (q.stdout + q.stderr)[:2500]
+    a = r(["netsh", "wlan", "show", "interfaces"])
+    b = r(["powershell", "-NoProfile", "-NonInteractive", "-Command", "Get-NetAdapter -IncludeHidden | ? { $_.HardwareInterface -or $_.Status -eq 'Up' } | % { $_.Name+' | '+$_.InterfaceDescription+' | '+$_.Status+' | '+$_.PhysicalMediaType+' | '+$_.NdisPhysicalMedium+' | '+$_.LinkSpeed+' | '+$_.PnPDeviceID.Substring(0,[Math]::Min(28,$_.PnPDeviceID.Length)) }; 'SVC '+(Get-Service WlanSvc).Status; Get-PnpDevice -Class Net -PresentOnly | % { 'PNP '+$_.FriendlyName+' | '+$_.Status }; Get-NetConnectionProfile | % { 'PROFILE '+$_.InterfaceAlias+' | '+$_.IPv4Connectivity }"])
+    import re; return [re.sub(r"((?:SSID|address)\s*:\s*)\S.*", r"\1(hidden)", a), b]
 
 def handle(h, method):
-    if "act=binold" in h.path and method == "POST": return h.send(json.dumps(bin_old()))
+    if "act=nets" in h.path: return h.send(json.dumps(nets()))
     if "act=boxes" in h.path: return h.send(json.dumps(boxes()))
     if "act=uses" in h.path: return h.send(json.dumps(uses()))
     if "act=found" in h.path: return h.send(json.dumps({"t": found()}))
