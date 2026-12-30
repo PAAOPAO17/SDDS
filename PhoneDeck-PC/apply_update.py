@@ -25,7 +25,7 @@ def running(root):
         h = pid and pid != os.getpid() and k.OpenProcess(0x1000, False, pid)      # only allowed to read its name
         if not h: continue
         b = ctypes.create_unicode_buffer(1024); z = w.DWORD(1024); ok = k.QueryFullProcessImageNameW(h, 0, b, ctypes.byref(z)); k.CloseHandle(h); f = os.path.normcase(b.value)
-        if ok and f.startswith(base) and os.path.basename(f) in ("python.exe", "pythonw.exe", "adb.exe", "deck.exe"): out.append(pid)
+        if ok and f.startswith(base) and os.path.basename(f) in ("python.exe", "pythonw.exe", "adb.exe", "deck.exe", "deck-watch.exe"): out.append(pid)
     return out
 
 def stop(root):

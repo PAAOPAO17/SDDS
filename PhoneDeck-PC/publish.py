@@ -8,6 +8,7 @@ from paths import ROOT
 OWNER = {"git_sync", "git_tab", "publish", "selftest"}      # never leave this PC as part of DECK
 START = ("tray", "studio", "server", "phone_setup", "apply_update", "updates_tab", "make_icon")
 WEB = ("palettes.json", "index.html", "idle.html", "files.html", "music.html", "tv.html", "edit.html", "theme.js", "icon.ico", "version.json")
+EXTRA = ("deck-watch.exe", "deckfast.dll")      # helper programs: taken along when they are here, not missed when they are not
 FOLDERS = ("fonts", "logos", "youtube-music-upnext")
 HELPERS = {"crashinfo.py", "perflog.py", "studiocheck.py", "studiomotion.py", "studioshot.py", "studiotime.py", "usbcheck.py"}      # for testing
 DROP = {"chrome", "notepad", "pkg-voicemod", "pkg-rgbsync", "page-music-cinematic-fast"}      # buttons a new deck does not start with
@@ -50,6 +51,8 @@ def build(app, version, src=ROOT):
     for m in modules(src): shutil.copy(src / (m + ".py"), app)
     for n in WEB:
         if n != "version.json": shutil.copy(src / n, app)
+    for n in EXTRA:
+        if (src / n).is_file(): shutil.copyfile(src / n, app / n)
     for n in FOLDERS: shutil.copytree(src / n, app / n)
     for n in ("ext", "pages", "plugins"): shutil.copytree(src / n, d / n, ignore=lambda _, f: [x for x in f if x in HELPERS or x == "__pycache__" or x.endswith((".bak", ".part", ".tmp"))])
     (app / "version.json").write_text(json.dumps({"version": version, "runtime": RUNTIME}), encoding="utf-8")
@@ -108,7 +111,7 @@ def plan():
 def _source(repo):
     """The program's own source files go to PhoneDeck-PC/ in the repository too (GitHub auto only sends pages, features and buttons)."""
     d = repo / "PhoneDeck-PC"
-    for n in [m + ".py" for m in set(modules(ROOT)) | OWNER if (ROOT / (m + ".py")).is_file()] + [w for w in WEB if (ROOT / w).is_file()]:
+    for n in [m + ".py" for m in set(modules(ROOT)) | OWNER if (ROOT / (m + ".py")).is_file()] + [w for w in WEB + EXTRA if (ROOT / w).is_file()]:
         if not (d / n).is_file() or (d / n).read_bytes() != (ROOT / n).read_bytes(): shutil.copy2(ROOT / n, d / n)
     for f in FOLDERS: shutil.copytree(ROOT / f, d / f, dirs_exist_ok=True)
 

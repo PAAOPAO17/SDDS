@@ -1,5 +1,5 @@
 """File vault living on the PHONE's storage (via adb): browse, view, organize, tag, convert."""
-import hashlib, json, mimetypes, os, re, posixpath, shlex, shutil, subprocess, tempfile, time, urllib.parse
+import hashlib, io, json, mimetypes, os, re, posixpath, shlex, shutil, socket, struct, subprocess, tempfile, threading, time, urllib.parse
 from pathlib import Path
 
 from paths import ROOT, DATA
@@ -26,6 +26,41 @@ def adb(*a, timeout=300):
     return r.stdout.decode("utf-8", "replace")
 
 def sh(cmd): return adb("shell", cmd)
+
+def phone(cmd, timeout=300, ask=""):
+    """Runs a command on the phone and returns the open connection its output arrives on. Talks to the adb server directly: starting adb.exe for each question took most of the time."""
+    s = socket.create_connection(("127.0.0.1", int(os.environ.get("ANDROID_ADB_SERVER_PORT", 5037))), 3)
+    try:
+        s.settimeout(timeout); dev = os.environ.get("ANDROID_SERIAL")
+        for ask in ("host:transport:" + dev if dev else "host:transport-any", ask or "exec:{ " + cmd + "\n} 2>/dev/null"):
+            b = ask.encode(); s.sendall(b"%04x" % len(b) + b); r = b""
+            while len(r) < 4:
+                x = s.recv(4 - len(r))
+                if not x: break
+                r += x
+            if r != b"OKAY": raise OSError("adb did not take the command")
+        return s
+    except Exception: s.close(); raise
+
+def fetch(path):
+    """One file as bytes, over adb's own file transfer: for a big photo about three times as fast as reading what cat prints."""
+    try:
+        with phone("", ask="sync:") as s, s.makefile("rb") as f:
+            b = path.encode(); s.sendall(b"RECV" + struct.pack("<I", len(b)) + b); out = []
+            while True:
+                k = f.read(8); n = struct.unpack("<I", k[4:])[0] if len(k) == 8 else 0
+                if k[:4] == b"DONE": return b"".join(out)
+                if k[:4] != b"DATA": raise OSError("no such file, or the cable came out")
+                x = f.read(n); out.append(x)
+                if len(x) < n: raise OSError("the cable came out")
+    except OSError: return read_phone(f"cat {q(path)}")
+
+def read_phone(cmd):
+    """The whole output, as bytes. When the direct way does not work (adb server not started yet), adb.exe does it, and starts the server."""
+    try:
+        with phone(cmd) as s, s.makefile("rb") as f: return f.read()
+    except OSError:
+        return subprocess.run([ADB, "exec-out", cmd], capture_output=True, timeout=300, creationflags=NOWIN).stdout
 
 def _pc_size(p):      # (files, bytes) of a PC file or folder
     p = Path(p); fs = [p] if p.is_file() else [f for f in p.rglob("*") if f.is_file()]
@@ -112,16 +147,17 @@ def retag(old, new):
 
 def listing(rel):
     p, rel = full(rel)
-    sh(f"mkdir -p {q(VAULT)}")
     t, items = tags(), []
-    for line in sh(f"ls -la {q(p)}").splitlines():
+    # through cat: written straight to this connection, ls puts a backslash before every space in a name
+    out, _, df = read_phone(f"[ -d {q(VAULT)} ] || mkdir -p {q(VAULT)}; ls -la {q(p)} | cat; echo; echo //free; df -h /sdcard").decode("utf-8", "replace").rpartition("\n//free")
+    for line in out.splitlines():
         f = line.split(None, 7)
         if len(f) < 8 or f[7].startswith("."): continue
         name, d = f[7], f[0][0] == "d"
         items.append({"name": name, "dir": d, "size": int(f[4]) if f[4].isdigit() else 0,
                       "mtime": f"{f[5]} {f[6]}", "cat": "Folder" if d else cat(name),
                       "tags": t.get(f"{rel}/{name}".lstrip("/"), [])})
-    df = sh("df -h /sdcard").splitlines()
+    df = df.strip().splitlines()
     return {"path": rel, "items": items, "free": df[-1].split()[3] if len(df) > 1 else "?"}
 
 def dupes(rel=""):
@@ -146,25 +182,57 @@ def dupes(rel=""):
     out = [{"size": size_of[fs[0]], "files": sorted(fs)} for fs in same.values() if len(fs) > 1]
     return sorted(out, key=lambda g: -g["size"] * (len(g["files"]) - 1))
 
-def raw(h, rel):
+def raw(h, rel, keep=False):
+    """The file itself. A video or a song may ask for a part of it, so it starts at once and you can jump in it."""
     p, _ = full(rel)
-    h.send_response(200)
-    h.send_header("Content-Type", mimetypes.guess_type(p)[0] or "application/octet-stream")
-    h.end_headers()
-    pr = subprocess.Popen([ADB, "exec-out", f"cat {q(p)}"], stdout=subprocess.PIPE, creationflags=NOWIN)
-    shutil.copyfileobj(pr.stdout, h.wfile, 1 << 16)
+    if cat(p) == "Photos" and not h.headers.get("Range"):
+        b = fetch(p)
+        return h.send(b, mimetypes.guess_type(p)[0] or "application/octet-stream", cache="private, max-age=86400" if keep else "no-store") if b else h.send('{"error":"not found"}', code=404)
+    m = re.fullmatch(r"bytes=(\d+)-(\d*)", h.headers.get("Range") or "")
+    a = int(m[1]) if m else 0; n = int(m[2]) - a + 1 if m and m[2] else 0
+    if n < 0: m, a, n = None, 0, 0
+    cut = (f"tail -c +{a + 1} {q(p)}" if a else f"cat {q(p)}") + (f" | head -c {n}" if n else "")
+    cmd = f"stat -c %s {q(p)}; {cut}"; pr = None
+    try: s = phone(cmd); f = s.makefile("rb", 1 << 18)
+    except OSError: s = None; pr = subprocess.Popen([ADB, "exec-out", cmd], stdout=subprocess.PIPE, creationflags=NOWIN); f = pr.stdout
+    try:
+        size = f.readline().strip()
+        if not size.isdigit(): return h.send('{"error":"not found"}', code=404)
+        size = int(size)
+        if m and a >= size:
+            h.send_response(416); h.send_header("Content-Range", f"bytes */{size}"); h.send_header("Content-Length", "0"); return h.end_headers()
+        left = min(n or size, size - a)
+        h.send_response(206 if m else 200)
+        h.send_header("Content-Type", mimetypes.guess_type(p)[0] or "application/octet-stream")
+        h.send_header("Accept-Ranges", "bytes"); h.send_header("Content-Length", str(left))
+        h.send_header("Cache-Control", "private, max-age=86400" if keep else "no-store")
+        if m: h.send_header("Content-Range", f"bytes {a}-{a + left - 1}/{size}")
+        h.end_headers(); h.connection.settimeout(None)      # a paused video takes no data for a long time
+        try:
+            while left:
+                b = f.read1(min(left, 1 << 18))
+                if not b: h.close_connection = True; break      # the cable came out: the browser must not wait for the rest
+                h.wfile.write(b); left -= len(b)
+            h.connection.settimeout(h.timeout)
+        except OSError: h.close_connection = True      # the player jumped elsewhere or was closed
+    finally:
+        f.close()
+        if s: s.close()
+        if pr: pr.kill()
+
+_THUMBS = threading.BoundedSemaphore(3)      # three pictures at a time: the PC and the cable stay free for the rest
 
 def thumb(h, rel, m):
     p, _ = full(rel)
     f = CACHE / (hashlib.md5((p + m).encode()).hexdigest() + ".jpg")
     if not f.exists():
         from PIL import Image, ImageOps
-        d = Path(tempfile.mkdtemp()); tmp = d / "x"
-        adb("pull", p, str(tmp))
-        im = ImageOps.exif_transpose(Image.open(tmp)); im.thumbnail((360, 360))
-        im.convert("RGB").save(f, "JPEG", quality=80)
-        shutil.rmtree(d)
-    h.send(f.read_bytes(), "image/jpeg")
+        with _THUMBS:
+            if not f.exists():
+                im = Image.open(io.BytesIO(fetch(p))); im.draft("RGB", (360, 360))      # a JPEG is unpacked at a fraction of its size
+                im = ImageOps.exif_transpose(im); im.thumbnail((360, 360))
+                part = f.with_suffix(f".{threading.get_ident()}.part"); im.convert("RGB").save(part, "JPEG", quality=80); os.replace(part, f)
+    h.send(f.read_bytes(), "image/jpeg", cache="private, max-age=31536000, immutable" if m else "no-store")      # m changes when the picture does
 
 def soffice():
     return shutil.which("soffice") or next((x for x in (
@@ -190,6 +258,15 @@ def convert(rel, to):
     adb("push", str(out), posixpath.dirname(p) + "/" + out.name)
     shutil.rmtree(work)
     return out.name
+
+def sortable(rel, items=None):
+    """The files that Organize would move in this one folder. Its folders stay, and so do photos that already are in a folder named Photos."""
+    return [i for i in (listing(rel)["items"] if items is None else items) if not i["dir"] and i["cat"] != posixpath.basename(rel)]
+
+def to_sort(rel, items=None):      # how many of each kind
+    n = {}
+    for i in sortable(rel, items): n[i["cat"]] = n.get(i["cat"], 0) + 1
+    return n
 
 def op(d):
     o = d["op"]; p, rel = full(d.get("path", "")); base = posixpath.basename(p)
@@ -217,10 +294,13 @@ def op(d):
         cur.remove(tg) if tg in cur else cur.append(tg)
         t[rel] = cur; TAGS.write_text(json.dumps(t))
     elif o == "organize":
-        for i in listing(rel)["items"]:
-            if not i["dir"]:
-                dst = f"{p}/{i['cat']}"
-                sh(f"mkdir -p {q(dst)}; mv {q(p + '/' + i['name'])} {q(dst + '/')}")
+        by = {}
+        for i in sortable(rel): by.setdefault(i["cat"], []).append(q(p + "/" + i["name"]))
+        for c, fs in by.items():      # many files in one command
+            while fs:
+                n, L = 0, 0
+                while n < len(fs) and n < 60 and (not n or L + len(fs[n]) < 5000): L += len(fs[n]) + 1; n += 1
+                sh(f"mkdir -p {q(p + '/' + c)}; mv -n {' '.join(fs[:n])} {q(p + '/' + c + '/')}"); fs = fs[n:]
     elif o == "convert": return {"ok": True, "name": convert(rel, d["to"])}
     return {"ok": True}
 
@@ -231,7 +311,7 @@ def handle(h, method):
     try:
         if method == "GET":
             if r == "list": return h.send(json.dumps(listing(a.get("path", ""))))
-            if r == "raw": return raw(h, a["path"])
+            if r == "raw": return raw(h, a["path"], bool(a.get("m")))
             if r == "thumb": return thumb(h, a["path"], a.get("m", ""))
             return h.send('{"error":"not found"}', code=404)
         body = h.rfile.read(int(h.headers.get("Content-Length", 0)))

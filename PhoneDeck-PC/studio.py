@@ -1,17 +1,18 @@
 """DECK: edit the deck layout and manage the phone's files, from the PC."""
 import json, os, re, shutil, subprocess, sys, tempfile, threading, time
+import pathlib
 import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import ttk, filedialog, messagebox, simpledialog, colorchooser
 from paths import ROOT, DATA
 import paths
 import files_api as F
+import newlook
+import files_view as V
 
 CFG = DATA / "buttons.json"
 PORT, PKG = int(os.environ.get("PHONEDECK_PORT", "38765")), "com.phonedeck.app"
 UI_FLAG = DATA / "studio_ui.txt"   # minimal look is the default; "classic" there brings the old colourful one back (Appearance)
-try: MIN = UI_FLAG.read_text().strip() != "classic"
-except OSError: MIN = True
 MOVE_FLAG = DATA / "studio_motion.txt"      # "off" there stops the animations (Appearance)
 try: MOVE = [MOVE_FLAG.read_text().strip() != "off"]
 except OSError: MOVE = [True]
@@ -37,11 +38,25 @@ def _palette():
     d[4] = _mix(d[0], d[3], .68)
     while _lum(d[5]) < .16: d[5] = _mix(d[5], "#ffffff", .15)      # an accent too dark to see on the panels gets lighter
     return tuple(d)
-BG, S1, S2, TX, MU, AC = _palette() if MIN else ("#0b0f19", "#161c2b", "#222a3c", "#e5e7eb", "#9ca3af", "#818cf8")
-BG0, S3, ON_AC = (_mix(BG, "#000000", .2), _mix(S2, TX, .1), _mix(AC, "#000000", .86) if _lum(AC) > .18 else "#ffffff") if MIN else ("#0b0f19", "#222a3c", "#0b0f19")   # window behind the panels, hairlines, text on the accent
-SEL = _mix(S1, AC, .14) if MIN else S2; EDGE = S1   # selected row, quiet edge of a card
-MINT, LAV, AMBER, ROSE, SKY = "#62dac2", "#b48ef6", "#f8c54f", "#f47183", "#5fc1f2"
-FB = ("Segoe UI Semibold", 10)      # titles and the main button
+MONO = ""      # "mono" or "monodark" while the New look is on (newlook.py)
+_NAMES = "MONO MIN BG S1 S2 TX MU AC BG0 S3 ON_AC SEL EDGE MINT LAV AMBER ROSE SKY FUI FB".split()
+def _colours(look=None):
+    """Works out every colour and font for the look that is chosen now. Runs when this file loads, and again when the look changes while the window is open."""
+    global MONO, MIN, BG, S1, S2, TX, MU, AC, BG0, S3, ON_AC, SEL, EDGE, MINT, LAV, AMBER, ROSE, SKY, FUI, FB
+    MONO = newlook.want() if look is None else look
+    if not (MONO and newlook.ready()): MONO = ""
+    try: MIN = bool(MONO) or UI_FLAG.read_text().strip() != "classic"
+    except OSError: MIN = True
+    BG, S1, S2, TX, MU, AC = newlook.COLOURS[MONO] if MONO else _palette() if MIN else ("#0b0f19", "#161c2b", "#222a3c", "#e5e7eb", "#9ca3af", "#818cf8")
+    BG0, S3, ON_AC = (BG, _mix(S2, TX, .1), BG) if MONO else (_mix(BG, "#000000", .2), _mix(S2, TX, .1), _mix(AC, "#000000", .86) if _lum(AC) > .18 else "#ffffff") if MIN else ("#0b0f19", "#222a3c", "#0b0f19")   # window behind the panels, hairlines, text on the accent
+    SEL = _mix(S1, AC, .1 if MONO else .14) if MIN else S2; EDGE = S1   # selected row, quiet edge of a card
+    MINT, LAV, AMBER, ROSE, SKY = (MU, MU, _mix(S1, TX, .7), TX, MU) if MONO else ("#62dac2", "#b48ef6", "#f8c54f", "#f47183", "#5fc1f2")
+    FUI = newlook.FONT[0] if MONO else "Segoe UI"; FB = semi(10)      # letters; titles and the main button
+    for m in list(sys.modules.values()):      # the tabs in files of their own took these names from here
+        if m and getattr(m, "__name__", "") in ("studio", "git_tab", "guard_tab", "updates_tab") and m.__dict__ is not globals(): m.__dict__.update({n: globals()[n] for n in _NAMES if n in m.__dict__})
+def pt(size): return size + 1 if MONO else size      # the round letters look smaller than the ones of Windows
+def semi(size): return (FUI, pt(size), "bold") if MONO else ("Segoe UI Semibold", size)
+newlook.S = newlook.S or sys.modules[__name__]; _colours()
 ACTIONS = ["launch", "url", "cmd", "hotkey", "plugin", "open", "audio", "pc"]
 HINTS = {"launch": "App name or path, e.g. chrome", "url": "https://...", "cmd": "Command to run",
          "hotkey": "Keys separated by commas: ctrl,shift,esc", "plugin": "Plugin file name (no .py)",
@@ -91,8 +106,9 @@ ICONS = {"deck": "B4,4,10.5,10.5,2 B13.5,4,20,10.5,2 B4,13.5,10.5,20,2 B13.5,13.
 _icons = {}
 def icon(name, size, col):
     """One of the line icons as a picture in this colour, or None without Pillow. Drawn once, then reused."""
-    key = (name, size, col)
+    key = (name, size, col, MONO)
     if key in _icons: return _icons[key]
+    if MONO: _icons[key] = newlook.icon(name, size, col); return _icons[key]
     try:
         from PIL import Image, ImageDraw, ImageTk
         k = size * 6 / 24; m = Image.new("L", (size * 6, size * 6), 0); d = ImageDraw.Draw(m); w = 1.7 * k; r = w / 2; dot = lambda x, y: d.ellipse((x - r, y - r, x + r, y + r), fill=255)
@@ -123,7 +139,7 @@ class More(Btn):
     """A "more" button: opens a short menu with the things that are needed now and then. items: (text, command)"""
     def __init__(self, parent, items, text="More"):
         super().__init__(parent, text=text, width=-6, command=self.open); self.items = items
-        self.menu = tk.Menu(self, tearoff=0, bg=S2, fg=TX, activebackground=AC, activeforeground=ON_AC, bd=0, relief="flat", font=("Segoe UI", 10))
+        self.menu = tk.Menu(self, tearoff=0, bg=S2, fg=TX, activebackground=AC, activeforeground=ON_AC, bd=0, relief="flat", font=(FUI, pt(10)))
         for t, c in items: self.menu.add_command(label="  " + t + "  ", command=c)
     def open(self): self.menu.tk_popup(self.winfo_rootx(), self.winfo_rooty() + self.winfo_height() + 4)
 
@@ -182,7 +198,7 @@ class ScrollArea(ttk.Frame):
 def bar_(sb):      # a list whose content fits shows no scroll bar
     def put(a, b):
         off = float(a) <= 0 and float(b) >= 1; sb.set(a, b)
-        if MIN and off != getattr(sb, "off_", None): sb.off_ = off; sb.configure(style="Off.Vertical.TScrollbar" if off else "Vertical.TScrollbar")
+        if MIN and off != getattr(sb, "off_", None): sb.off_ = off; sb.configure(style=("Off." if off else "") + ("Vertical" if str(sb.cget("orient")) == "vertical" else "Horizontal") + ".TScrollbar")
     return put
 
 def _wheel(e):   # one wheel handler for the whole window: it scrolls the column under the pointer
@@ -199,8 +215,8 @@ class Drop(tk.Canvas):
         self.bind("<Enter>", lambda e: self.light(1)); self.bind("<Leave>", lambda e: self.light(0))
     def draw(self):
         W = self.winfo_width(); self.delete("all")
-        i = self.create_text(W / 2, 0, text=self.text, font=("Segoe UI", 10), width=max(100, W - 48), justify="center", anchor="n", tags="t"); b = self.bbox(i); h = b[3] - b[1] + 32
-        self.move(i, 0, 16); r = rrect(self, 1, 1, W - 2, h - 2, 12, dash=(4, 4), tags="r"); self.tag_lower(r); self.show(self.lit)
+        i = self.create_text(W / 2, 0, text=self.text, font=(FUI, pt(10)), width=max(100, W - 48), justify="center", anchor="n", tags="t"); b = self.bbox(i); h = b[3] - b[1] + 32
+        self.move(i, 0, 16); r = rrect(self, 1, 1, W - 2, h - 2, 24 if MONO else 12, dash=(4, 4), tags="r"); self.tag_lower(r); self.show(self.lit)
         if int(self.cget("height")) != h: self.configure(height=h)
     def show(self, v): self.lit = v; self.itemconfigure("r", fill=_mix(BG, AC, .12 * v), outline=_mix(_mix(S3, TX, .16), AC, v)); self.itemconfigure("t", fill=_mix(MU, TX, v))
     def light(self, to): v = self.lit; anim(self, "lit", 180, lambda p: self.show(v + (to - v) * p))
@@ -285,10 +301,10 @@ class LayoutTab(ttk.Frame):
         self.photos = {}
         left = ttk.Frame(self); left.pack(side="left", fill="both", expand=True, padx=(18, 10), pady=16)
         bar = Flow(left); bar.pack(fill="x", pady=(0, 12))
-        self.pages = Cmb(bar, state="readonly", width=14); bar.add(self.pages)
+        self.pages = Cmb(bar, state="readonly", width=14); self.segs = None if not MONO else newlook.Pages(bar, self.set_page); bar.add(self.segs or self.pages)
         self.pages.bind("<<ComboboxSelected>>", lambda e: self.set_page(self.pages.get()))
         bar.add(Btn(bar, text="Add button", command=self.add, style="Accent.TButton"), True)
-        bar.add(More(bar, [("New page", self.new_page), ("2 columns", lambda: self.set_cols(2)), ("3 columns", lambda: self.set_cols(3)), ("4 columns", lambda: self.set_cols(4)), ("Saved layouts…", self.layouts), ("Removed buttons…", self.recently), ("Reload", self.reload)]), True)
+        bar.add(More(bar, [*([] if MONO else [("New page", self.new_page), ("2 columns", lambda: self.set_cols(2)), ("3 columns", lambda: self.set_cols(3)), ("4 columns", lambda: self.set_cols(4))]), ("Saved layouts…", self.layouts), ("Removed buttons…", self.recently), ("Reload", self.reload)]), True)
         self.board = tk.Canvas(left, bg=BG, highlightthickness=0)
         self.board.pack(fill="both", expand=True)
         self.board.bind("<Configure>", lambda e: self.draw()); self.board.bind("<MouseWheel>", lambda e: self.board.yview_scroll(-1 if e.delta > 0 else 1, "units"))
@@ -300,7 +316,7 @@ class LayoutTab(ttk.Frame):
             self.board.dnd_bind("<<DropPosition>>", self.drag_over); self.board.dnd_bind("<<DropLeave>>", lambda e: (self.set_over(None), "copy")[1]); self.board.dnd_bind("<<Drop>>", self.drop_img)
             ttk.Label(left, text="Drop a picture onto a button to make it that button's icon", style="Muted.TLabel").pack(side="bottom", anchor="w", pady=(6, 0))
 
-        hold = ttk.Frame(self, width=344); hold.pack(side="right", fill="y", padx=(10, 18), pady=16)
+        hold = ttk.Frame(self, width=324 if MONO else 344); hold.pack(side="right", fill="y", padx=(10, 18), pady=16)
         right = ttk.Frame(hold, style="Panel.TFrame"); right.place(x=0, y=0, relwidth=1, relheight=1); right.pack_propagate(False); hold.pack_configure(before=left)   # the side panel keeps its width however wide the toolbar is
         # the buttons stay at the bottom of the panel; only the form above them scrolls when the window is low
         bf = ttk.Frame(right, style="Card.TFrame"); bf.pack(side="bottom", fill="x", padx=18, pady=(10, 16))
@@ -308,7 +324,8 @@ class LayoutTab(ttk.Frame):
         mv = ttk.Frame(bf, style="Card.TFrame"); mv.pack(fill="x", pady=(8, 0)); mv.columnconfigure(2, weight=1)
         for n, (tx, fn, sty, w_) in enumerate((("◀", lambda: self.move(-1), "TButton", 3), ("▶", lambda: self.move(1), "TButton", 3), ("Delete", self.delete, "Danger.TButton", -6))): Btn(mv, text=tx, command=fn, style=sty, width=w_).grid(row=0, column=n, sticky="e" if n == 2 else "w", padx=(0, 8 if n < 2 else 0))
         self.foot = bf
-        area = ScrollArea(right, True); self.side, self.empty = right, ttk.Label(right, text="Click a button to edit it", style="Muted.TLabel"); self.area = area; area.pack(fill="both", expand=True, padx=(18, 4), pady=(16, 8)); inner = area.body
+        area = ScrollArea(right, True); self.side, self.empty = right, newlook.Side(right, lambda: ("Nothing playing", "Click a button to edit it")) if MONO else ttk.Label(right, text="Click a button to edit it", style="Muted.TLabel"); self.area = area; area.pack(fill="both", expand=True, padx=(18, 4), pady=(16, 8)); inner = area.body
+        self.head = newlook.Head(inner) if MONO else None; self.head and self.head.pack(fill="x")
         def row(text, w, box=None, side=None):
             ttk.Label(box or inner, text=text, style="CardMuted.TLabel").pack(anchor="w", pady=(10, 3)); w.pack(fill="x")
         def pair():
@@ -316,16 +333,16 @@ class LayoutTab(ttk.Frame):
             for n in (0, 1): f.columnconfigure(n, weight=1, uniform="p"); q = ttk.Frame(f, style="Card.TFrame"); q.grid(row=0, column=n, sticky="ew", padx=(10 * n, 0)); L_.append(q)
             return L_
         a_, b_ = pair(); row("Label", Ent(a_, textvariable=self.v["label"], width=8), a_)
-        self.pagebox = Cmb(b_, textvariable=self.v["page"], width=8); row("Page", self.pagebox, b_)
+        self.pagebox = Cmb(b_, textvariable=self.v["page"], width=8); row("Group" if MONO else "Page", self.pagebox, b_)
         ic = ttk.Frame(inner, style="Card.TFrame")
         Ent(ic, textvariable=self.v["icon"], width=5).pack(side="left")
         More(ic, [("Choose a picture…", self.choose_img), ("Use the app's own logo", self.auto_logo), ("Remove the picture", self.clear_img)], "Picture").pack(side="left", padx=(8, 0))
         row("Icon", ic)
-        self.imgl = ttk.Label(inner, text="", style="CardMuted.TLabel", font=("Segoe UI", 8)); self.imgl.pack(anchor="w")
+        self.imgl = ttk.Label(inner, text="", style="CardMuted.TLabel", font=(FUI, pt(8))); self.imgl.pack(anchor="w")
         tb = Cmb(inner, textvariable=self.v["type"], values=ACTIONS, state="readonly", width=8)
         tb.bind("<<ComboboxSelected>>", lambda e: self.hint()); row("When you tap it", tb)
         Ent(inner, textvariable=self.v["target"]).pack(fill="x", pady=(8, 0))
-        self.hintl = wrap(ttk.Label(inner, text="", style="CardMuted.TLabel", font=("Segoe UI", 9))); self.hintl.pack(fill="x", pady=(3, 14))
+        self.hintl = wrap(ttk.Label(inner, text="", style="CardMuted.TLabel", font=(FUI, pt(9)))); self.hintl.pack(fill="x", pady=(3, 14))
         fo = Fold(inner, "More settings"); fo.pack(fill="x"); more = fo.body
         cf = ttk.Frame(more, style="Card.TFrame")
         Btn(cf, text="Pick", width=4, command=self.pick).pack(side="right", padx=(6, 0)); Ent(cf, textvariable=self.v["color"], width=7).pack(side="left", fill="x", expand=True); row("Color", cf, more)
@@ -367,15 +384,16 @@ class LayoutTab(ttk.Frame):
         self.after(2000, self.watch)
 
     def page_names(self):
-        return list(dict.fromkeys(b.get("page") or "Main" for b in self.cfg["buttons"])) or ["Main"]
+        return sorted(dict.fromkeys(map(self.pg, self.cfg["buttons"])), key=lambda n: newlook.GROUPS.index(n) if MONO and n in newlook.GROUPS else 9 if MONO else 0) or ["Main"]
+    def pg(self, b): return newlook.group(b) if MONO else b.get("page") or "Main"      # the New look sorts the buttons into its own groups; your pages stay as they are
 
     def refresh_pages(self):
         names = self.page_names()
         if self.page not in names: self.page = names[0]
-        self.pages["values"] = names; self.pages.set(self.page); self.pagebox["values"] = names
+        self.pages["values"] = names; self.pages.set(self.page); self.pagebox["values"] = list(dict.fromkeys(newlook.GROUPS + names)) if MONO else names; self.segs and self.segs.show(names, self.page)
 
     def set_page(self, p):
-        self.page, self.sel, self.due = p, None, True; self.draw(); self.fill(None)
+        self.page, self.sel, self.due = p, None, True; self.segs and self.segs.show(self.page_names(), p); self.draw(); self.fill(None)
 
     def new_page(self):
         n = simpledialog.askstring("New page", "Page name:", parent=self)
@@ -403,13 +421,14 @@ class LayoutTab(ttk.Frame):
         if key not in self.photos:
             try:
                 from PIL import Image, ImageTk
-                im = Image.open(paths.where(url.lstrip("/"))).convert("RGBA"); im.thumbnail((size, size))
+                im = Image.open(paths.where(url.lstrip("/"))).convert("RGBA"); im.thumbnail((size, size)); im = newlook.grey(im) if MONO else im
                 self.photos[key] = ImageTk.PhotoImage(im)
             except Exception: self.photos[key] = None
         return self.photos[key]
 
     def tile(self, col, w, h, lv=3):
         """The phone's tile: a dark plate with a hint of the button's colour. Drawn once per colour and size, then reused. lv: 1 and 2 are fainter, for coming in."""
+        if MONO: return newlook.plate(w, h, round(h * .2), col, (0, .3, .7, 1)[lv])
         key = ("tile", col, w, h, lv)
         if key not in self.photos:
             try:
@@ -424,6 +443,7 @@ class LayoutTab(ttk.Frame):
         return self.photos[key]
 
     def draw(self):
+        if MONO: return newlook.draw_deck(self)
         c = self.board; c.delete("all"); self.rects = []; still(self, "enter"); still(self, "ring"); still(self, "lift"); self.lift = {}
         W, H = max(c.winfo_width(), 300), max(c.winfo_height(), 200)
         items = [b for b in self.cfg["buttons"] if (b.get("page") or "Main") == self.page]
@@ -432,7 +452,7 @@ class LayoutTab(ttk.Frame):
         x0 = max(2, (W - (n * s + (n - 1) * gap)) // 2); rows = -(-len(items) // n)
         c.configure(scrollregion=(0, 0, W, max(H, rows * (h + gap))))
         if not items:
-            c.create_text(W // 2, H // 2, fill=MU, font=("Segoe UI", 11), text="No buttons on this page yet.\nPress “Add button” to make the first one.", justify="center")
+            c.create_text(W // 2, H // 2, fill=MU, font=(FUI, pt(11)), text="No buttons on this page yet.\nPress “Add button” to make the first one.", justify="center")
         for i, b in enumerate(items):
             col = self.color(b.get("color") or "#374151")
             x, y = x0 + (i % n) * (s + gap), 2 + (i // n) * (h + gap)
@@ -454,7 +474,7 @@ class LayoutTab(ttk.Frame):
 
     def enter(self):
         c, n = self.board, len(self.rects); self.lift = {}; seen = {}; total = 210 + 20 * min(n, 18)
-        cols = [(self.color(r[4].get("color") or "#374151"), r[2] - r[0], r[3] - r[1]) for r in self.rects]
+        cols = [(AC if r[4] is self.sel else S1, *self.cell) for r in self.rects] if MONO else [(self.color(r[4].get("color") or "#374151"), r[2] - r[0], r[3] - r[1]) for r in self.rects]
         def step(p):
             t = (1 - (1 - p) ** (1 / 3)) * total      # back to plain time: every button has its own start
             for i in range(n):
@@ -494,6 +514,7 @@ class LayoutTab(ttk.Frame):
 
     def glow(self, col, w, h):
         """A soft light in the button's own colour, shown under it while the pointer is on it."""
+        if MONO: return None
         key = ("glow", col, w, h)
         if key not in self.photos:
             try:
@@ -505,7 +526,7 @@ class LayoutTab(ttk.Frame):
         return self.photos[key]
 
     def name(self, c, x, y, text, room, tag):   # one line; a long name ends in "…"
-        if not hasattr(self, "nf"): self.nf = tkfont.Font(family="Segoe UI", size=10)
+        if not hasattr(self, "nf"): self.nf = tkfont.Font(family=FUI, size=11 if MONO else 10)
         text = " ".join(text.split())
         if self.nf.measure(text) > room:
             while text and self.nf.measure(text + "…") > room: text = text[:-1]
@@ -545,13 +566,14 @@ class LayoutTab(ttk.Frame):
         if b and str(self.side.cget("style")) == "TFrame": anim(self, "side", 240, lambda p: self.side.place_configure(x=round(46 * (1 - p))))      # the panel slides in
         self.side.configure(style="Panel.TFrame" if b else "TFrame")
         if b: self.empty.place_forget(); self.foot.pack(side="bottom", fill="x", padx=18, pady=(10, 16)); self.area.pack(fill="both", expand=True, padx=(18, 4), pady=(16, 8))
-        else: self.foot.pack_forget(); self.area.pack_forget(); self.empty.place(relx=.5, rely=.4, anchor="center")
+        else: self.foot.pack_forget(); self.area.pack_forget(); self.empty.place(relwidth=1, relheight=1) if MONO else self.empty.place(relx=.5, rely=.4, anchor="center")
+        if b and MONO: self.head.show(b, self.photo)
         if not b:
             for k in v: v[k].set("")
             self.lock.set(False)
             v["page"].set(self.page or ""); v["type"].set("launch"); v["color"].set("#2563eb"); self.imgl.config(text=""); self.hint(); return
         a = b.get("action", {}); t = a.get("type", "launch")
-        v["label"].set(b.get("label", "")); v["icon"].set(b.get("icon", "")); v["page"].set(b.get("page") or "Main")
+        v["label"].set(b.get("label", "")); v["icon"].set(b.get("icon", "")); v["page"].set(self.pg(b))
         v["color"].set(b.get("color", "#374151")); v["type"].set(t)
         v["target"].set(",".join(a.get("keys", [])) if t == "hotkey" else a.get("name", "") if t == "plugin" else a.get("target", ""))
         v["extra"].set(json.dumps(a["args"]) if a.get("args") else ""); self.lock.set(bool(b.get("lock")))
@@ -598,13 +620,13 @@ class LayoutTab(ttk.Frame):
         except ValueError:
             return messagebox.showerror("DECK", "Plugin args must be valid JSON, e.g. {\"key\": \"volumemute\"}")
         b.update(label=self.v["label"].get().strip() or "Button", icon=self.v["icon"].get(),
-                 page=self.v["page"].get().strip() or "Main", color=self.v["color"].get().strip() or "#374151", action=act)
+                 **{"group" if MONO else "page": self.v["page"].get().strip() or "Main"}, color=self.v["color"].get().strip() or "#374151", action=act)
         if self.lock.get(): b["lock"] = True
         else: b.pop("lock", None)
-        self.page = b["page"]; self.save(); self.refresh_pages(); self.draw()
+        self.page = self.pg(b); MONO and self.head.show(b, self.photo); self.save(); self.refresh_pages(); self.draw()
 
     def add(self):
-        b = {"id": f"btn{int(time.time() * 1000) % 10**8}", "page": self.page or "Main", "label": "New button",
+        b = {"id": f"btn{int(time.time() * 1000) % 10**8}", "page": self.page or "Main", "label": "New button", **({"group": self.page or "Apps", "page": self.cfg["buttons"][0].get("page") or "Main" if self.cfg["buttons"] else "Main"} if MONO else {}),
              "icon": "⭐", "color": "#2563eb", "action": {"type": "launch", "target": ""}}
         self.cfg["buttons"].append(b); self.save(); self.refresh_pages(); self.select(b)
 
@@ -618,7 +640,7 @@ class LayoutTab(ttk.Frame):
         import btn_trash
         d = tk.Toplevel(self); d.title("Recently deleted"); d.configure(bg=BG); d.geometry("460x360"); d.transient(self)
         ttk.Label(d, text="Deleted buttons are kept for 30 days, then removed for good.", style="Muted.TLabel").pack(anchor="w", padx=14, pady=(12, 6))
-        lb = tk.Listbox(d, bg=S1, fg=TX, selectbackground=AC, selectforeground=BG, relief="flat", highlightthickness=0, font=("Segoe UI", 11), activestyle="none")
+        lb = tk.Listbox(d, bg=S1, fg=TX, selectbackground=AC, selectforeground=BG, relief="flat", highlightthickness=0, font=(FUI, pt(11)), activestyle="none")
         lb.pack(fill="both", expand=True, padx=14); items = []
         def fill():
             items[:] = btn_trash.listing(); lb.delete(0, "end")
@@ -640,7 +662,7 @@ class LayoutTab(ttk.Frame):
     def move(self, d):
         b, L = self.sel, self.cfg["buttons"]
         if not b: return
-        page = [x for x in L if (x.get("page") or "Main") == self.page]
+        page = [x for x in L if self.pg(x) == self.page]
         i = page.index(b); j = i + d
         if 0 <= j < len(page):
             a, c = L.index(page[i]), L.index(page[j]); L[a], L[c] = L[c], L[a]
@@ -663,15 +685,16 @@ class Preview(tk.Frame):
         self.gen, self.cache, self.tmp, self.ph = 0, {}, tempfile.mkdtemp(), None
         self.head = tk.Label(self, bg=S1, fg=TX, font=FB, anchor="w", justify="left", wraplength=width - 16)
         self.head.pack(fill="x", padx=8, pady=(8, 2))
-        self.meta = tk.Label(self, bg=S1, fg=MU, font=("Segoe UI", 9), anchor="w", justify="left", wraplength=width - 16)
+        self.meta = tk.Label(self, bg=S1, fg=MU, font=(FUI, pt(9)), anchor="w", justify="left", wraplength=width - 16)
         self.meta.pack(fill="x", padx=8)
         self.img = tk.Label(self, bg=S1); self.txt = tk.Text(self, bg=S1, fg=TX, bd=0, highlightthickness=0, wrap="word", font=("Consolas", 9), width=1, height=1, insertbackground=TX)
-        self.show(None)
+        self.facts, self.fx = False, tk.Frame(self, bg=S1); self.show(None)
     def clear(self, head="", meta=""):
-        self.img.pack_forget(); self.txt.pack_forget(); self.head.config(text=head); self.meta.config(text=meta)
+        self.img.pack_forget(); self.txt.pack_forget(); self.fx.pack_forget(); self.head.config(text=head); self.meta.config(text=meta)
     def show(self, rel, it=None):
         self.gen += 1; g = self.gen
-        if not rel or not it: return self.clear("Preview", "Click a file to see what is inside it.")
+        if not rel or not it: return self.clear("Details" if self.facts else "Preview", "Click a file to see more about it." if self.facts else "Click a file to see what is inside it.")
+        if self.facts: return self.about(rel, it, g)
         meta = f"{it['cat']} · " + ("" if it["dir"] else fmt(it["size"]) + " · ") + it.get("mtime", "")[:16]
         self.clear(re.sub(r"^\d+_", "", it["name"]), meta)
         ext = it["name"].rsplit(".", 1)[-1].lower() if "." in it["name"] else ""
@@ -694,12 +717,26 @@ class Preview(tk.Frame):
             except Exception as e: r = ("err", str(e)[:120], "")
             self.after(0, lambda: self.done(g, r, meta))
         threading.Thread(target=work, daemon=True).start()
+    def about(self, rel, it, g):
+        """The Details pane: a small picture and the facts, without fetching the whole file."""
+        self.clear(re.sub(r"^\d+_", "", it["name"])); [c.destroy() for c in self.fx.winfo_children()]; self.fx.columnconfigure(1, weight=1); ext = it["name"].rsplit(".", 1)[-1].upper() if "." in it["name"] and not it["dir"] else ""
+        rows = [("Type", "Folder" if it["dir"] else it["cat"] + (f" ({ext})" if ext else "")), ("Size", "" if it["dir"] else fmt(it["size"])), ("Modified", it["mtime"][:16]), ("Folder", "/ " + rel.rpartition("/")[0].replace("/", " / ")), ("Tags", " ".join("#" + t for t in it["tags"]) or "None")]
+        for n, (k, v) in enumerate(r for r in rows if r[1]):
+            for c, (t, col) in enumerate(((k, MU), (v, TX))): tk.Label(self.fx, text=t, bg=S1, fg=col, font=(FUI, pt(9)), anchor="nw", justify="left", wraplength=0 if not c else 170).grid(row=n, column=c, sticky="nw", padx=(0, 14), pady=4)
+        self.fx.pack(fill="x", padx=8, pady=(10, 0))
+        if not V.has_picture(it): return
+        def work():
+            try: im = V.fitted(V.small(F.full(rel)[0], it["mtime"] + str(it["size"])), 250, True)
+            except Exception: return
+            try: self.after(0, lambda: self.done(g, ("img", im, ""), ""))
+            except (tk.TclError, RuntimeError): pass
+        threading.Thread(target=work, daemon=True).start()
     def done(self, g, r, meta):
         if g != self.gen: return          # the selection moved on
         k, v, extra = r
         if k == "img":
             from PIL import ImageTk
-            self.ph = ImageTk.PhotoImage(v); self.img.config(image=self.ph); self.img.pack(padx=8, pady=8, anchor="n"); self.meta.config(text=meta + " · " + extra)
+            self.ph = ImageTk.PhotoImage(v); self.img.config(image=self.ph); self.img.pack(padx=8, pady=8, anchor="n"); extra and self.meta.config(text=meta + " · " + extra)
         elif k == "txt":
             self.txt.config(state="normal"); self.txt.delete("1.0", "end"); self.txt.insert("1.0", v or "(empty)"); self.txt.config(state="disabled")
             self.txt.pack(fill="both", expand=True, padx=8, pady=8); self.meta.config(text=meta)
@@ -780,82 +817,195 @@ class DupDialog(tk.Toplevel):
             self.after(0, lambda: (self.files.refresh(), self.destroy(), messagebox.showerror("Duplicates", str(r)) if r else None))
         threading.Thread(target=work, daemon=True).start()
 
+class OrganizeDialog(tk.Toplevel):
+    """Sorts loose files into Photos, Documents and so on, only in the folders that are ticked here. Nothing is ticked at the start except folders that were selected in the list."""
+    def __init__(self, files):
+        super().__init__(files); self.files, self.vars, self.n = files, {}, {}; self.title("Organize"); self.configure(bg=BG); self.geometry("620x560"); self.minsize(480, 360); self.transient(files)
+        ttk.Label(self, text="Which folders should be organized?", font=(FUI, pt(13), "bold")).pack(anchor="w", padx=20, pady=(18, 4))
+        wrap(ttk.Label(self, text="The files in a ticked folder move into Photos, Documents, Videos and so on inside that same folder. Folders you don't tick stay exactly as they are.", style="Muted.TLabel", justify="left")).pack(fill="x", padx=20)
+        bar = ttk.Frame(self); bar.pack(side="bottom", fill="x", padx=20, pady=16); self.go = Btn(bar, text="Organize", style="Accent.TButton", command=self.run); self.go.pack(side="right"); Btn(bar, text="Cancel", command=self.destroy).pack(side="right", padx=8)
+        self.sum = ttk.Label(bar, style="Muted.TLabel"); self.sum.pack(side="left")
+        o = ttk.Frame(self, style="Panel.TFrame"); o.pack(fill="both", expand=True, padx=20, pady=(12, 0)); a = ScrollArea(o, True); a.pack(fill="both", expand=True, padx=14, pady=12); picked = {i["name"] for i in files.selected() if i["dir"]}
+        self.rows = [(files.path, "Loose files here")] + [(files.rel(i), i["name"]) for i in sorted(files.items, key=lambda i: i["name"].lower()) if i["dir"]]
+        for p, name in self.rows:
+            r = ttk.Frame(a.body, style="Card.TFrame"); r.pack(fill="x", pady=3); v = tk.BooleanVar(value=p != files.path and name in picked); b = Chk(r, text=mid(name, 34), variable=v, command=self.count); b.pack(side="left"); b.state(["disabled"]); l = ttk.Label(r, text="Looking…", style="CardMuted.TLabel"); l.pack(side="right", padx=(8, 4)); self.vars[p] = (v, b, l)
+        self.count(); self.bind("<Escape>", lambda e: self.destroy()); threading.Thread(target=self.look, args=(list(files.items),), daemon=True).start()
+    def look(self, here):      # what would move, folder by folder
+        for p, _ in self.rows:
+            try: r = F.to_sort(p, here if p == self.files.path else None)
+            except Exception: r = None
+            try: self.after(0, self.found, p, r)
+            except (tk.TclError, RuntimeError): return
+    def found(self, p, r):
+        v, b, l = self.vars[p]; n = sum(r.values()) if r else 0; self.n[p] = n
+        l.config(text="Couldn't look inside" if r is None else ", ".join(f"{k} {c}" for k, c in sorted(r.items(), key=lambda x: -x[1])[:3]) + (f", {sum(sorted(r.values())[:-3])} more" if len(r) > 3 else "") if n else "Nothing to sort")
+        if n: b.state(["!disabled"])
+        else: v.set(False)
+        self.count()
+    def chosen(self): return [p for p, _ in self.rows if self.vars[p][0].get() and self.n.get(p)]
+    def count(self):
+        c = self.chosen(); n = sum(self.n[p] for p in c); self.go.state(["!disabled" if c else "disabled"]); self.sum.config(text=f"{n} file{'s' * (n != 1)} will move" if c else "Nothing ticked yet")
+    def run(self):
+        c = self.chosen(); self.destroy()
+        def work():
+            for p in c: F.op({"op": "organize", "path": p})
+        c and self.files.run(work, lambda r: self.files.refresh(f"   ·   {len(c)} folder{'s' * (len(c) != 1)} organized" if c != [self.files.path] else "   ·   organized"), "Organizing…")
+
 def converter():
     """ext/convert.py: the converter the phone's Files page uses too, read when it is needed."""
     import importlib.util
     sp = importlib.util.spec_from_file_location("pd_convert", DATA / "ext" / "convert.py"); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m); return m
 
-class Wheel(tk.Toplevel):
-    """The conversion wheel: every type the files can become, around the pointer. pick(type) when one is clicked, more() for the middle. A click elsewhere or Esc closes it."""
-    KEY = "#010203"      # this colour is see-through
-    def __init__(self, parent, x, y, title, groups, pick, more):
-        super().__init__(parent); self.withdraw(); self.overrideredirect(True); self.configure(bg=self.KEY); self.title_, self.pick, self.more, self.at = title, pick, more, None
-        try: self.attributes("-transparentcolor", self.KEY)
-        except tk.TclError: pass
-        self.attributes("-topmost", True); k = max(1, self.winfo_fpixels("1i") / 96); self.R = R = round(172 * k); self.k = k
-        two = sum(len(l) for _, l in groups) > 10 and len(groups) > 1; self.seg = []
-        for (a, b), ring in zip(((.31, .65), (.65, 1)) if two else ((.4, 1),), (groups[:1], groups[1:]) if two else (groups,)):
+GOOD = {"mp3": ("everywhere", "Plays on everything"), "m4a": ("small", "Small file, good sound"), "wav": ("full quality", "Full quality, big file"), "flac": ("lossless", "Full quality, smaller file"), "ogg": ("open", "Small, for games and apps"), "opus": ("smallest", "The smallest that still sounds good"),
+        "aac": ("phones", "For phones and TVs"), "wma": ("old Windows", "For old Windows programs"), "aiff": ("Mac", "Full quality, for a Mac"), "mp4": ("everywhere", "Plays on everything"), "mkv": ("keeps all", "Keeps the picture as it is"), "mov": ("Apple", "For Apple and video editing"), "webm": ("websites", "For websites"),
+        "avi": ("old", "For old players"), "wmv": ("old Windows", "For old Windows programs"), "3gp": ("old phones", "For old phones"), "gif": ("moving", "Short moving picture, no sound"), "jpg": ("small", "Small file, best for sharing"), "png": ("sharp", "Sharp, keeps see-through parts"), "webp": ("web", "Small file for websites"),
+        "bmp": ("very big", "Old type, very big file"), "tiff": ("print", "For printing"), "ico": ("icon", "Windows icon"), "avif": ("tiny", "The smallest picture file"), "pdf": ("looks the same", "Looks the same everywhere"), "docx": ("Word", "Edit it in Word"), "doc": ("old Word", "For old Word"), "odt": ("LibreOffice", "Edit it in LibreOffice"),
+        "rtf": ("any editor", "Opens in every text program"), "txt": ("only words", "Only the words"), "html": ("web page", "Opens in a browser"), "epub": ("e-book", "For e-book readers"), "xlsx": ("Excel", "Edit it in Excel"), "xls": ("old Excel", "For old Excel"), "ods": ("LibreOffice", "Edit it in LibreOffice"), "csv": ("plain table", "A plain table for any program"),
+        "json": ("for apps", "Data for apps"), "pptx": ("PowerPoint", "Edit it in PowerPoint"), "ppt": ("old", "For old PowerPoint"), "odp": ("LibreOffice", "Edit it in LibreOffice"), "zip": ("everywhere", "Opens on everything"), "7z": ("smallest", "The smallest archive"), "tar.gz": ("Linux", "For Linux"), "tar": ("Linux", "For Linux, not made smaller"),
+        "srt": ("everywhere", "Works in every player"), "vtt": ("websites", "For websites"), "ass": ("styled", "With colours and places"), "lrc": ("lyrics", "Song lyrics")}      # what each type is good for: in the block, and in the middle
+
+KEY = "#010203"      # this colour is see-through in the wheel's own window
+def mid(t, n): return t if len(t) <= n else t[:n - n // 3 - 1] + "…" + t[-(n // 3):]
+
+class Dial(tk.Canvas):
+    """The conversion wheel. Every type the files can become is a block that says what it is good for. pick(type, dial) starts the conversion: the wheel fills up while it runs (progress) and then offers
+    what to do with the result (finish). more() is the middle. shut() closes the window it is in; a wheel that has its own place on a page (shut=None) stays, and has nothing to show when groups is empty."""
+    def __init__(self, parent, R, out, pick, more, shut=None):
+        super().__init__(parent, bg=out, highlightthickness=0, cursor="hand2"); self.out, self.pick, self.more, self.shut, self._an = out, pick, more, shut, {}; self.dpi = max(1, self.winfo_fpixels("1i") / 96)
+        self.mode, self.to, self.pct, self.note, self.spin, self.fan, self.pop, self.at, self.spins, self.seg, self.first, self.c, self.two, self.title_, self.name = "pick", "", None, "", 0, 1, 1, -2, False, [], [], .38, False, "", ""; self.fit(R)
+        self.bind("<Motion>", lambda e: self.mark(self.hit(e.x, e.y))); self.bind("<Leave>", lambda e: self.mark(-2)); self.bind("<Button-1>", lambda e: self.choose(self.hit(e.x, e.y)))
+    def fit(self, R): self.R = R; self.k = R / 196; self.kt = max(self.k, .9 * self.dpi); self.configure(width=2 * R, height=2 * R)
+    def load(self, title, groups, name=""):
+        self.title_, self.name = title, name; two = sum(len(l) for _, l in groups) > 10 and len(groups) > 1; self.first = []
+        for (a, b), ring in zip(((.30, .63), (.63, .95)) if two else ((.38, .95),), (groups[:1], groups[1:]) if two else (groups,)):
             ts = [(g, t) for g, l in ring for t in l]
-            self.seg += [(i, len(ts), a * R, b * R, t, g) for i, (g, t) in enumerate(ts)]
-        self.c = self.seg[0][2]; self.cv = tk.Canvas(self, width=2 * R, height=2 * R, bg=self.KEY, highlightthickness=0, cursor="hand2"); self.cv.pack(); self.mark(-2)
-        x0, y0, w, h = self.winfo_vrootx(), self.winfo_vrooty(), self.winfo_vrootwidth(), self.winfo_vrootheight()
-        self.geometry(f"{2 * R}x{2 * R}+{max(x0, min(x0 + w - 2 * R, x - R))}+{max(y0, min(y0 + h - 2 * R, y - R))}"); self.deiconify(); self.lift(); self.focus_force()
-        self.cv.bind("<Motion>", lambda e: self.mark(self.hit(e.x, e.y))); self.cv.bind("<Button-1>", lambda e: self.choose(self.hit(e.x, e.y))); self.cv.bind("<Button-3>", lambda e: self.close())
-        self.bind("<Escape>", lambda e: self.close()); self.bind("<FocusOut>", lambda e: self.after(60, self.left))
-        for key, d in (("<Right>", 1), ("<Down>", 1), ("<Tab>", 1), ("<Left>", -1), ("<Up>", -1)): self.bind(key, lambda e, d=d: (self.mark((self.at + d) % len(self.seg) if self.at >= 0 else 0), "break")[1])
-        self.bind("<Return>", lambda e: self.choose(self.at))
+            self.first += [(i, len(ts), a, b, t, g) for i, (g, t) in enumerate(ts)]
+        self.again()
+    def open_(self, p): self.fan = p; self.draw()
     def hit(self, x, y):
         import math
-        x, y = x - self.R, y - self.R; d = math.hypot(x, y)
+        x, y = x - self.R, y - self.R; d = math.hypot(x, y) / self.R
+        if d > 1.02: return -2
         if d < self.c: return -1
-        return next((n for n, (i, m, a, b, t, g) in enumerate(self.seg) if a <= d <= b and int(((math.atan2(y, x) + math.pi / 2) / (2 * math.pi) + 1 + .5 / m) % 1 * m) == i), -2)
+        return next((n for n, (i, m, a, b, t, g) in enumerate(self.seg) if a <= d <= b + .04 * (b > .9) and int(((math.atan2(y, x) + math.pi / 2) / (2 * math.pi) + 1 + .5 / m) % 1 * m) == i), -2)
     def mark(self, n):
         if n == self.at: return
+        self.at = n; anim(self, "pop", 110, self.pop_) if n >= 0 else self.draw()
+    def pop_(self, p): self.pop = p; self.draw()
+    def draw(self):
         import math
         from PIL import Image, ImageDraw, ImageTk
-        self.at = n; R, Q = self.R, 2; im = Image.new("RGB", (4 * R, 4 * R), self.KEY); d = ImageDraw.Draw(im); C = 2 * R; w = max(3, round(5 * self.k)); cv = self.cv; edge = _mix(BG, "#000000", .3)
-        ring = lambda r, **q: d.ellipse((C - r * Q, C - r * Q, C + r * Q, C + r * Q), **q)
-        for b in sorted({s[3] for s in self.seg}, reverse=True):
-            ring(b - 1, fill=S2)
-            for j, (i, m, a, b2, t, g) in enumerate(self.seg):
-                if b2 != b: continue
-                s0 = (i - .5) * 360 / m - 90
-                if j == n: d.pieslice((C - (b - 1) * Q, C - (b - 1) * Q, C + (b - 1) * Q, C + (b - 1) * Q), s0, s0 + 360 / m, fill=AC)
-            for i, m in {(s[0], s[1]) for s in self.seg if s[3] == b and s[1] > 1}:
-                v = math.radians((i - .5) * 360 / m - 90); d.line((C, C, C + (b - 1) * Q * math.cos(v), C + (b - 1) * Q * math.sin(v)), fill=edge, width=w)
-            ring(b - 1, outline=edge, width=w)
-        ring(self.c, fill=S1, outline=edge, width=w)
+        R, Q, k, kt, cv, n = self.R, 2, self.k, self.kt, self, self.at; C = R * Q; rim = _mix(BG, "#000000", .3); im = Image.new("RGB", (2 * C, 2 * C), self.out); d = ImageDraw.Draw(im)
+        disc = lambda r, **q: d.ellipse((C - r * Q, C - r * Q, C + r * Q, C + r * Q), **q)
+        disc(R - 1, fill=_mix(rim, S3, .55)); disc(R - 1 - 1.2 * k, fill=rim)
+        def block(i, m, a, b, fill, out=0):      # a piece of the ring with round corners and an even gap to the next one
+            cr, gap = 9 * k, 2.5 * k; a, b = a + gap + cr, b + out - gap - cr; mid, half = 2 * math.pi * i / m - math.pi / 2, math.pi / m * self.fan; at = lambda r, v: (C + r * Q * math.cos(v), C + r * Q * math.sin(v)); pts, ends = [], []
+            for rad, off, back in ((b, cr, 0), (a, -cr, 1)):
+                w = max(.01, half - (math.asin(min(1, (gap + cr) / rad)) if m > 1 else 0)); v = [mid - w + w * j / 30 for j in range(61)]; v = v[::-1] if back else v; pts += [at(rad, v[0]), *(at(rad + off, x) for x in v), at(rad, v[-1])]; ends += [at(rad, v[0]), at(rad, v[-1])]
+            d.polygon(pts, fill=fill); q = cr * Q
+            for px, py in ends: d.ellipse((px - q, py - q, px + q, py + q), fill=fill)
+            if m > 1:
+                for n1, n2 in ((1, 2), (3, 0)): d.line((*ends[n1], *ends[n2]), fill=fill, width=round(2 * q))
+        if self.mode != "run":
+            for j, (i, m, a, b, t, g) in enumerate(self.seg):
+                on = j == n; block(i, m, a * R, b * R, _mix(S2, AC, self.pop) if on else S2, 5 * k * self.pop if on and b > .9 else 0)
+            if not self.seg: block(0, 1, self.c * R, .95 * R, S2)
+        else:      # the ring fills up; without a percentage a piece of it runs round
+            ro, w = .82 * R * Q, round(20 * k * Q); box = (C - ro, C - ro, C + ro, C + ro); d.ellipse(box, outline=S2, width=w); a0, a1 = (-90, -90 + 3.6 * max(1, self.pct)) if self.pct is not None else (self.spin, self.spin + 80)
+            d.arc(box, a0, a1, fill=AC, width=w); q, rr = w / 2, ro - w / 2
+            for v in (a0, a1): vx, vy = C + rr * math.cos(math.radians(v)), C + rr * math.sin(math.radians(v)); d.ellipse((vx - q, vy - q, vx + q, vy + q), fill=AC)
+        hub = self.c * R - 5 * k
+        if self.mode != "run": disc(hub, fill=S3 if n == -1 else S1)
         im = im.resize((2 * R, 2 * R), Image.LANCZOS); lim = Image.new("L", (2 * R, 2 * R), 0); ImageDraw.Draw(lim).ellipse((1, 1, 2 * R - 2, 2 * R - 2), fill=255)
-        self.im = ImageTk.PhotoImage(Image.composite(im, Image.new("RGB", im.size, self.KEY), lim)); cv.delete("all"); cv.create_image(0, 0, image=self.im, anchor="nw")
-        for j, (i, m, a, b, t, g) in enumerate(self.seg):
-            v, q = math.radians(i * 360 / m - 90), (a + b) / 2; cv.create_text(R + q * math.cos(v), R + q * math.sin(v), text=t.upper(), fill=ON_AC if j == n else TX, font=("Segoe UI", 10, "bold"))
-        s = self.seg[n] if n >= 0 else None; k = self.k
-        cv.create_text(R, R - 9 * k, text="→ " + s[4].upper() if s else self.title_, fill=TX, font=("Segoe UI", 12, "bold")); cv.create_text(R, R + 11 * k, text=s[5] if s else "other options" if n == -1 else "convert to", fill=MU, font=("Segoe UI", 9))
-        cv.create_text(R, R + 27 * k, text="•••", fill=MU, font=("Segoe UI", 8))
-    def left(self):      # another window or another part of Studio was clicked
+        self.im = ImageTk.PhotoImage(Image.composite(im, Image.new("RGB", im.size, self.out), lim)); cv.delete("all"); cv.create_image(0, 0, image=self.im, anchor="nw")
+        text = lambda y, t, size, col, bold=False, w=0, top="center": cv.create_text(R, R + y * kt, anchor=top, text=t, fill=col, font=(FUI, pt(size), "bold") if bold else (FUI, pt(size)), width=(w or 1.75 * hub), justify="center")
+        if self.mode == "run":
+            text(-26, f"→ {self.to.upper()}", 12, MU, True); text(6, f"{self.pct}%" if self.pct is not None else "Working…", 24 if self.pct is not None else 16, TX, True, 250 * k); text(40, self.note, 9, MU, w=240 * k); return
+        if self.fan > .6:
+            for j, (i, m, a, b, t, g) in enumerate(self.seg):
+                v, on = math.radians(i * 360 / m - 90), j == n; q = (a + b) / 2 * R + (3 * k if on and b > .9 else 0); x, y = R + q * math.cos(v), R + q * math.sin(v); sub = "" if self.two or self.mode != "pick" else GOOD.get(t, ("",))[0]
+                cv.create_text(x, y - (8 * kt if sub else 0), text=t.upper() if self.mode == "pick" else t, width=96 * k, justify="center", fill=ON_AC if on else TX, font=(FUI, pt((9 if R < 180 * self.dpi else 10) if self.two else 12), "bold"))
+                if sub: cv.create_text(x, y + 10 * kt, text=sub, fill=ON_AC if on else MU, font=(FUI, pt(8)))
+        if self.mode == "done": text(-30, "✓" if self.ok else "!", 18, TX, True); text(-10, self.note, 9, TX if self.ok else MU, top="n"); return
+        s_ = self.seg[n] if n >= 0 else None
+        if s_: text(-16, s_[4].upper(), 15, TX, True); text(2, GOOD.get(s_[4], ("", s_[5]))[1], 9, MU, top="n")
+        elif not self.first: text(-12, self.title_, 12, TX, True); text(4, self.name, 9, MU, top="n")
+        elif hub < 50 * kt: text(-9, self.title_, 14, TX, True); text(13, "More…", 9, TX)      # no room for the name
+        else: text(-24, self.title_, 15, TX, True); text(2, mid(self.name.replace(" ", "\u00a0"), min(16, int(2 * hub / (6.6 * kt)))), 8, MU, w=2 * hub); text(24, "More…", 9, TX)
+    def progress(self, step, pct=None):
+        if not self.winfo_exists() or self.mode != "run": return
+        self.note, self.pct = step, pct; self.draw()
+    def turn(self):
+        if self.winfo_exists() and self.mode == "run":
+            if self.pct is None: self.spin = (self.spin + 9) % 360; self.draw()
+            self.after(33, self.turn)
+        else: self.spins = False
+    def run(self, to):
+        self.to, self.mode, self.pct, self.note, self.at = to, "run", None, "Starting", -2; self.draw()
+        if not self.spins: self.spins = True; self.turn()
+    def finish(self, ok, note, acts):
+        """acts: [(label, what it does)] become the blocks of the ring."""
+        if not self.winfo_exists(): return
+        self.mode, self.ok, self.note, self.acts, self.at, self.two = "done", ok, mid(note, 44) if ok else note, acts, -2, False; self.c = .42; self.seg = [(i, len(acts), self.c, .95, t, "") for i, (t, _) in enumerate(acts)]; anim(self, "fan", 200, self.open_)
+    def again(self): self.mode, self.seg, self.at, self.c = "pick", self.first, -2, self.first[0][2] if self.first else .42; self.two = len({s[2] for s in self.seg}) > 1; anim(self, "fan", 200, self.open_)
+    def close(self): self.shut() if self.shut else self.again()
+    def choose(self, n):
+        if self.mode == "run": return
+        if self.mode == "done":
+            if n < 0: return self.shut and n < -1 and self.close()
+            f = self.acts[n][1]
+            if f in (None, self.again): return self.close() if f is None else self.again()
+            if self.shut: self.close()
+            return f()
+        if n < -1: return self.shut and self.close()
+        if n >= 0: self.run(self.seg[n][4]); return self.pick(self.to, self)
+        if not self.shut: return self.more()
+        m = self.master.master; self.close(); m.winfo_toplevel().focus_force(); m.after(30, self.more)      # DECK gets the focus back first, or Windows closes the menu again at once
+
+class Wheel(tk.Toplevel):
+    """The wheel in a window of its own, around the pointer. A click elsewhere or Esc closes it; a running conversion goes on."""
+    def __init__(self, parent, x, y, title, groups, pick, more, name=""):
+        super().__init__(parent); self.withdraw(); self.overrideredirect(True); self.configure(bg=KEY)
+        try: self.attributes("-transparentcolor", KEY)
+        except tk.TclError: pass
+        self.attributes("-topmost", True); R = round(196 * max(1, self.winfo_fpixels("1i") / 96)); d = self.dial = Dial(self, R, KEY, pick, more, self.close); d.pack(); d.load(title, groups, name)
+        x0, y0, w, h = self.winfo_vrootx(), self.winfo_vrooty(), self.winfo_vrootwidth(), self.winfo_vrootheight()
+        self.geometry(f"{2 * R}x{2 * R}+{max(x0, min(x0 + w - 2 * R, x - R))}+{max(y0, min(y0 + h - 2 * R, y - R))}"); self.deiconify(); self.lift(); self.focus_force()
+        d.bind("<Button-3>", lambda e: self.close()); self.bind("<Escape>", lambda e: self.close()); self.bind("<FocusOut>", lambda e: self.after(60, self.left))
+        for key, n in (("<Right>", 1), ("<Down>", 1), ("<Tab>", 1), ("<Left>", -1), ("<Up>", -1)): self.bind(key, lambda e, n=n: (d.mark((d.at + n) % len(d.seg) if d.at >= 0 else 0) if d.seg else None, "break")[1])
+        self.bind("<Return>", lambda e: d.choose(d.at))
+    def left(self):      # another window or another part of DECK was clicked
         try:
             if self.winfo_exists() and self.focus_displayof() is not self: self.close()
         except (KeyError, tk.TclError): pass
     def close(self):
         if self.winfo_exists(): self.destroy()
-    def choose(self, n):
-        if n < -1 or n is None: return self.close()
-        t = self.seg[n][4] if n >= 0 else None; self.close(); self.pick(t) if t else self.more()
 
+def steps(t):
+    """"Converting 43%" -> ("Converting", 43)"""
+    m = re.fullmatch(r"(.*?) (\d+)%", t); return (m[1], int(m[2])) if m else (t, None)
+
+FROM = "From 4a"      # the folder that Master Control on the other phone uploads into
 class FilesTab(ttk.Frame):
     def __init__(self, parent, dnd=False):
         super().__init__(parent)
-        self.path, self.items, self.view = "", [], []
+        self.path, self.items, self.view = "", [], []; self.look, self.pane = V.load()
         self.q, self.status = tk.StringVar(), tk.StringVar(value="")
         bar = Flow(self); bar.pack(fill="x", padx=18, pady=(14, 8))
         bar.add(Btn(bar, text="←", width=3, command=self.up)); bar.add(Btn(bar, text="Upload", command=self.upload, style="Accent.TButton")); bar.add(Btn(bar, text="Download", command=self.download))
         bar.add(More(bar, [("New folder…", self.mkdir), ("Refresh", self.refresh), ("Organize…", self.organize), ("Find duplicates…", self.duplicates), ("Trash (open or leave)", self.toggle_trash)]))
-        sf = ttk.Frame(bar); ttk.Label(sf, text="Search", style="Muted.TLabel").pack(side="left", padx=(0, 8)); Ent(sf, textvariable=self.q, width=20).pack(side="left"); bar.add(sf, True)
+        self.vb = bar.add(Btn(bar, text="View", width=-6, command=self.view_menu)); self.vm = tk.Menu(self, tearoff=0, bg=S2, fg=TX, activebackground=_mix(S2, TX, .14), activeforeground=TX, bd=0, relief="flat", font=(FUI, pt(10)))
+        sf = ttk.Frame(bar); ttk.Label(sf, text="Search", style="Muted.TLabel").pack(side="left", padx=(0, 8)); Ent(sf, textvariable=self.q, width=18).pack(side="left"); bar.add(sf, True)
         self.q.trace_add("write", lambda *a: self.fill())
+        tabs = ttk.Frame(bar); self.tabs = {}; bar.it.insert(-1, (tabs, False)); tabs.bind("<Configure>", lambda e: bar.after_idle(bar.flow), add="+")
+        for p in ("", FROM): self.tabs[p] = b = Btn(tabs, text=p or "All files", command=lambda p=p: self.go(p)); b.pack(side="left", padx=(12, 4) if not p else 0)
+        self.lit()
         self.where = ttk.Label(self, text="/", style="Muted.TLabel"); self.where.pack(anchor="w", padx=20)
         Drop(self, "Drop files here to move them to the phone. The PC copy goes to the Recycle Bin." if dnd else NO_DND()).pack(fill="x", padx=18, pady=(6, 6))
         both = ttk.Frame(self); both.pack(fill="both", expand=True, padx=18, pady=6)
-        pv = ttk.Frame(both, style="Panel.TFrame"); pv.pack(side="right", fill="y", padx=(12, 0)); lp = ttk.Frame(both, style="Panel.TFrame"); lp.pack(side="left", fill="both", expand=True); wrap_ = ttk.Frame(lp, style="Card.TFrame"); wrap_.pack(fill="both", expand=True, padx=10, pady=10)
+        pv = self.pvf = ttk.Frame(both, style="Panel.TFrame"); lp = self.lp = ttk.Frame(both, style="Panel.TFrame"); lp.pack(side="left", fill="both", expand=True); box = ttk.Frame(lp, style="Card.TFrame"); box.pack(fill="both", expand=True, padx=10, pady=10)
+        wrap_ = self.tf = ttk.Frame(box, style="Card.TFrame"); gf = self.gf = ttk.Frame(box, style="Card.TFrame"); self.grid_ = g = V.Grid(gf); g.path = self.rel
+        gy = ttk.Scrollbar(gf, command=g.yview); gx = self.gx = ttk.Scrollbar(gf, orient="horizontal", command=g.xview); g.configure(yscrollcommand=bar_(gy), xscrollcommand=bar_(gx)); gx.pack(side="bottom", fill="x"); gy.pack(side="right", fill="y"); g.pack(side="left", fill="both", expand=True)
         self.tree = ttk.Treeview(wrap_, columns=("cat", "size", "mod", "tags"), style="Flat.Treeview" if MIN else "Treeview", selectmode="extended")
         for c, t, w in (("#0", "Name", 250), ("cat", "Category", 95), ("size", "Size", 80), ("mod", "Modified", 135), ("tags", "Tags", 100)):
             self.tree.heading(c, text=t, anchor="w"); self.tree.column(c, width=w, anchor="w")
@@ -863,20 +1013,43 @@ class FilesTab(ttk.Frame):
         self.pv.pack(fill="y", expand=True, padx=8, pady=8)
         sb = ttk.Scrollbar(wrap_, command=self.tree.yview); self.tree.configure(yscrollcommand=bar_(sb))
         self.tree.pack(side="left", fill="both", expand=True); sb.pack(side="right", fill="y")
-        self.tree.bind("<<TreeviewSelect>>", self.peek); self._pk = None
+        self.tree.bind("<<TreeviewSelect>>", self.peek); g.bind("<<Select>>", self.peek); self._pk = None
         ttk.Label(self, textvariable=self.status, style="Muted.TLabel").pack(side="bottom", anchor="w", padx=20, pady=(0, 4), before=both)
-        self.tree.bind("<Double-1>", self.on_double); self.tree.bind("<Button-3>", self.on_right)
-        for k in ("<BackSpace>", "<Alt-Left>"): self.tree.bind(k, lambda e: (self.up() if self.path else None, "break")[1])
-        self.tree.bind("<Return>", lambda e: [self.open_item(it) for it in self.selected()[:1]])
-        if dnd:
-            from tkinterdnd2 import DND_FILES
-            self.tree.drop_target_register(DND_FILES)
-            self.tree.dnd_bind("<<DropPosition>>", self.hover); self.tree.dnd_bind("<<DropLeave>>", lambda e: (self.tree.selection_set(()), "copy")[1]); self.tree.dnd_bind("<<Drop>>", self.dropped)
-        self.after(300, self.refresh)
+        for w in (self.tree, g):
+            w.bind("<Double-1>", self.on_double); w.bind("<Button-3>", self.on_right)
+            for k in ("<BackSpace>", "<Alt-Left>"): w.bind(k, lambda e: (self.up() if self.path else None, "break")[1])
+            w.bind("<Return>", lambda e: self.up() if self.lst.selection()[:1] == ("up",) else [self.open_item(it) for it in self.selected()[:1]])
+            if dnd:
+                from tkinterdnd2 import DND_FILES
+                w.drop_target_register(DND_FILES)
+                w.dnd_bind("<<DropPosition>>", self.hover); w.dnd_bind("<<DropLeave>>", lambda e: (self.lst.selection_set(()), "copy")[1]); w.dnd_bind("<<Drop>>", self.dropped)
+        self.none = ttk.Label(box, style="CardMuted.TLabel", justify="center", wraplength=300); self.arrange(); self.after(300, self.refresh)
+
+    lst = property(lambda self: self.tree if self.look == "details" else self.grid_)      # the list in use: the table, or one of the other views
+    def row(self, e): return self.tree.identify_row(e.y_root - self.tree.winfo_rooty()) if self.look == "details" else self.grid_.row_at(e)
+
+    def arrange(self):
+        """Shows the chosen view and the pane beside it."""
+        on, off = (self.tf, self.gf) if self.look == "details" else (self.gf, self.tf); off.pack_forget(); on.pack(fill="both", expand=True)
+        if self.look == "list": self.gx.pack(side="bottom", fill="x", before=self.grid_)
+        else: self.gx.pack_forget()
+        if self.pane == "none": self.pvf.pack_forget()
+        else: self.pvf.pack(side="right", fill="y", padx=(12, 0), before=self.lp); self.pv.facts = self.pane == "details"
+    def set_view(self, view=None, pane=None):
+        if view and view != self.look:
+            s = self.lst.selection(); self.look = view; self.arrange(); self.fill(); self.lst.selection_set(s); self.lst.focus_set(); s and (self.tree.see(s[0]) if view == "details" else self.grid_.reveal(s[0]))
+        if pane: self.pane = "none" if pane == self.pane else pane; self.arrange(); self.peek()
+        V.save(self.look, self.pane)
+    def view_menu(self):
+        m = self.vm; m.delete(0, "end"); d = AC if MONO else TX
+        for k, (t, _) in V.VIEWS.items(): m.add_command(label="  " + t + "    ", image=V.menu_icon(k, k == self.look, TX, d), compound="left", command=lambda k=k: self.set_view(k))
+        m.add_separator()
+        for k, t in V.PANES.items(): m.add_command(label="  " + t + "    ", image=V.menu_icon("p-" + k, k == self.pane, TX, d), compound="left", command=lambda k=k: self.set_view(pane=k))
+        m.tk_popup(self.vb.winfo_rootx(), self.vb.winfo_rooty() + self.vb.winfo_height() + 4)
 
     trash = lambda self: self.path == ".Trash"
     rel = lambda self, it: (self.path + "/" if self.path else "") + it["name"]
-    selected = lambda self: [self.view[int(i)] for i in self.tree.selection() if i != "up"]
+    selected = lambda self: [self.view[int(i)] for i in self.lst.selection() if i != "up"]
 
     def run(self, fn, done=None, busy="Working…"):
         self.status.set(busy)
@@ -893,12 +1066,14 @@ class FilesTab(ttk.Frame):
 
     def refresh(self, note=""):
         def work():
-            try: on = "\tdevice" in F.adb("devices")
+            try: on = "\tdevice" in F.adb("devices", timeout=10)
+            except subprocess.TimeoutExpired: return "stuck"
             except FileNotFoundError: on = False      # adb is not set up yet
             if not on:
                 return None
             return F.listing(self.path)
         def done(d):
+            if d == "stuck": return self.status.set("The phone isn't answering. Unplug it, plug it in again, then refresh.")
             if d is None: return self.status.set("No phone found. Plug it in, unlock it and allow USB debugging, then refresh.")
             self.items, self.path = d["items"], d["path"]
             self.where.config(text="/ " + self.path.replace("/", " / ") + f"      ·  {d['free']} free")
@@ -908,15 +1083,27 @@ class FilesTab(ttk.Frame):
     def fill(self):
         self.tree.delete(*self.tree.get_children())
         q = self.q.get().lower().strip()
-        rows = sorted(self.items, key=lambda i: (not i["dir"], i["name"].lower()))
+        rows = sorted(self.items, key=lambda i: (not i["dir"], i["name"].lower())); top = self.path == FROM
+        if top: rows.sort(key=lambda i: i["mtime"], reverse=True)      # what was sent last comes first
+        if top and self.items == []: self.none.configure(text="Nothing here yet.\nFiles you upload with Master Control on your Nothing Phone (4a) show up here."); self.none.place(relx=.5, rely=.42, anchor="center")
+        else: self.none.place_forget()
         self.view = [i for i in rows if q in i["name"].lower()]
-        if self.path: self.tree.insert("", "end", iid="up", image=icon("up", 18, MU) or "", text="  Back to " + (self.path.rsplit("/", 1)[0].replace("/", " / ") if "/" in self.path else "the top"), values=("", "", "", ""))
+        back = "Back to " + (self.path.rsplit("/", 1)[0].replace("/", " / ") if "/" in self.path else "the top"); shown = lambda i: re.sub(r"^\d+_", "", i["name"]) if self.trash() else i["name"]
+        if self.look != "details":
+            here = (self.path, q)
+            if here != getattr(self, "_at", None): self._at = here; self.grid_.top()
+            return self.grid_.show([("up", back, None)] * bool(self.path and not top) + [(str(n), shown(i), i) for n, i in enumerate(self.view)], self.look, "Nothing matches your search" if q and self.items else "")
+        if self.path and not top: self.tree.insert("", "end", iid="up", image=icon("up", 18, MU) or "", text="  " + back, values=("", "", "", ""))
         for n, i in enumerate(self.view):
-            name = re.sub(r"^\d+_", "", i["name"]) if self.trash() else i["name"]
+            name = shown(i)
             self.tree.insert("", "end", iid=str(n), image=icon("folder" if i["dir"] else "file", 18, AC if i["dir"] else MU) or "", text="  " + name,
                              values=(i["cat"], "" if i["dir"] else fmt(i["size"]), i["mtime"][:16], " ".join("#" + t for t in i["tags"])))
 
-    def go(self, p): self.path = p; self.refresh()
+    def go(self, p): self.path = p; self.lit(); self.refresh()
+    def sent(self): return (self.path + "/").startswith(FROM + "/")      # in the folder with the files that came from the other phone
+    def lit(self):
+        on = FROM if self.sent() else ""
+        for p, b in self.tabs.items(): b.configure(style="Accent.TButton" if p == on else "Ghost.TButton" if MONO else "TButton")
     def up(self): self.go("/".join(self.path.split("/")[:-1]))
     def toggle_trash(self): self.go("" if self.trash() else ".Trash")
 
@@ -945,24 +1132,26 @@ class FilesTab(ttk.Frame):
 
     def row_dir(self, e):
         """The folder row under the mouse while dragging, or None."""
-        row = self.tree.identify_row(e.y_root - self.tree.winfo_rooty())
+        row = self.row(e)
         if row == "up": return {"name": "..", "dir": True, "up": True}
         it = self.view[int(row)] if row else None
         return it if it and it["dir"] and not self.trash() else None
 
     def hover(self, e):   # light up the folder the files would go into
-        it = self.row_dir(e); row = self.tree.identify_row(e.y_root - self.tree.winfo_rooty())
-        self.tree.selection_set((row,) if it else ())
+        it = self.row_dir(e); row = self.row(e)
+        self.lst.selection_set((row,) if it else ())
         return "copy"
 
     def dropped(self, e):
-        it = self.row_dir(e); self.tree.selection_set(())
+        it = self.row_dir(e); self.lst.selection_set(())
         self.upload_paths(self.tk.splitlist(e.data), ("/".join(self.path.split("/")[:-1]) if it.get("up") else self.rel(it)) if it else None, move=True)
         return "copy"
 
     def upload_paths(self, files, rel=None, move=False):      # move: dropped files leave the PC (Recycle Bin) once the phone is checked to have them
         dest = F.full(self.path if rel is None else rel)[0] + "/"
-        def work(): return [F.push(f, dest, move) for f in files]
+        def work():
+            if dest.endswith("/" + FROM + "/"): F.sh("mkdir -p " + F.q(dest))
+            return [F.push(f, dest, move) for f in files]
         def done(r):
             bad = [m for m, _ in r if m]; ask = [x for _, x in r if x]
             self.refresh("   ·   moved to the phone, the originals are in the Recycle Bin" if move and not bad and not ask else "")
@@ -1022,19 +1211,27 @@ class FilesTab(ttk.Frame):
     def restore(self):
         self.ops(self.selected(), lambda it: {"op": "restore", "path": self.rel(it)})
 
-    def convert(self, s, to):
+    def convert(self, s, to, w=None):
         """Converts the files one after the other. A file that fails does not stop the rest."""
         paths_ = [self.rel(it) for it in s]; here = self.path
         def work():
             C, made, bad = converter(), [], []
             for n, p in enumerate(paths_):
                 name = p.rsplit("/", 1)[-1]; head = f"{name} → {to.upper()}" + (f"  ({n + 1} of {len(paths_)})" if len(paths_) > 1 else "") + "  ·  "
-                try: made.append(C.convert(C.Job(p, to, lambda t, head=head: self.after(0, self.status.set, head + t))))
+                def tell(t, head=head, n=n):
+                    self.after(0, self.status.set, head + t)
+                    if w: a, q = steps(t); self.after(0, w.progress, a + (f" ({n + 1} of {len(paths_)})" if len(paths_) > 1 else ""), q)
+                try: made.append(C.convert(C.Job(p, to, tell)))
                 except Exception as e: bad.append(f"{name}: {e}")
             return made, bad
         def done(r):
             made, bad = r; note = f"   ·   saved {made[0] if len(made) == 1 else str(len(made)) + ' files'}" if made else ""
             self.refresh(note) if self.path == here else self.status.set(note.strip(" ·"))
+            if w and w.winfo_exists() and (made or bad):
+                one = {"name": made[-1], "dir": "." not in made[-1]} if made else None
+                if one and self.path == here: w.finish(True, f"Saved {made[0]}" if len(made) == 1 else f"{len(made)} files saved" + (f", {len(bad)} failed" if bad else ""), ([("Open", lambda: self.open_item(one))] if len(made) == 1 else []) + [("Another type", w.again), ("Close", None)]); bad = [] if not made else bad
+                elif bad: w.finish(False, bad[0].split(": ", 1)[-1][:110], [("Another type", w.again), ("Close", None)]); bad = bad[1:]
+                else: w.close()
             if bad: messagebox.showwarning("DECK", "Could not convert:\n\n" + "\n".join(bad), parent=self)
         self.run(work, done, "Converting…")
 
@@ -1045,21 +1242,21 @@ class FilesTab(ttk.Frame):
         except Exception as e: self.status.set(f"The converter could not start: {e}"); return False
         if not g: return False
         ext = {C.split(i["name"])[1].upper() for i in s}
-        Wheel(self, x, y, ext.pop() if len(ext) == 1 else f"{len(s)} files", g, lambda t: self.convert(s, t), lambda: self.menu(s, x, y)); return True
+        Wheel(self, x, y, ext.pop() if len(ext) == 1 else f"{len(s)} files", g, lambda t, w: self.convert(s, t, w), lambda: self.menu(s, x, y), s[0]["name"] if len(s) == 1 else ""); return True
 
     def organize(self):
-        if messagebox.askyesno("Organize", "Sort files in this folder into Photos / Documents / Videos… folders?", parent=self):
-            self.ops([None], lambda it: {"op": "organize", "path": self.path}, "Organizing…")
+        if self.trash(): return messagebox.showinfo("DECK", "Leave the Trash first.", parent=self)
+        OrganizeDialog(self)
 
     def on_double(self, e):
-        iid = self.tree.identify_row(e.y)
+        iid = self.row(e)
         if iid == "up": return self.up()
         if iid: self.open_item(self.view[int(iid)])
 
     def on_right(self, e):
-        iid = self.tree.identify_row(e.y)
+        iid = self.row(e)
         if iid == "up": return
-        if iid and iid not in self.tree.selection(): self.tree.selection_set(iid)
+        if iid and iid not in self.lst.selection(): self.lst.selection_set(iid)
         s = self.selected()
         if s and not self.wheel(s, e.x_root, e.y_root): self.menu(s, e.x_root, e.y_root)
 
@@ -1077,23 +1274,26 @@ class FilesTab(ttk.Frame):
         m.tk_popup(x, y)
 
 # ------------------------------------------------------------------ convert: files on this PC
+PAST = pathlib.Path(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")) / "PhoneDeck" / "convert-history.json"      # not in DECK's own folder: names of private files must not go to GitHub or into a backup
+
 class ConvertTab(ttk.Frame):
-    """Drop files, pick a type. The new file is saved next to the original (or in a folder you choose) and the original stays as it is."""
+    """Drop files, pick a type. The new file is saved next to the original (or in a folder you choose) and the original stays as it is. The list is a history: it is still there the next time."""
+    KEEP = 300
     def __init__(self, parent, dnd=False):
-        super().__init__(parent); self.files, self.queue, self.job, self.folder, self.n = {}, [], None, None, 0
+        super().__init__(parent); self.files, self.queue, self.job, self.folder, self.n = {}, [], None, None, 0; self.wh = self.dial = None      # wh: the wheel at work and what it waits for; dial: the wheel in the card on the right
         self.status = tk.StringVar(value="The original files are always kept.")
         d = Drop(self, "Drop files here to convert them, or click to choose" if dnd else "Click to choose files to convert"); d.pack(fill="x", padx=18, pady=(14, 10)); d.config(cursor="hand2"); d.bind("<Button-1>", lambda e: self.pick())
         ttk.Label(self, textvariable=self.status, style="Muted.TLabel").pack(side="bottom", anchor="w", padx=20, pady=(0, 6))
         bar = Flow(self); bar.pack(side="bottom", fill="x", padx=18, pady=(8, 10))
-        self.stop_ = Btn(bar, text="Stop", command=self.stop, state="disabled"); bar.add(self.stop_); bar.add(Btn(bar, text="Show in folder", command=self.show)); bar.add(Btn(bar, text="Clear list", command=self.clear))
+        self.stop_ = Btn(bar, text="Stop", command=self.stop, state="disabled"); bar.add(self.stop_); bar.add(Btn(bar, text="Show in folder", command=self.show)); bar.add(Btn(bar, text="Clear history", command=self.wipe))
         self.where = tk.StringVar(value="Save next to the original"); w = Btn(bar, textvariable=self.where, command=self.dest); bar.add(w, True)
         co, self.ci = card(self, pad=14); co.pack(side="bottom", fill="x", padx=18, pady=(10, 0))
         lo, li = card(self, pad=10); lo.pack(fill="both", expand=True, padx=18)
-        self.tree = ttk.Treeview(li, columns=("size", "state"), style="Flat.Treeview" if MIN else "Treeview", selectmode="extended", height=5)
-        for c, t, w, st in (("#0", "File", 360, True), ("size", "Size", 90, False), ("state", "Result", 380, True)): self.tree.heading(c, text=t, anchor="w"); self.tree.column(c, width=w, anchor="w", stretch=st)
+        self.tree = ttk.Treeview(li, columns=("size", "state", "when"), style="Flat.Treeview" if MIN else "Treeview", selectmode="extended", height=5)
+        for c, t, w, st in (("#0", "File", 280, True), ("size", "Size", 90, False), ("state", "Result", 250, True), ("when", "Date", 120, False)): self.tree.heading(c, text=t, anchor="w"); self.tree.column(c, width=w, anchor="w", stretch=st)
         sb = ttk.Scrollbar(li, command=self.tree.yview); self.tree.configure(yscrollcommand=bar_(sb)); sb.pack(side="right", fill="y"); self.tree.pack(side="left", fill="both", expand=True)
         self.tree.bind("<<TreeviewSelect>>", lambda e: self.types()); self.tree.bind("<Double-1>", self.open_); self.tree.bind("<Button-3>", self.right); self.tree.bind("<Delete>", lambda e: self.clear(self.tree.selection()))
-        self.types()
+        self.load(); self.types()
 
     def pick(self):
         f = filedialog.askopenfilenames(parent=self, title="Choose files to convert")
@@ -1102,18 +1302,45 @@ class ConvertTab(ttk.Frame):
     def add(self, paths_):
         skip, new = [], []; have = {f["path"]: i for i, f in self.files.items()}
         for p in map(os.path.abspath, paths_):
-            if p in have: new.append(have[p]); continue
+            if p in have: new.append(have[p]); self.touch(have[p]); continue
             if not os.path.isfile(p): skip.append(os.path.basename(p)); continue
-            self.n += 1; i = str(self.n); self.files[i] = {"path": p, "new": ""}; new.append(i)
-            self.tree.insert("", "end", iid=i, text=os.path.basename(p), values=(fmt(os.path.getsize(p)), ""))
-        if new: self.tree.selection_set(new); self.tree.see(new[-1])
+            self.n += 1; i = str(self.n); self.files[i] = {"path": p, "new": "", "made": [], "size": os.path.getsize(p), "state": "", "when": time.time()}; new.append(i); self.row(i, 0)
+        if new: self.tree.selection_set(new); self.tree.see(new[-1]); self.save()
         self.status.set("Folders cannot be converted: " + ", ".join(skip) if skip else "The original files are always kept."); self.types()
 
-    def picked(self): return list(self.tree.selection()) or list(self.files)
+    def row(self, i, at="end"):
+        f = self.files[i]; t = time.localtime(f["when"]); day = "Today" if t[:3] == time.localtime()[:3] else time.strftime("%d %b" if t[0] == time.localtime()[0] else "%d %b %Y", t)
+        self.tree.insert("", at, iid=i, text=os.path.basename(f["path"]), values=(fmt(f["size"]), f["state"], f"{day} {time.strftime('%H:%M', t)}"))
+
+    def touch(self, i):      # used again: to the top, with the time of now
+        sel = i in self.tree.selection(); self.files[i]["when"] = time.time(); self.tree.delete(i); self.row(i, 0); sel and self.tree.selection_add(i)
+
+    def load(self):
+        try: past = json.loads(PAST.read_text(encoding="utf-8"))
+        except (OSError, ValueError): past = []
+        for f in past if isinstance(past, list) else []:
+            try: self.n += 1; i = str(self.n); self.files[i] = {"path": str(f["path"]), "new": str(f["new"]), "made": list(map(str, f["made"])), "size": int(f["size"]), "state": str(f["state"]), "when": float(f["when"])}; self.row(i)
+            except (KeyError, TypeError, ValueError, OSError, OverflowError): self.files.pop(i, None)
+        top = self.tree.get_children()
+        if top: self.tree.selection_set(top[0])
+
+    def save(self):
+        try: PAST.parent.mkdir(parents=True, exist_ok=True); tmp = PAST.with_suffix(".tmp"); tmp.write_text(json.dumps([self.files[i] for i in self.tree.get_children()[:self.KEEP]], ensure_ascii=False), encoding="utf-8"); os.replace(tmp, PAST)
+        except OSError as e: self.status.set(f"The history could not be saved: {e}")
+
+    def wipe(self):
+        if self.files and messagebox.askyesno("DECK", "Clear the whole history? Your files stay where they are.", parent=self): self.clear()
+
+    def run_(self, p):
+        """Opens a file from the history, which may be gone by now."""
+        if os.path.exists(p): os.startfile(p)
+        else: self.status.set(f"{os.path.basename(p)} is not there any more. It was moved, renamed or deleted.")
+
+    def picked(self): return [i for i in self.tree.selection() if i in self.files]
 
     def types(self):
         """The buttons under the list: every type all the selected files can become."""
-        ids = self.picked(); names = tuple(sorted({os.path.basename(self.files[i]["path"]).rsplit(".", 1)[-1].lower() for i in ids}))
+        self.aim(); ids = self.picked(); names = tuple(sorted({os.path.basename(self.files[i]["path"]).rsplit(".", 1)[-1].lower() for i in ids}))
         if getattr(self, "_shown", None) == (names, len(ids)): return
         self._shown = names, len(ids)
         for w in self.ci.winfo_children(): w.destroy()
@@ -1121,45 +1348,95 @@ class ConvertTab(ttk.Frame):
         except Exception as e: g = []; self.status.set(f"The converter could not start: {e}")
         head = "Convert to" if not ids else f"Convert {os.path.basename(self.files[ids[0]]['path'])} to" if len(ids) == 1 else f"Convert {len(ids)} files to"
         ttk.Label(self.ci, text=head, style="H.TLabel").pack(anchor="w", pady=(0, 4))
-        if not g: ttk.Label(self.ci, style="CardMuted.TLabel", text="Add a file and the types it can become show up here." if not ids else "This type of file cannot be converted." if len(ids) == 1 else "These files have no type in common. Select fewer in the list.").pack(anchor="w")
+        if not g: ttk.Label(self.ci, style="CardMuted.TLabel", text="Add a file, or pick one from the list, and the types it can become show up here." if not ids else "This type of file cannot be converted." if len(ids) == 1 else "These files have no type in common. Select fewer in the list.").pack(anchor="w")
         for name, ts in g:
             r = ttk.Frame(self.ci, style="Card.TFrame"); r.pack(fill="x", pady=3); ttk.Label(r, text=name, style="CardMuted.TLabel", width=11).pack(side="left", anchor="n", pady=6)
             f = Flow(r, 6, style="Card.TFrame"); f.pack(side="left", fill="x", expand=True)
-            for t in ts: f.add(Btn(f, text=t.upper(), width=7, command=lambda t=t: self.start(self.picked(), t)))
+            for t in ts: f.add(Btn(f, text=t.upper(), width=7, command=lambda t=t: self.begin(self.picked(), t)))
 
     def start(self, ids, to):
+        gone = [i for i in ids if not os.path.isfile(self.files[i]["path"])]; ids = [i for i in ids if i not in gone]
+        for i in gone: self.put(i, "⚠ The original was moved, renamed or deleted", True); self.tell_wheel(i, to, bad="The original was moved, renamed or deleted")
         for i in ids:
             if any(q[0] == i and q[1] == to for q in self.queue): continue
             self.queue.append((i, to, self.folder)); self.tree.set(i, "state", f"{to.upper()}: waiting")
         if not self.job: self.next()
+
+    def dock(self, card):
+        """The wheel for the card on the right (New look). It always shows the files that are selected."""
+        if not self.dial: self.dial = Dial(card, 160, S1, lambda t, w: self.begin(self.picked(), t), lambda: self.menu(self.picked(), *self.winfo_pointerxy()) if self.picked() else self.pick()); self.shown_ = None; self.aim()
+        return self.dial
+
+    def docked(self): return bool(self.dial and self.dial.winfo_exists() and self.dial.winfo_viewable())
+
+    def aim(self):
+        ids = sorted(self.picked())
+        if not self.dial or self.dial.mode == "run" and self.wh or ids == self.shown_: return
+        self.shown_ = ids
+        if not ids: return self.dial.load("Pick a file" if self.files else "Add a file", [], "in the list" if self.files else "Drop it here or click")
+        t, g, n = self.can(ids); self.dial.load(t, g, n if g else "Can't be converted" if len(ids) == 1 else "No type in common")
+
+    def can(self, ids):
+        """What the wheel shows for these files: its title, the types and the name."""
+        names = [os.path.basename(self.files[k]["path"]) for k in ids]
+        try: C = converter(); g = C.common(names); ext = {C.split(n)[1].upper() for n in names}
+        except Exception: g, ext = [], ()
+        return next(iter(ext)) or "File" if len(ext) == 1 else f"{len(ids)} files", g, names[0] if len(names) == 1 else ""
+
+    def begin(self, ids, to):
+        """From a button or from the wheel in the card: that wheel shows how it goes."""
+        self.by_wheel(ids, to, self.dial) if self.docked() else self.start(ids, to)
+
+    def by_wheel(self, ids, to, w):
+        """The wheel shows how far it is, and what to do with the result."""
+        new = {(i, to) for i in ids if i in self.files}; h = self.wh
+        if not new: return
+        if h and h["w"] is w and w.mode == "run": h["n"] += len(new - h["left"]); h["left"] |= new      # one more while it is still busy
+        else: self.wh = {"w": w, "left": new, "n": len(new), "made": [], "bad": []}; w.run(to)
+        self.start(ids, to)
+
+    def tell_wheel(self, i, to, step="", r="", bad=""):
+        h = self.wh
+        if not h or (i, to) not in h["left"]: return
+        w, many = h["w"], h["n"] > 1
+        if step: a, q = steps(step); w.to = to; return w.progress(a + (f" ({h['n'] - len(h['left']) + 1} of {h['n']})" if many else ""), q)
+        h["left"].discard((i, to)); (h["made"] if r else h["bad"]).append(r or bad)
+        if h["left"]: return
+        self.wh = None; made, bad_ = h["made"], h["bad"]; back = [("Another type", self.back if w is self.dial else w.again)]
+        if made: f = made[-1]; w.finish(True, f"Saved {os.path.basename(f)}" if len(made) == 1 else f"{len(made)} files saved" + (f", {len(bad_)} failed" if bad_ else ""), [("Open", lambda: self.run_(f)), ("Show in folder", lambda: self.reveal(f)), *back])
+        else: w.finish(False, bad_[0][:110], back + [("Close", None)] * (w is not self.dial))
+
+    def back(self): self.shown_ = None; self.aim()      # the wheel again, for what is selected now
 
     def next(self):
         self.stop_.config(state="normal" if self.queue else "disabled")
         if not self.queue: self.job = None; return
         i, to, folder = self.queue.pop(0)
         if i not in self.files: return self.next()
-        path = self.files[i]["path"]; tag = to.upper(); say = lambda t: self.after(0, self.put, i, f"{tag}: {t}")
+        path = self.files[i]["path"]; tag = to.upper(); say = lambda t: (self.after(0, self.put, i, f"{tag}: {t}"), self.after(0, self.tell_wheel, i, to, t))
         try: C = converter(); job = self.job = C.Job(path, to, say)
-        except Exception as e: self.job = None; self.queue.clear(); return self.put(i, f"⚠ {e}")
+        except Exception as e: self.job = None; rest = [(i, to), *(q[:2] for q in self.queue)]; self.queue.clear(); self.put(i, f"⚠ {e}"); bad = str(e); return [self.tell_wheel(*q, bad=bad) for q in rest]
         def work():
             try: r, bad = C.local(job, path, folder), ""
             except Exception as e: r, bad = "", "stopped" if job.stop else str(e) or type(e).__name__
             self.after(0, over, r, bad)
         def over(r, bad):
-            if i in self.files and r: self.files[i]["new"] = r
-            self.put(i, f"✓ Saved {os.path.basename(r)}" if r else f"{tag}: stopped" if bad == "stopped" else f"⚠ {tag}: {bad}"); self.status.set(f"Saved {r}. The original is kept." if r else bad if bad != "stopped" else "Stopped. The original is kept."); self.next()
+            if i in self.files and r: f = self.files[i]; f["new"] = r; f["made"] = [x for x in f["made"] if x != r] + [r]; self.touch(i)
+            self.put(i, f"✓ Saved {os.path.basename(r)}" if r else f"{tag}: stopped" if bad == "stopped" else f"⚠ {tag}: {bad}", True); self.status.set(f"Saved {r}. The original is kept." if r else bad if bad != "stopped" else "Stopped. The original is kept."); self.tell_wheel(i, to, r=r, bad=bad); self.next()
         threading.Thread(target=work, daemon=True).start(); self.stop_.config(state="normal")
 
-    def put(self, i, t):
+    def put(self, i, t, end=False):      # end: how it ended, so it goes in the history
         if self.tree.exists(i): self.tree.set(i, "state", t)
+        if end and i in self.files: self.files[i]["state"] = t; self.save()
 
     def stop(self):
-        for i, to, _ in self.queue: self.put(i, f"{to.upper()}: stopped")
-        self.queue.clear(); self.job and self.job.cancel()
+        gone = self.queue[:]; self.queue.clear()
+        for i, to, _ in gone: self.put(i, f"{to.upper()}: stopped"); self.tell_wheel(i, to, bad="Stopped")
+        self.job and self.job.cancel()
 
     def clear(self, ids=None):
         for i in list(self.files) if ids is None else ids: self.files.pop(i, None); self.tree.delete(i)
-        self.types()
+        self.save(); self.types()
 
     def dest(self):
         if self.folder: self.folder = None
@@ -1168,19 +1445,36 @@ class ConvertTab(ttk.Frame):
 
     def show(self):
         i = next((i for i in self.picked() if self.files[i]["new"]), None); p = self.files[i]["new"] if i else None
-        if not p: return self.status.set("Nothing converted yet.")
-        subprocess.Popen(f'explorer /select,"{os.path.normpath(p)}"')
+        if not p and self.picked(): p = self.files[self.picked()[0]]["path"]      # nothing converted yet: the original
+        if not p: return self.status.set("Pick a file in the list first.")
+        if not os.path.exists(p): return self.run_(p)
+        self.reveal(p)
+
+    def reveal(self, p): subprocess.Popen(f'explorer /select,"{os.path.normpath(p)}"')
 
     def open_(self, e):
         f = self.files.get(self.tree.identify_row(e.y))
-        if f: os.startfile(f["new"] or f["path"])
+        if f: self.run_(f["new"] or f["path"])
 
     def right(self, e):
         i = self.tree.identify_row(e.y)
         if not i: return
         if i not in self.tree.selection(): self.tree.selection_set(i)
-        ids = self.picked(); names = [os.path.basename(self.files[k]["path"]) for k in ids]; C = converter(); g = C.common(names); ext = {C.split(n)[1].upper() for n in names}
-        if g: Wheel(self, e.x_root, e.y_root, ext.pop() if len(ext) == 1 else f"{len(ids)} files", g, lambda t: self.start(ids, t), self.show)
+        ids = self.picked(); more = lambda: self.menu(ids, e.x_root, e.y_root)
+        if self.docked(): return more()      # the wheel is already there, in the card on the right
+        t, g, n = self.can(ids); Wheel(self, e.x_root, e.y_root, t, g, lambda to, w: self.by_wheel(ids, to, w), more, n) if g else more()
+
+    def menu(self, ids, x, y):
+        """The middle of the wheel: what else can be done with these files."""
+        ids = [i for i in ids if i in self.files]
+        if not ids: return
+        m = tk.Menu(self, tearoff=0, bg=S1, fg=TX, activebackground=AC, activeforeground=ON_AC); f = self.files[ids[0]]
+        if len(ids) == 1:
+            for p in f["made"][:-7:-1]: m.add_command(label=f"Open {os.path.basename(p)}", command=lambda p=p: self.run_(p))
+            m.add_command(label="Open the original", command=lambda: self.run_(f["path"]))
+        m.add_command(label="Show in folder", command=self.show)
+        m.add_command(label="Save next to the original" if self.folder else "Save in another folder…", command=self.dest); m.add_separator()
+        m.add_command(label="Remove from the history", command=lambda: self.clear([i for i in ids if i in self.files])); m.tk_popup(x, y)
 
 # ------------------------------------------------------------------ features: drag a file in, the phone updates
 class FeaturesTab(ttk.Frame):
@@ -1195,7 +1489,7 @@ class FeaturesTab(ttk.Frame):
         except Exception: admin = False
         Drop(top, "This DECK window runs as administrator, and Windows then blocks drag & drop.\nClose it and open DECK from the PhoneDeck tray icon (that starts it with normal rights), or use “Add file…” below." if admin else
              "Drop feature files anywhere in this window" if dnd else NO_DND()).pack(fill="x")
-        wrap(ttk.Label(top, style="Muted.TLabel", font=("Segoe UI", 9), justify="left",
+        wrap(ttk.Label(top, style="Muted.TLabel", font=(FUI, pt(9)), justify="left",
                   text="Takes .py, .html, .zip and .apk files.  "
                        "Only add files you trust.")).pack(fill="x", pady=(8, 0))
         bar = Flow(self); bar.pack(fill="x", padx=18, pady=12)
@@ -1203,7 +1497,7 @@ class FeaturesTab(ttk.Frame):
         bar.add(More(bar, [("Remove the selected one", self.remove), ("Refresh", self.refresh)]))
         # bottom up, so the list in the middle takes whatever height is left
         lo, li = card(self, pad=10); self.logc = lo; tk.Frame(self, bg=BG, height=16).pack(side="bottom")
-        self.log = tk.Text(li, height=3, bg=S1, fg=TX, relief="flat", wrap="word", insertbackground=TX, highlightthickness=0, padx=6, pady=2, font=("Segoe UI", 9)); self.log.pack(fill="x")
+        self.log = tk.Text(li, height=3, bg=S1, fg=TX, relief="flat", wrap="word", insertbackground=TX, highlightthickness=0, padx=6, pady=2, font=(FUI, pt(9))); self.log.pack(fill="x")
         fk = Fold(self, "Keys and passwords"); self.keys = fk; fk.pack(side="bottom", fill="x", padx=22, pady=(12, 0)); ko, ki = card(fk.body, pad=14); ko.pack(fill="x"); ki.columnconfigure(1, weight=1)
         import pclock; self.pcl = pclock
         self.vkey = tk.StringVar(value=self.vm_cfg().get("key", "")); self.vmsg = tk.StringVar(value="Saved ✓" if self.vkey.get() else "Not set")
@@ -1381,7 +1675,7 @@ class DiagnoseTab(ttk.Frame):
         self.t = tk.Text(i, bg=S1, fg=TX, relief="flat", bd=0, highlightthickness=0, font=("Consolas", 10), wrap="word", padx=6, pady=4, height=8, insertbackground=TX)
         sb = ttk.Scrollbar(i, command=self.t.yview); self.t.configure(yscrollcommand=bar_(sb)); sb.pack(side="right", fill="y"); self.t.pack(side="left", fill="both", expand=True)
         self.t.insert("end", "Run diagnosis checks the files, the phone link, the server, the features and the crash log.\nFix PC problems looks for viruses, a full drive, crashes, bad drivers and more, and offers a fix for each. Nothing changes until you press a fix.\nTest all features tries every installed feature and takes up to a minute.\n", "hint"); self.t.tag_config("hint", foreground=MU, spacing3=6)
-        self.t.tag_config("bad", foreground="#f87171"); self.t.tag_config("warn", foreground="#fbbf24"); self.t.tag_config("ok", foreground="#4ade80"); self.pc_on = False
+        self.t.tag_config("bad", foreground=TX if MONO else "#f87171"); self.t.tag_config("warn", foreground=TX if MONO else "#fbbf24"); self.t.tag_config("ok", foreground=MU if MONO else "#4ade80"); self.pc_on = False
 
     def go(self):
         self.side(False); import diagnose; self.diag = diagnose; self.msg.set("Checking… (a few seconds)"); self.update_idletasks()
@@ -1430,7 +1724,7 @@ class DiagnoseTab(ttk.Frame):
         self.msg.set((note + "  " if note else "") + (f"The check failed: {r['error']}" if r.get("error") else f"{len(P)} problem(s) found. Nothing changes until you press a fix." if P else "No problems found.") + (" Some checks did not answer." if r.get("partial") else ""))
         for p in P:
             o, i = card(self.fx.body, pad=16); o.pack(fill="x", pady=(0, 10)); h = ttk.Frame(i, style="Card.TFrame"); h.pack(fill="x")
-            tk.Label(h, text="●", bg=S1, fg=ROSE if p["level"] == "bad" else AMBER, font=("Segoe UI", 11)).pack(side="left", anchor="n", padx=(0, 8)); wrap(ttk.Label(h, text=p["title"], style="H.TLabel", justify="left")).pack(side="left", fill="x", expand=True)
+            tk.Label(h, text="●", bg=S1, fg=ROSE if p["level"] == "bad" else AMBER, font=(FUI, pt(11))).pack(side="left", anchor="n", padx=(0, 8)); wrap(ttk.Label(h, text=p["title"], style="H.TLabel", justify="left")).pack(side="left", fill="x", expand=True)
             wrap(ttk.Label(i, text=p["why"], style="CardMuted.TLabel", justify="left")).pack(fill="x", pady=(4, 0))
             if p["items"]: wrap(ttk.Label(i, text="\n".join(p["items"]), style="Card.TLabel", justify="left")).pack(fill="x", pady=(8, 0))
             if p["fixes"]:
@@ -1487,87 +1781,6 @@ class DiagnoseTab(ttk.Frame):
         if os.name == "nt": subprocess.Popen(["explorer", "/select,", str(diagnose.OUT)])
         else: self.msg.set(str(diagnose.OUT))
 
-class GuardTab(ttk.Frame):
-    """What the guard (guard.py, in the tray app) sees. It only watches: nothing here deletes or changes a file."""
-    def __init__(self, parent):
-        super().__init__(parent); self.sig, self.on, self.note, self.asking = None, False, 0, False
-        box = ttk.Frame(self); box.pack(fill="both", expand=True, padx=18, pady=16)
-        o, i = card(box, pad=16); o.pack(fill="x"); h = ttk.Frame(i, style="Card.TFrame"); h.pack(fill="x")
-        self.dot = tk.Label(h, text="●", bg=S1, fg=MU, font=("Segoe UI", 13)); self.dot.pack(side="left", anchor="n", padx=(0, 10)); r = ttk.Frame(h, style="Card.TFrame"); r.pack(side="left", fill="x", expand=True)
-        self.head = ttk.Label(r, text="Checking…", style="H.TLabel"); self.head.pack(anchor="w"); self.sub = wrap(ttk.Label(r, text=" ", style="CardMuted.TLabel", justify="left")); self.sub.pack(fill="x", pady=(3, 0))
-        bf = Flow(box); bf.pack(fill="x", pady=(12, 0)); self.pb = Btn(bf, text="Pause", command=self.pause)
-        for w, right in ((Btn(bf, text="Check a file…", command=self.file, style="Accent.TButton"), 0), (Btn(bf, text="Check a folder…", command=self.folder), 0), (Btn(bf, text="Quick scan", command=self.quick), 0), (self.pb, 1)): bf.add(w, bool(right))
-        self.msg = tk.StringVar(value=self.HELP); wrap(ttk.Label(box, textvariable=self.msg, style="Muted.TLabel", justify="left")).pack(fill="x", pady=10)
-        self.sc = ScrollArea(box); self.sc.pack(fill="both", expand=True); self.bind("<Map>", lambda e: e.widget is self and self.tick())
-    HELP = "You can also drop a file on this page to have it checked. The guard never deletes or sends anything."
-
-    def api(self, act="", body=None, done=None):
-        import urllib.request
-        def work():
-            try:
-                url = f"http://127.0.0.1:{PORT}/api/x/" + (act if act.startswith("health") else "guard" + (f"?act={act}" if act else ""))
-                r = json.loads(urllib.request.urlopen(urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(), headers={"X-PhoneDeck": "1"}), timeout=30).read())
-            except Exception: r = {"error": "PhoneDeck is not running, so nothing is being watched. Open DECK again to start it."}
-            try: self.after(0, lambda: self.winfo_exists() and done(r))
-            except (RuntimeError, tk.TclError): pass
-        threading.Thread(target=work, daemon=True).start()
-    def tick(self):      # asks only while this page is open
-        if self.on: return
-        self.on = True
-        def again():
-            self.on = False
-            if self.winfo_ismapped(): self.tick()
-        def got(r): self.show(r); self.after(4000, again)
-        self.api(done=got)
-    def say(self, r):
-        self.note = time.time(); self.msg.set(r.get("msg") or r.get("error") or "Done"); self.api(done=self.show)
-
-    def show(self, r):
-        if r.get("error"): self.dot.config(fg=ROSE); self.head.config(text="The guard is not running"); self.sub.config(text=r["error"]); return
-        c, lv = r["counts"], r["level"] if r["on"] and r["protected"] is not False else "warn" if r["level"] != "bad" else "bad"; self.paused = r["paused"]; self.pb.config(text="Resume" if r["paused"] else "Pause")
-        self.dot.config(fg={"ok": MINT, "warn": AMBER, "bad": ROSE}[lv] if r["beat"] or r["paused"] else MU); self.head.config(text=r["text"])
-        L = [{True: "Windows virus protection is on", False: "Windows virus protection is OFF"}.get(r["protected"], "")] + ([f"Watching {c['programs']} running programs, {c.get('startup', 0)} things that start by themselves and {c.get('documents', 0)} sample documents"] if c.get("programs") and not r["paused"] else [])
-        self.sub.config(text=".  ".join(x for x in L if x) + "." if any(L) else "Windows Defender keeps working on its own.")
-        if r["checking"]: self.msg.set("Checking " + r["checking"] + " with Windows Defender…"); self.note = time.time()
-        elif time.time() - self.note > 12: self.msg.set(self.HELP)
-        sig = json.dumps([(e["id"], e.get("done"), e["here"]) for e in r["events"]])
-        if sig == self.sig: return
-        self.sig = sig; b = self.sc.body
-        for w in b.winfo_children(): w.destroy()
-        op = [e for e in r["events"] if not e.get("done") and e["level"] != "info"]; rest = [e for e in r["events"] if e not in op]
-        for e in sorted(op, key=lambda e: e["level"] != "bad")[:25]:
-            o, i = card(b, pad=16); o.pack(fill="x", pady=(0, 10)); h = ttk.Frame(i, style="Card.TFrame"); h.pack(fill="x")
-            tk.Label(h, text="●", bg=S1, fg=ROSE if e["level"] == "bad" else AMBER, font=("Segoe UI", 11)).pack(side="left", anchor="n", padx=(0, 8)); ttk.Label(h, text=self.when(e["t"]), style="CardMuted.TLabel").pack(side="right", anchor="n", padx=(10, 0)); wrap(ttk.Label(h, text=e["title"], style="H.TLabel", justify="left")).pack(side="left", fill="x", expand=True)
-            wrap(ttk.Label(i, text="\n".join(e["why"] + ([e["path"]] if e["path"] and e["path"] not in " ".join(e["why"]) else [])), style="CardMuted.TLabel", justify="left")).pack(fill="x", pady=(6, 0))
-            f = Flow(i, style="Card.TFrame"); f.pack(fill="x", pady=(12, 0)); f.add(Btn(f, text="It's fine", command=lambda e=e: self.api("ok", {"id": e["id"]}, self.say)))
-            if e["here"]: f.add(Btn(f, text="Show the file", command=lambda e=e: self.api("show", {"id": e["id"]}, self.say))); f.add(Btn(f, text="Check it again", command=lambda e=e: self.check([e["path"]])))
-            f.add(Btn(f, text="Open Windows Security", command=self.security))
-        if not op: self.quiet(b)
-        if rest:
-            o, i = card(b, "History", pad=16); o.pack(fill="x", pady=(0, 10))
-            for e in rest[:40]:
-                l = ttk.Frame(i, style="Card.TFrame"); l.pack(fill="x", pady=4); ttk.Label(l, text=self.when(e["t"]), style="CardMuted.TLabel", width=13).pack(side="left", anchor="n")
-                x = ttk.Frame(l, style="Card.TFrame"); x.pack(side="left", fill="x", expand=True); wrap(ttk.Label(x, text=e["title"], style="Card.TLabel", justify="left")).pack(fill="x"); t = e.get("done") or ". ".join(e["why"][:2])
-                if t: wrap(ttk.Label(x, text=t, style="CardMuted.TLabel", justify="left")).pack(fill="x")
-        self.sc.fit()
-    def quiet(self, b):
-        o, i = card(b, "Nothing to look at", "The guard speaks up when it sees one of these.", pad=16); o.pack(fill="x", pady=(0, 10))
-        wrap(ttk.Label(i, text="\n".join(("•  A program that pretends to be part of Windows or to be a document", "•  Something unknown that makes itself start with Windows", "•  Commands that download and run something in secret", "•  Defender being switched off or told to skip a folder", "•  Your documents being scrambled, as ransomware does")), style="Card.TLabel", justify="left")).pack(fill="x")
-    def when(self, t): return time.strftime("%H:%M" if time.time() - t < 72000 else "%d %b %H:%M", time.localtime(t))
-
-    def check(self, files): self.note = time.time(); self.msg.set("Asking Windows Defender…"); self.api("check", {"paths": [os.path.normpath(f) for f in files]}, self.say)
-    def file(self):
-        f = filedialog.askopenfilenames(parent=self, title="Check with Windows Defender")
-        if f: self.check(f)
-    def folder(self):
-        f = filedialog.askdirectory(parent=self, title="Check a folder with Windows Defender")
-        if f: self.check([f])
-    def quick(self): self.note = time.time(); self.msg.set("Asking Windows Defender to start a quick scan…"); self.api("health?act=av", {}, self.say)
-    def pause(self): self.api("pause", {"on": not getattr(self, "paused", False)}, self.say)
-    def security(self):
-        try: os.startfile("windowsdefender://threat")
-        except Exception: self.msg.set("Open Windows Security from the Start menu")
-
 # ------------------------------------------------------------------ live phone screen
 class LiveTab(ttk.Frame):
     """Mirrors the phone's real screen (adb screencap, ~1-2 fps). Click the picture to tap on the phone."""
@@ -1623,7 +1836,7 @@ class LiveTab(ttk.Frame):
 
     def show(self):
         c = self.cv; c.delete("all")
-        if not self.img: return c.create_text(c.winfo_width() // 2, c.winfo_height() // 2, text=self.msg.get(), fill=MU, font=("Segoe UI", 11), width=380, justify="center")
+        if not self.img: return c.create_text(c.winfo_width() // 2, c.winfo_height() // 2, text=self.msg.get(), fill=MU, font=(FUI, pt(11)), width=380, justify="center")
         from PIL import Image, ImageTk
         W, H = max(c.winfo_width(), 50), max(c.winfo_height(), 50); s = min(W / self.img.width, H / self.img.height)
         self.scale = s; w, h = int(self.img.width * s), int(self.img.height * s); self.org = ((W - w) // 2, (H - h) // 2)
@@ -1817,7 +2030,7 @@ class IdleTab(ttk.Frame):
             r = ttk.Frame(i, style=f"{p}.TFrame"); r.pack(fill="x", pady=2)
             on = tk.BooleanVar(value=bool(w.get("on", True)))
             Chk(r, variable=on, style=f"{p}.TCheckbutton", command=lambda w=w, on=on: (w.__setitem__("on", bool(on.get())), self.changed())).pack(side="left", padx=(6, 0), pady=6)
-            lb = ttk.Label(r, text=IDLE_NAMES.get(w['type'], w['type']), style=f"{p}.TLabel", font=FB if sel else ("Segoe UI", 10), cursor="hand2")
+            lb = ttk.Label(r, text=IDLE_NAMES.get(w['type'], w['type']), style=f"{p}.TLabel", font=FB if sel else (FUI, pt(10)), cursor="hand2")
             lb.pack(side="left", padx=(4, 0), fill="x", expand=True)
             for wd in (r, lb): wd.bind("<Button-1>", lambda e, w=w: self.pick_widget(w))
             def swap(a, b):
@@ -1861,13 +2074,13 @@ class IdleTab(ttk.Frame):
                 cb.bind("<<ComboboxSelected>>", lambda e, cb=cb, opts=opts, key=key, ty=ty: (o.__setitem__(key, ([v for v, l in opts if l == cb.get()][0] == "1") if ty == "b" else [v for v, l in opts if l == cb.get()][0]), self.changed())); line(lab, cb)
             elif kind == "txt":
                 t = tk.StringVar(value=str(o.get(key, ""))); e = Ent(g, textvariable=t, width=26); e.bind("<KeyRelease>", lambda ev, t=t, key=key: (o.__setitem__(key, t.get().strip()), self.changed())); line(lab, e)
-                if rest and rest[0]: ttk.Label(g, text="e.g. " + rest[0], style="CardMuted.TLabel", font=("Segoe UI", 8), wraplength=250, justify="left").grid(row=row[0], column=0, columnspan=2, sticky="w"); row[0] += 1
+                if rest and rest[0]: ttk.Label(g, text="e.g. " + rest[0], style="CardMuted.TLabel", font=(FUI, pt(8)), wraplength=250, justify="left").grid(row=row[0], column=0, columnspan=2, sticky="w"); row[0] += 1
             else:
                 v = tk.BooleanVar(value=bool(o.get(key, bool(rest[0]) if rest else False)))
                 line("", Chk(g, text=lab, variable=v, style="Card.TCheckbutton", command=lambda v=v, key=key: (o.__setitem__(key, bool(v.get())), self.changed())), True)
         if w["type"] == "gif":      # two pictures: a tap on the phone switches between them. Each is a file from this PC OR a link, never both
             gd = DATA / "gifs"; names = sorted(p.name for p in gd.iterdir() if p.is_file()) if gd.is_dir() else []
-            line("", ttk.Label(g, text="Drag a GIF onto this window (1st drop = picture 1, 2nd = picture 2)", style="CardMuted.TLabel", font=("Segoe UI", 10, "bold"), wraplength=240), True)
+            line("", ttk.Label(g, text="Drag a GIF onto this window (1st drop = picture 1, 2nd = picture 2)", style="CardMuted.TLabel", font=(FUI, pt(10), "bold"), wraplength=240), True)
             for sfx, title in (("", "Picture 1"), ("2", "Picture 2  (shown when you tap)")):
                 fk, uk = "file" + sfx, "url" + sfx
                 if o.get(fk) and o.get(uk): o.pop(uk)     # older layouts could hold both
@@ -1998,7 +2211,7 @@ class IdleTab(ttk.Frame):
                       else "The phone arranges the widgets itself.")
         if self.W["notify"].get("on"):
             m = self.PW / 2; self.rr(m - 130, 8, m + 130, 54, 14, fill=k["s2"], outline=""); self.rr(m - 124, 14, m - 88, 48, 8, fill=k["s1"], outline="")
-            c.create_text(m - 78, 22, text="NOW PLAYING", anchor="w", fill=k["mu"], font=("Segoe UI", 6, "bold")); c.create_text(m - 78, 36, text="Midnight City", anchor="w", fill=k["tx"], font=("Segoe UI", 9, "bold"))
+            c.create_text(m - 78, 22, text="NOW PLAYING", anchor="w", fill=k["mu"], font=(FUI, pt(6), "bold")); c.create_text(m - 78, 36, text="Midnight City", anchor="w", fill=k["tx"], font=(FUI, pt(9), "bold"))
 
     # -- mouse: move / resize in Free mode
     def press(self, e):
@@ -2090,14 +2303,14 @@ class IdleTab(ttk.Frame):
             now = time.localtime(); hh = now.tm_hour
             if o.get("h12"): hh = hh % 12 or 12
             s = f"{hh:02d}" if not o.get("h12") else str(hh); s += f":{now.tm_min:02d}" + (f":{now.tm_sec:02d}" if o.get("sec") else "")
-            st = o.get("style", "thin"); px = -max(8, round(110 * self.S * self.fk)); font = ("Consolas", px, "normal") if st == "mono" else ("Segoe UI", px, "bold") if st == "bold" else ("Segoe UI Light", px)
+            st = o.get("style", "thin"); px = -max(8, round(110 * self.S * self.fk)); font = (FUI, px, "bold" if st == "bold" else "normal") if MONO else ("Consolas", px, "normal") if st == "mono" else (FUI, px, "bold") if st == "bold" else ("Segoe UI Light", px)
             ap = bool(o.get("h12") and o.get("ampm", True)); tw = tkfont.Font(font=font).measure(s)
             c.create_text(cx - (20 * z if ap else 0), y + h / 2, text=s, fill=k["tx"], font=font)
-            if ap: c.create_text(cx - 20 * z + tw / 2 + 6, y + h / 2 - 12 * z, anchor="w", text="PM" if now.tm_hour >= 12 else "AM", fill=k["mu"], font=self.fz("Segoe UI", 9, "bold"))
+            if ap: c.create_text(cx - 20 * z + tw / 2 + 6, y + h / 2 - 12 * z, anchor="w", text="PM" if now.tm_hour >= 12 else "AM", fill=k["mu"], font=self.fz(FUI, pt(9), "bold"))
         elif t == "date":
             f = {"long": "%A, %d %B", "short": "%a %d %b", "numeric": "%d/%m/%Y"}.get(o.get("fmt", "long"), "%A, %d %B")
-            c.create_text(cx, y + h / 2, text="\u200a".join(time.strftime(f).upper()), fill=k["mu"], font=("Segoe UI", -max(8, round(17 * self.S * self.fk)), "bold"))
-        elif t == "text": self.rr(x, y, x + cw, y + h, 14, fill=k["s1"], outline=""); c.create_text(cx, y + h / 2, text=o.get("text", ""), fill=k["tx"], font=self.fz("Segoe UI", 11), width=cw - 20)
+            c.create_text(cx, y + h / 2, text="\u200a".join(time.strftime(f).upper()), fill=k["mu"], font=(FUI, -max(8, round(17 * self.S * self.fk)), "bold"))
+        elif t == "text": self.rr(x, y, x + cw, y + h, 14, fill=k["s1"], outline=""); c.create_text(cx, y + h / 2, text=o.get("text", ""), fill=k["tx"], font=self.fz(FUI, pt(11)), width=cw - 20)
         elif t == "stats": self.stats(o, x, y, cw, h, k)
         elif t == "music": self.music(o.get("style", "card"), x, y, cw, h, k)
         elif t in ("weather", "crypto", "phonebat", "worldclock", "countdown", "calendar", "notif", "analog", "timer", "progress", "gauge", "ticker", "fps", "health", "gif"): self.newpiece(t, o, x, y, cw, h, k)
@@ -2116,8 +2329,15 @@ class IdleTab(ttk.Frame):
     def newpiece(self, t, o, x, y, cw, h, k):
         """Drawings of the weather / battery / world clock / countdown / calendar / notifications widgets (stage px x s = preview px)."""
         c, s = self.cv, self.fk * self.S; self.rr(x, y, x + cw, y + h, 26 * s, fill=k["s1"], outline="")
-        F = lambda px, *st: ("Segoe UI", -max(6, round(px * s)), *st); E = lambda px: ("Segoe UI Emoji", -max(6, round(px * s)))
+        F = lambda px, *st: (FUI, -max(6, round(px * s)), *st); E = lambda px: ("Segoe UI Emoji", -max(6, round(px * s)))
         T = lambda xx, yy, txt, font, col, anchor="w": c.create_text(x + xx * s, y + yy * s, text=txt, font=font, fill=col, anchor=anchor)
+        gr, rd, am = (k["tx"],) * 3 if MONO else ("#34d399", "#f87171", "#fbbf24")
+        if MONO:
+            T0 = T
+            def T(xx, yy, txt, font, col, anchor="w"):
+                n = {"⛅": "cloud-sun", "✅": "shield-check", "🎞️": "image"}.get(txt)
+                if n: im = icon(n, max(10, round(-font[1] * .95)), col); return c.create_image(x + xx * s, y + yy * s, image=im, anchor=anchor)
+                txt = re.sub("[\u2600-\u27bf\ufe0f\U0001f000-\U0001faff] ?", "", txt); return T0(xx, yy, (txt[:1] + txt[1:].lower()).replace("Pc ", "PC ").replace("fps", "FPS") if txt.isupper() and len(txt) > 4 else txt, font, col, anchor)
         bw, bh = cw / s, h / s            # the box in widget px (Blocks stretches the card, so centre inside it)
         if t == "analog":
             r = min(bw, bh) / 2 - 14; cx0, cy0 = x + cw / 2, y + h / 2; R = r * s
@@ -2126,7 +2346,7 @@ class IdleTab(ttk.Frame):
                 import math; rad = math.radians(a); c.create_line(cx0, cy0, cx0 + math.sin(rad) * R * ln, cy0 - math.cos(rad) * R * ln, fill=col, width=max(1, wd * s), capstyle="round")
             return
         if t == "timer":
-            T(18, 26, "STOPWATCH" if o.get("mode") != "down" else f"COUNTDOWN {o.get('min') or 25} MIN", F(12, "bold"), k["mu"]); T(bw / 2, bh / 2 - 6, "00:00", ("Segoe UI Light", -max(8, round(54 * s))), k["tx"], "center")
+            T(18, 26, "STOPWATCH" if o.get("mode") != "down" else f"COUNTDOWN {o.get('min') or 25} MIN", F(12, "bold"), k["mu"]); T(bw / 2, bh / 2 - 6, "00:00", (FUI if MONO else "Segoe UI Light", -max(8, round(54 * s))), k["tx"], "center")
             self.rr(x + (bw / 2 - 90) * s, y + (bh - 56) * s, x + (bw / 2 - 5) * s, y + (bh - 18) * s, 12 * s, fill=k["ac"], outline=""); self.rr(x + (bw / 2 + 5) * s, y + (bh - 56) * s, x + (bw / 2 + 90) * s, y + (bh - 18) * s, 12 * s, fill=k["s2"], outline="")
             return
         if t == "progress":
@@ -2138,12 +2358,12 @@ class IdleTab(ttk.Frame):
         if t == "gauge":
             r = min(bw, bh) / 2 - 16; R = r * s; cx0, cy0 = x + cw / 2, y + h / 2
             c.create_arc(cx0 - R, cy0 - R, cx0 + R, cy0 + R, start=90, extent=359, style="arc", outline=k["s2"], width=max(3, 9 * s)); c.create_arc(cx0 - R, cy0 - R, cx0 + R, cy0 + R, start=90, extent=-90, style="arc", outline=k["ac"], width=max(3, 9 * s))
-            c.create_text(cx0, cy0 - 6 * s, text="25%", fill=k["tx"], font=("Segoe UI Light", -max(8, round(44 * s)))); c.create_text(cx0, cy0 + 28 * s, text=str(o.get("stat") or "cpu").upper(), fill=k["mu"], font=F(13, "bold"))
+            c.create_text(cx0, cy0 - 6 * s, text="25%", fill=k["tx"], font=(FUI if MONO else "Segoe UI Light", -max(8, round(44 * s)))); c.create_text(cx0, cy0 + 28 * s, text=str(o.get("stat") or "cpu").upper(), fill=k["mu"], font=F(13, "bold"))
             return
         if t == "gif":
             T(bw / 2, bh / 2 - 12, "🎞️", E(46), k["tx"], "center"); T(bw / 2, bh / 2 + 34, (lambda n: n if len(n) < 27 else n[:12] + "…" + n[-12:])(str(o.get("url") or o.get("file") or "Choose a GIF").rsplit("/", 1)[-1]), F(13), k["mu"], "center"); return
         if t == "fps":
-            T(18, 22, "LIVE FPS", F(12, "bold"), k["mu"]); T(18, bh / 2 + 4, "144", ("Segoe UI Light", -max(8, round(60 * s))), "#34d399"); T(18, bh - 22, "Game.exe · 6.9 ms · 1% low 118", F(13), k["mu"]); return
+            T(18, 22, "LIVE FPS", F(12, "bold"), k["mu"]); T(18, bh / 2 + 4, "144", (FUI if MONO else "Segoe UI Light", -max(8, round(60 * s))), gr); T(18, bh - 22, "Game.exe · 6.9 ms · 1% low 118", F(13), k["mu"]); return
         if t == "health":
             T(18, 34, "✅", E(30), k["tx"]); T(64, 26, "PC HEALTH", F(11, "bold"), k["mu"]); T(64, 48, "Healthy", F(20, "bold"), k["tx"])
             for i, ln in enumerate(("Virus protection on · nothing found", "🐌 Nothing is slowing the PC down", "💾 C:\\ 84 GB free", "♻️ 3.2 GB in duplicates")): T(18, 82 + 20 * i, ln, F(13), k["mu"])
@@ -2151,20 +2371,20 @@ class IdleTab(ttk.Frame):
         if t == "ticker":
             T(bw / 2, bh / 2, o.get("text") or "Hello from PhoneDeck", F(26), k["tx"], "center"); return
         if t == "crypto":
-            T(18, 22, (str(o.get("coin") or "bitcoin") + " · " + str(o.get("cur") or "usd")).upper(), F(12, "bold"), k["mu"]); T(cw / s - 18, 22, "BUY ZONE", F(12, "bold"), "#34d399", "e")
-            T(18, 62, "$87,420", F(38, "bold"), k["tx"]); T(190, 66, "+0.2% 24h", F(16, "bold"), "#34d399")
+            T(18, 22, (str(o.get("coin") or "bitcoin") + " · " + str(o.get("cur") or "usd")).upper(), F(12, "bold"), k["mu"]); T(cw / s - 18, 22, "BUY ZONE", F(12, "bold"), gr, "e")
+            T(18, 62, "$87,420", F(38, "bold"), k["tx"]); T(190, 66, "+0.2% 24h", F(16, "bold"), gr)
             pts = [(18 + (cw / s - 36) * i / 9, 150 - v) for i, v in enumerate((70, 62, 66, 52, 48, 40, 34, 36, 24, 28))]
-            c.create_line(*[q for xx, yy in pts for q in (x + xx * s, y + yy * s)], fill="#f87171", width=max(2, 2.5 * s), smooth=True)
-            c.create_line(x + 18 * s, y + 166 * s, x + cw - 18 * s, y + 166 * s, fill="#34d399", width=max(2, 5 * s), capstyle="round")
+            c.create_line(*[q for xx, yy in pts for q in (x + xx * s, y + yy * s)], fill=rd, width=max(2, 2.5 * s), smooth=True)
+            c.create_line(x + 18 * s, y + 166 * s, x + cw - 18 * s, y + 166 * s, fill=gr, width=max(2, 5 * s), capstyle="round")
             yy = 190
             if o.get("detail") is not False: T(18, yy, "30d: $85,100 – $98,300", F(13), k["mu"]); T(18, yy + 20, "7d -3.6% · 30d -13.6%", F(13), k["mu"]); T(18, yy + 40, "RSI 28 (oversold) · near 30-day low", F(13), k["mu"]); yy += 45
-            if str(o.get("target") or "").strip(): T(18, yy + 14, "🎯 Alert at " + str(o["target"]), F(13, "bold"), "#fbbf24")
+            if str(o.get("target") or "").strip(): T(18, yy + 14, "🎯 Alert at " + str(o["target"]), F(13, "bold"), am)
             return
         if t == "weather":
             u = "°F" if o.get("units") == "f" else "°C"; u = "°"
             if o.get("style") == "compact":
-                T(18, 24, (o.get("city") or "Your city").upper(), F(11, "bold"), k["mu"]); T(18, 66, "⛅", E(34), k["tx"]); T(66, 60, "31°", ("Segoe UI Light", -max(8, round(34 * s))), k["tx"]); T(66, 86, "Partly cloudy · 💧 20%", F(13), k["mu"]); return
-            T(18, 26, (o.get("city") or "Your city").upper(), F(12, "bold"), k["mu"]); T(18, 78, "⛅", E(50), k["tx"]); T(100, 76, "31°", ("Segoe UI Light", -max(8, round(56 * s))), k["tx"]); T(100, 116, "Partly cloudy", F(16), k["mu"])
+                T(18, 24, (o.get("city") or "Your city").upper(), F(11, "bold"), k["mu"]); T(18, 66, "⛅", E(34), k["tx"]); T(66, 60, "31°", (FUI if MONO else "Segoe UI Light", -max(8, round(34 * s))), k["tx"]); T(66, 86, "Partly cloudy · 💧 20%", F(13), k["mu"]); return
+            T(18, 26, (o.get("city") or "Your city").upper(), F(12, "bold"), k["mu"]); T(18, 78, "⛅", E(50), k["tx"]); T(100, 76, "31°", (FUI if MONO else "Segoe UI Light", -max(8, round(56 * s))), k["tx"]); T(100, 116, "Partly cloudy", F(16), k["mu"])
             T(18, 142, f"Feels like 36{u} · H 33{u} L 25{u}", F(14), k["mu"]); T(18, 165, "💧 20% rain · 💨 10 km/h · 💦 70%", F(14), k["mu"]); yy = 188
             if o.get("sun"): T(18, yy, "🌅 06:12 · 🌇 17:31", F(14), k["mu"]); yy += 23
             if o.get("days"):
@@ -2172,16 +2392,16 @@ class IdleTab(ttk.Frame):
                 for i, (d, ic, hi, lo) in enumerate((("Sun", "🌧️", 31, 24), ("Mon", "☁️", 32, 25), ("Tue", "☀️", 33, 25))):
                     cxx = 18 + (364 / 3) * (i + .5); T(cxx, yy + 26, d, F(13), k["mu"], "center"); T(cxx, yy + 54, ic, E(26), k["tx"], "center"); T(cxx, yy + 82, f"{hi}{u} {lo}{u}", F(13), k["tx"], "center")
         elif t == "phonebat":
-            T(18, 45, "📱", E(34), k["tx"]); T(66, 36, "87%", ("Segoe UI Light", -max(8, round(30 * s))), k["tx"]); T(66, 66, "⚡ CHARGING", F(11, "bold"), k["mu"])
+            T(18, 45, "📱", E(34), k["tx"]); T(66, 36, "87%", (FUI if MONO else "Segoe UI Light", -max(8, round(30 * s))), k["tx"]); T(66, 66, "⚡ CHARGING", F(11, "bold"), k["mu"])
             x1, x2, yy = x + 170 * s, x + 238 * s, y + 45 * s; c.create_line(x1, yy, x2, yy, fill=k["s2"], width=max(3, 12 * s), capstyle="round"); c.create_line(x1, yy, x1 + (x2 - x1) * .87, yy, fill=k["ac"], width=max(3, 12 * s), capstyle="round")
         elif t == "worldclock":
             zs = [z.strip() for z in str(o.get("zones") or "London=Europe/London, New York=America/New_York, Tokyo=Asia/Tokyo").split(",") if z.strip()][:5]
             for i, z in enumerate(zs):
                 yy = 18 + 49 * i + 24; name = z.split("=")[0].strip() if "=" in z else z.split("/")[-1].replace("_", " ")
-                T(18, yy, name, F(15), k["mu"]); T(342, yy, "12:15", ("Segoe UI Light", -max(8, round(28 * s))), k["tx"], "e")
+                T(18, yy, name, F(15), k["mu"]); T(342, yy, "12:15", (FUI if MONO else "Segoe UI Light", -max(8, round(28 * s))), k["tx"], "e")
                 if i: c.create_line(x + 18 * s, y + (yy - 24) * s, x + cw - 18 * s, y + (yy - 24) * s, fill=k["s2"])
         elif t == "countdown":
-            T(180, 52, "24", ("Segoe UI Light", -max(8, round(64 * s))), k["tx"], "center"); T(180, 98, f"days until {o.get('label') or 'the big day'}", F(16), k["mu"], "center")
+            T(180, 52, "24", (FUI if MONO else "Segoe UI Light", -max(8, round(64 * s))), k["tx"], "center"); T(180, 98, f"days until {o.get('label') or 'the big day'}", F(16), k["mu"], "center")
         elif t == "calendar":
             import calendar as cal
             n = time.localtime(); mon = o.get("mon", True) is not False; cal.setfirstweekday(0 if mon else 6)
@@ -2212,32 +2432,32 @@ class IdleTab(ttk.Frame):
                 cx, cy, r = x + step * (i + .5), y + h / 2 - 8 * self.z, 25 * self.z
                 c.create_oval(cx - r, cy - r, cx + r, cy + r, outline=k["s2"], width=4)
                 c.create_arc(cx - r, cy - r, cx + r, cy + r, start=90, extent=-360 * val[n_] / 100, style="arc", outline=k["ac"], width=4)
-                c.create_text(cx, cy, text=f"{val[n_]}%", fill=k["tx"], font=self.fz("Segoe UI", 9, "bold")); c.create_text(cx, cy + r + 12 * self.z, text=lab[n_], fill=k["mu"], font=self.fz("Segoe UI", 7, "bold"))
+                c.create_text(cx, cy, text=f"{val[n_]}%", fill=k["tx"], font=self.fz(FUI, pt(9), "bold")); c.create_text(cx, cy + r + 12 * self.z, text=lab[n_], fill=k["mu"], font=self.fz(FUI, pt(7), "bold"))
         elif st == "compact":
             step = cw / len(keys)
             for i, n_ in enumerate(keys):
-                c.create_text(x + step * (i + .5), y + h / 2 - 6 * self.z, text=f"{val[n_]}%", fill=k["tx"], font=self.fz("Segoe UI Light", 20)); c.create_text(x + step * (i + .5), y + h / 2 + 18 * self.z, text=lab[n_], fill=k["mu"], font=self.fz("Segoe UI", 7, "bold"))
+                c.create_text(x + step * (i + .5), y + h / 2 - 6 * self.z, text=f"{val[n_]}%", fill=k["tx"], font=self.fz("Segoe UI Light", 20)); c.create_text(x + step * (i + .5), y + h / 2 + 18 * self.z, text=lab[n_], fill=k["mu"], font=self.fz(FUI, pt(7), "bold"))
         else:
             rh = (h - 16 * self.z) / len(keys)
             for i, n_ in enumerate(keys):
-                yy = y + 8 * self.z + rh * (i + .5); c.create_text(x + 12 * self.z, yy, text=lab[n_], anchor="w", fill=k["mu"], font=self.fz("Segoe UI", 8, "bold")); x1, x2 = x + 62 * self.z, x + cw - 40 * self.z
+                yy = y + 8 * self.z + rh * (i + .5); c.create_text(x + 12 * self.z, yy, text=lab[n_], anchor="w", fill=k["mu"], font=self.fz(FUI, pt(8), "bold")); x1, x2 = x + 62 * self.z, x + cw - 40 * self.z
                 if st == "spark":
                     import math; pts = []
                     for j in range(24): pts += [x1 + (x2 - x1) * j / 23, yy + 6 * self.z - (val[n_] / 100 * 12 + 4 * math.sin(j / 3 + i)) * self.z]
                     c.create_line(*pts, fill=k["ac"], width=2, smooth=True)
                 else:
                     c.create_line(x1, yy, x2, yy, fill=k["s2"], width=7, capstyle="round"); c.create_line(x1, yy, x1 + (x2 - x1) * val[n_] / 100, yy, fill=k["ac"], width=7, capstyle="round")
-                c.create_text(x + cw - 10 * self.z, yy, text=f"{val[n_]}%", anchor="e", fill=k["mu"], font=self.fz("Segoe UI", 8))
+                c.create_text(x + cw - 10 * self.z, yy, text=f"{val[n_]}%", anchor="e", fill=k["mu"], font=self.fz(FUI, pt(8)))
 
     def music(self, st, x, y, cw, h, k):
         c, z = self.cv, self.z; self.rr(x, y, x + cw, y + h, 14 * z, fill=k["s1"], outline="")
         if st == "big":
             s = 100 * z; self.rr(x + cw / 2 - s / 2, y + 10 * z, x + cw / 2 + s / 2, y + 10 * z + s, 12 * z, fill=k["s2"], outline="")
-            c.create_text(x + cw / 2, y + 126 * z, text="Midnight City", fill=k["tx"], font=self.fz("Segoe UI", 11, "bold")); c.create_text(x + cw / 2, y + 144 * z, text="M83", fill=k["mu"], font=self.fz("Segoe UI", 9))
+            c.create_text(x + cw / 2, y + 126 * z, text="Midnight City", fill=k["tx"], font=self.fz(FUI, pt(11), "bold")); c.create_text(x + cw / 2, y + 144 * z, text="M83", fill=k["mu"], font=self.fz(FUI, pt(9)))
             yy = y + h - 14 * z
         else:
             s = (28 if st == "compact" else 48) * z; self.rr(x + 10 * z, y + 10 * z, x + 10 * z + s, y + 10 * z + s, 8 * z, fill=k["s2"], outline="")
-            c.create_text(x + 22 * z + s, y + 18 * z, text="Midnight City", anchor="w", fill=k["tx"], font=self.fz("Segoe UI", 10 if st == "card" else 9, "bold")); c.create_text(x + 22 * z + s, y + 34 * z, text="M83", anchor="w", fill=k["mu"], font=self.fz("Segoe UI", 8))
+            c.create_text(x + 22 * z + s, y + 18 * z, text="Midnight City", anchor="w", fill=k["tx"], font=self.fz(FUI, 10 if st == "card" else 9, "bold")); c.create_text(x + 22 * z + s, y + 34 * z, text="M83", anchor="w", fill=k["mu"], font=self.fz(FUI, pt(8)))
             yy = y + h - 12 * z
         c.create_line(x + 10 * z, yy, x + cw - 10 * z, yy, fill=k["s2"], width=3); c.create_line(x + 10 * z, yy, x + 10 * z + (cw - 20 * z) * .3, yy, fill=k["ac"], width=3)
 
@@ -2249,7 +2469,7 @@ class AppearanceTab(ttk.Frame):
         self.sa, self.wa = sync_api, widgets_api
         try: self.pal = json.loads((ROOT / "palettes.json").read_text(encoding="utf-8"))
         except Exception: self.pal = {"midnight": ["Midnight", "#0b0f19", "#161c2b", "#222a3c", "#e5e7eb", "#9ca3af", "#818cf8"]}
-        self.names = {v[0]: k for k, v in self.pal.items()}
+        self.names = {v[0]: k for k, v in self.pal.items() if k not in newlook.COLOURS}
         self.v = {"theme": tk.StringVar(), "accent": tk.StringVar(), "art": tk.BooleanVar(), "style": tk.StringVar(), "idle": tk.StringVar(), "hap": tk.BooleanVar(), "hms": tk.StringVar(), "lead": tk.StringVar()}
         area = ScrollArea(self); area.pack(fill="both", expand=True, padx=(18, 4), pady=(16, 12)); outer = area.body
         outer.columnconfigure(0, weight=1); left = ttk.Frame(outer); left.grid(row=0, column=0, sticky="new"); right = ttk.Frame(outer); right.grid(row=0, column=1, sticky="ne", padx=(14, 0))
@@ -2258,7 +2478,11 @@ class AppearanceTab(ttk.Frame):
         def row(g, t, w):
             n = g.grid_size()[1]; ttk.Label(g, text=t, style="Card.TLabel").grid(row=n, column=0, sticky="w", pady=6); w.grid(row=n, column=1, sticky="e", padx=(12, 0), pady=6)
         def tick(g, t, var, fn): Chk(g, text=t, variable=var, command=fn).grid(row=g.grid_size()[1], column=0, columnspan=2, sticky="w", pady=6)
+        if MONO:
+            g = group("New look", "The phone and this window change together. Your old look is kept as Classic."); f = ttk.Frame(g, style="Card.TFrame"); f.grid(row=0, column=0, sticky="w")
+            for t, k in (("Dark", "monodark"), ("Light", "mono"), ("Classic look", "")): Btn(f, text=t, style="Accent.TButton" if k == MONO else "TButton", command=lambda k=k: newlook.switch(k)).pack(side="left", padx=(0, 8))
         g = group("Colours", "")
+        if MONO: self.gcol = g.master.master      # colours belong to Classic: made, but not shown
         th = Cmb(g, textvariable=self.v["theme"], values=list(self.names), state="readonly", width=18)
         th.bind("<<ComboboxSelected>>", lambda e: self.set({"theme": self.names[self.v["theme"].get()], "accent": None})); row(g, "Theme", th)
         self.cv = tk.Canvas(g, width=300, height=44, bg=S1, highlightthickness=0); self.cv.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 8))
@@ -2266,20 +2490,21 @@ class AppearanceTab(ttk.Frame):
         Btn(af, text="Pick…", command=self.pick).pack(side="left", padx=6); Btn(af, text="Theme's own", command=lambda: self.set({"accent": None})).pack(side="left"); row(g, "Accent", af)
         tick(g, "Accent follows the album cover (Music page)", self.v["art"], lambda: self.set({"artAccent": bool(self.v["art"].get())}))
         Btn(g, text="Reopen this window with the new colours", command=lambda: reopen_studio(self.winfo_toplevel())).grid(row=4, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        if MONO: self.gcol.pack_forget()
         g = group("Phone")
         tick(g, "Vibrate when a button is pressed", self.v["hap"], lambda: self.set({"haptics": bool(self.v["hap"].get())}))
         hm = Cmb(g, textvariable=self.v["hms"], values=["Light", "Medium", "Strong"], state="readonly", width=12)
         hm.bind("<<ComboboxSelected>>", lambda e: self.set({"hapticMs": {"Light": 8, "Medium": 14, "Strong": 26}[self.v["hms"].get()]})); row(g, "Vibration strength", hm)
-        ii = Spn(g, from_=0, to=3600, width=8, textvariable=self.v["idle"], command=self.idle); ii.bind("<Return>", lambda e: self.idle()); row(g, "Idle screen after (seconds, 0 = never)", ii)
+        ii = Spn(g, from_=0, to=3600, width=8, textvariable=self.v["idle"], command=self.idle); ii.bind("<Return>", lambda e: self.idle()); row(g, "Idle after (seconds, 0 = never)" if MONO else "Idle screen after (seconds, 0 = never)", ii)
         g = group("Lyrics")
         ls = Cmb(g, textvariable=self.v["style"], values=["auto", "flow", "stage"], state="readonly", width=12)
-        ls.bind("<<ComboboxSelected>>", lambda e: self.set({"lyricStyle": self.v["style"].get()})); row(g, "Style (auto = full screen on choruses)", ls)
+        ls.bind("<<ComboboxSelected>>", lambda e: self.set({"lyricStyle": self.v["style"].get()})); row(g, "Style (auto: big on choruses)" if MONO else "Style (auto = full screen on choruses)", ls)
         ld = Spn(g, from_=-2.0, to=2.0, increment=0.05, width=8, textvariable=self.v["lead"], format="%.2f", command=self.lead); ld.bind("<Return>", lambda e: self.lead())
         row(g, "Timing trim (seconds)", ld)
-        ttk.Label(g, text="The extra delay of Bluetooth speakers is added by itself.", style="CardMuted.TLabel", font=("Segoe UI", 9)).grid(row=g.grid_size()[1], column=0, columnspan=2, sticky="w")
+        ttk.Label(g, text="The extra delay of Bluetooth speakers is added by itself.", style="CardMuted.TLabel", font=(FUI, pt(9))).grid(row=g.grid_size()[1], column=0, columnspan=2, sticky="w")
         g = group("This window")
         self.v["login"] = tk.BooleanVar(value=self.sa.read().get("studioLogin", False)); tick(g, "Open it every time Windows starts", self.v["login"], self.login)
-        self.v["min"] = tk.BooleanVar(value=MIN); tick(g, "New look (untick for the old colourful one; it reopens)", self.v["min"], self.minimal)
+        self.v["min"] = tk.BooleanVar(value=MIN); MONO or tick(g, "Calm colours (untick for the colourful ones; it reopens)", self.v["min"], self.minimal)
         self.v["move"] = tk.BooleanVar(value=MOVE[0]); tick(g, "Animations", self.v["move"], self.motion)
         self.wall_ui(ttk.Frame(right, style="Panel.TFrame"))
         self.mt = 0; self.load(); self.after(2000, self.watch)
@@ -2403,7 +2628,12 @@ def _in(a, b, r, lo, hi):   # inside a rounded square from lo to hi
 def btn_img(fill, edge, r=9, n=24, line=1, W=0, H=0, on=None):
     """One picture that buttons, fields and cards are stretched from: the four corners stay, the middle repeats. Windows paints every repeat as a separate picture, so the middle is
     made W x H big: a card is a handful of pieces, not twenty thousand. on: the colour behind it, for a picture without see-through edges (much quicker to paint)."""
-    def px(x, y):
+    seen = {}
+    def px(x, y):      # the eight parts of a corner picture mirror each other: each is worked out once
+        k = tuple(sorted((min(x, n - 1 - x), min(y, n - 1 - y))))
+        if k not in seen: seen[k] = px1(*k)
+        return seen[k]
+    def px1(x, y):
         o = _cov(x, y, lambda a, b: _in(a, b, r, 0, n)); i = _cov(x, y, lambda a, b: _in(a, b, r - line, line, n - line)); c = _mix(edge, fill, i / o if o else 0); return (_mix(on, c, o), 1) if on else (c, o)
     m = n // 2; R = []
     for y in range(n):
@@ -2437,16 +2667,23 @@ class Shell(tk.Frame):
                 continue
             self.fac[key] = fac; self.order.append(key)
             h = rrect(c, 12, y, 202, y + 40, 11, fill=BG0, state="hidden"); c.tag_lower(h); im = icon(key, 20, _mix(BG0, TX, .72))
-            i = c.create_image(34, y + 20, image=im) if im else c.create_text(34, y + 20, text=ic, font=("Segoe UI Symbol", 11)); t = c.create_text(56, y + 20, text=label, anchor="w", font=("Segoe UI", 10))
+            i = c.create_image(34, y + 20, image=im) if im else c.create_text(34, y + 20, text=ic, font=("Segoe UI Symbol", 11)); t = c.create_text(56, y + 20, text=label, anchor="w", font=(FUI, pt(10)))
             self.rows[key] = [y, h, i, t, 0.0, 0.0, bool(im)]; self.paint(key); y += 42      # top, hover plate, icon, text, how much it is chosen, how much the pointer is on it
+        if newlook.ready():      # the way to the New look: at the bottom, above the version
+            self.nl = [c.create_image(12, -90, anchor="nw", image=newlook.plate(190, 42, 11, AC), tags="nl"), c.create_image(62, -90, image=newlook.icon("sparkles", 18, ON_AC), tags="nl"), c.create_text(79, -90, text="New look", anchor="w", fill=ON_AC, font=semi(10), tags="nl")]
+            c.tag_bind("nl", "<Button-1>", lambda e: newlook.switch("monodark", e)); c.tag_bind("nl", "<Enter>", lambda e: (c.configure(cursor="hand2"), c.itemconfigure(self.nl[0], image=newlook.plate(190, 42, 11, _mix(AC, "#ffffff", .18))))); c.tag_bind("nl", "<Leave>", lambda e: (c.configure(cursor=""), c.itemconfigure(self.nl[0], image=newlook.plate(190, 42, 11, AC))))
         import updater
-        self.ver = c.create_text(24, -40, anchor="sw", text="Version " + updater.VERSION, fill=_mix(BG0, TX, .5), font=("Segoe UI", 9)); self.low = y      # the version, bottom left: opens Updates
-        c.bind("<Configure>", lambda e: c.coords(self.ver, 24, e.height - 16 if e.height - 40 > self.low else -40)); c.tag_bind(self.ver, "<Button-1>", lambda e: self.go("upd"))
+        self.ver = c.create_text(24, -40, anchor="sw", text="Version " + updater.VERSION, fill=_mix(BG0, TX, .5), font=(FUI, pt(9))); self.low = y      # the version, bottom left: opens Updates
+        c.bind("<Configure>", lambda e: self.low_end(e.height)); c.tag_bind(self.ver, "<Button-1>", lambda e: self.go("upd"))
         c.tag_bind(self.ver, "<Enter>", lambda e: c.configure(cursor="hand2")); c.tag_bind(self.ver, "<Leave>", lambda e: c.configure(cursor=""))
         c.bind("<Motion>", lambda e: self._hover(self.at(e))); c.bind("<Leave>", lambda e: self._hover(None)); c.bind("<Button-1>", lambda e: self.at(e) and self.go(self.at(e)))
         for i, k in enumerate(self.order[:9], 1): root.bind(f"<Control-Key-{i}>", lambda e, k=k: self.go(k))
-        m = self.main; self.lights = self._lights(); self.li = [m.create_image(-900, 0, anchor="n", image=im) for im in self.lights]; self.lx = None; self.tx = [m.create_text(38, 22, anchor="nw", font=("Segoe UI Semibold", 19)), m.create_text(38, 60, anchor="nw", font=("Segoe UI", 10))]
+        m = self.main; self.lights = self._lights(); self.li = [m.create_image(-900, 0, anchor="n", image=im) for im in self.lights]; self.lx = None; self.tx = [m.create_text(38, 22, anchor="nw", font=("Segoe UI Semibold", 19)), m.create_text(38, 60, anchor="nw", font=(FUI, pt(10)))]
         self.body = tk.Frame(self.inner, bg=BG); self.body.pack(fill="both", expand=True, padx=14, pady=(0, 6)); self.after(1500, self.drift)
+
+    def low_end(self, H):
+        c = self.nv; two = hasattr(self, "nl"); v = H - (96 if two else 40) > self.low; c.coords(self.ver, 24, H - 16 if v else -40)      # no room for the version: Updates is in the list anyway
+        if two: y = H - (92 if v else 52); [c.coords(i, x, y + d) for i, x, d in zip(self.nl, (12, 62, 79), (0, 21, 21))]
 
     def look_for_update(self):
         """Ask once per window whether there is a newer version, and say so next to the version number. Nothing is downloaded."""
@@ -2500,7 +2737,7 @@ class Shell(tk.Frame):
 
     def paint(self, k):
         c = self.nv; y, h, i, t, on, hv, pic = self.rows[k]; fg = _mix(BG0, TX, .72 + .28 * max(on, hv)); ac = _mix(fg, AC, on)
-        c.itemconfigure(h, state="normal" if hv > .02 and on < .5 else "hidden", fill=_mix(BG0, TX, .06 * hv)); c.itemconfigure(t, fill=fg, font=FB if on > .5 else ("Segoe UI", 10)); c.itemconfigure(i, **({"image": icon(k, 20, ac)} if pic else {"fill": ac}))
+        c.itemconfigure(h, state="normal" if hv > .02 and on < .5 else "hidden", fill=_mix(BG0, TX, .06 * hv)); c.itemconfigure(t, fill=fg, font=FB if on > .5 else (FUI, pt(10))); c.itemconfigure(i, **({"image": icon(k, 20, ac)} if pic else {"fill": ac}))
         c.coords(t, 56 + 3 * max(hv, on), y + 20)
 
     def fade(self):      # every name moves from how it looks now to how it should look
@@ -2568,25 +2805,27 @@ class Shell(tk.Frame):
 
 def style_new(st, root):
     """The new look: rounded buttons, fields and cards drawn once at start, one accent, quiet edges."""
-    keep = st._pd = []; root.option_add("*Font", "{Segoe UI} 10")
+    keep = st._pd = []; root._pds = getattr(root, "_pds", []) + [keep]; rb, nb, eb = (9, 28, 12) if MONO else (7, 26, 11); root.option_add("*Font", "{%s} %d" % (FUI, pt(10)))
     def pic(im): keep.append(im); return im
-    surf = (("", BG), ("Card.", S1), ("Sel.", SEL)); hi, lo = _mix(AC, "#ffffff", .16), _mix(AC, "#000000", .12); off = _mix(MU, S1, .45)
+    surf = (("", BG), ("Card.", S1), ("Sel.", SEL)); hi, lo = (_mix(AC, BG, .14), _mix(AC, BG, .26)) if MONO else (_mix(AC, "#ffffff", .16), _mix(AC, "#000000", .12)); off = _mix(MU, S1, .45)
     # cards
-    st.element_create("card_pd", "image", pic(btn_img(S1, EDGE, 12, 40, 1, 1100, 800, BG)), border="17", width="40", height="40", padding="1", sticky="nswe"); st.layout("Panel.TFrame", [("card_pd", {"sticky": "nswe"})]); st.configure("Panel.TFrame", background=BG)
+    st.element_create("card_pd", "image", pic(btn_img(S1, S1, 18, 46, 1, 1100, 800, BG) if MONO else btn_img(S1, EDGE, 12, 40, 1, 1100, 800, BG)), border="20" if MONO else "17", width="40", height="40", padding="1", sticky="nswe"); st.layout("Panel.TFrame", [("card_pd", {"sticky": "nswe"})]); st.configure("Panel.TFrame", background=BG)
     st.configure("H.TLabel", font=("Segoe UI Semibold", 11)); st.configure("Sel.TFrame", background=SEL); st.configure("Sel.TLabel", background=SEL, foreground=TX)
     # buttons
     red = _mix(S2, ROSE, .22)
-    for nm, (n_, h_, p_, fg) in {"TButton": (S2, S3, _mix(S3, TX, .10), TX), "Accent.TButton": (AC, hi, lo, ON_AC), "Danger.TButton": (S2, red, _mix(S2, ROSE, .32), ROSE)}.items():
-        el = nm.replace(".", "_") + "_pd"; a, b, c = (pic(btn_img(q, q, 7, 26, 1, 260, 30)) for q in (n_, h_, p_)); f = pic(btn_img(n_, TX if nm[0] == "A" else AC, 7, 26, 2, 260, 30))
-        st.element_create(el, "image", a, ("pressed", c), ("active", b), ("focus", f), border="11", width="26", height="26", padding="2", sticky="nswe")
+    for nm, (n_, h_, p_, fg) in {"TButton": (S2, S3, _mix(S3, TX, .10), TX), "Accent.TButton": (AC, hi, lo, ON_AC), "Danger.TButton": (S2, red, _mix(S2, ROSE, .32), ROSE), **({"Ghost.TButton": (BG, S1, S2, MU)} if MONO else {})}.items():
+        el = nm.replace(".", "_") + "_pd"; a, b, c = (pic(btn_img(q, q, rb, nb, 1, 260, 30)) for q in (n_, h_, p_)); f = pic(btn_img(n_, _mix(n_, BG if nm[0] == "A" else TX, .4) if MONO else TX if nm[0] == "A" else AC, rb, nb, 2, 260, 30))
+        st.element_create(el, "image", a, ("pressed", c), ("active", b), ("focus", f), border=str(eb), width=str(nb), height=str(nb), padding="2", sticky="nswe")
         st.layout(nm, [(el, {"sticky": "nswe", "children": [("Button.padding", {"sticky": "nswe", "children": [("Button.label", {"sticky": "nswe"})]})]})])
         for pre, bg in surf:
-            st.configure(pre + nm, background=bg, foreground=fg, padding=(14, 6), anchor="center", font=FB if nm[0] == "A" else ("Segoe UI", 10)); st.map(pre + nm, background=[("active", bg), ("pressed", bg), ("disabled", bg)], foreground=[("disabled", off), ("active", fg)])
+            st.configure(pre + nm, background=bg, foreground=fg, padding=(15, 7) if MONO else (14, 6), anchor="center", font=FB if nm[0] == "A" else (FUI, pt(10))); st.map(pre + nm, background=[("active", bg), ("pressed", bg), ("disabled", bg)], foreground=[("disabled", off), ("active", fg)])
     st.configure("TButton", width=-6)
     for pre, bg in surf: st.configure(pre + "Mini.TButton", background=bg, padding=(2, 2), width=2); st.map(pre + "Mini.TButton", background=[("active", bg), ("pressed", bg), ("disabled", bg)])   # small square ones in lists
-    for pre, bg in surf: st.configure(pre + "On.Accent.TButton", background=bg, padding=(2, 2), width=2, foreground=ON_AC, font=("Segoe UI", 10)); st.map(pre + "On.Accent.TButton", background=[("active", bg), ("pressed", bg), ("disabled", bg)], foreground=[("active", ON_AC)])
+    for pre, bg in surf: st.configure(pre + "On.Accent.TButton", background=bg, padding=(2, 2), width=2, foreground=ON_AC, font=(FUI, pt(10))); st.map(pre + "On.Accent.TButton", background=[("active", bg), ("pressed", bg), ("disabled", bg)], foreground=[("active", ON_AC)])
     # fields
     st.element_create("field_pd", "image", pic(btn_img(BG, S3, 7, 24, 1, 420, 30)), ("focus", pic(btn_img(BG, AC, 7, 24, 2, 420, 30))), border="10", width="24", height="24", padding="3", sticky="nswe")
+    if MONO:      # fields: no line around them, a tone apart from what they are on
+        for pre, bg, fl in (("", BG, S1), ("Card.", S1, BG), ("Sel.", SEL, BG)): st.element_create(pre[:-1] + "fld_pd", "image", pic(btn_img(fl, fl, 9, 28, 1, 420, 30)), ("focus", pic(btn_img(fl, _mix(fl, TX, .45), 9, 28, 2, 420, 30))), border="13", width="28", height="28", padding="4", sticky="nswe")
     def chev(up):
         pts = ((3, 8), (7, 4), (11, 8)) if up else ((3, 4.5), (7, 8.5), (11, 4.5))
         def hit(fx, fy):
@@ -2604,6 +2843,10 @@ def style_new(st, root):
         for w_ in ("TEntry", "TCombobox", "TSpinbox"):
             st.configure(pre + w_, background=bg, fieldbackground=BG, foreground=TX, insertcolor=TX, padding=(8, 5), selectbackground=AC, selectforeground=ON_AC)
             st.map(pre + w_, background=[("readonly", bg), ("active", bg)], fieldbackground=[("readonly", BG)], selectbackground=[("readonly", BG), ("!focus", BG)], selectforeground=[("readonly", TX), ("!focus", TX)])
+    if MONO:
+        for pre, bg, fl in (("", BG, S1), ("Card.", S1, BG), ("Sel.", SEL, BG)):
+            for w_ in ("TEntry", "TCombobox", "TSpinbox"):
+                st.layout(pre + w_, [(pre[:-1] + "fld_pd", st.layout(w_)[0][1])]); st.configure(pre + w_, fieldbackground=fl); st.map(pre + w_, fieldbackground=[("readonly", fl)], selectbackground=[("readonly", fl), ("!focus", fl)])
     root.option_add("*TCombobox*Listbox.selectForeground", ON_AC); root.option_add("*TCombobox*Listbox.borderWidth", 0)
     # check boxes, round choices, sliders
     def tickm(fx, fy):
@@ -2628,10 +2871,12 @@ def style_new(st, root):
     for pre, bg in surf: st.layout("Horizontal." + pre + "TScale", [("pdn.Horizontal.Scale.trough", {"sticky": "ew", "children": [("pdn.Horizontal.Scale.slider", {"side": "left", "sticky": ""})]})]); st.configure("Horizontal." + pre + "TScale", background=bg); st.map("Horizontal." + pre + "TScale", background=[("active", bg)])
     # lists and scroll bars
     st.layout("Treeview", [("Treeview.treearea", {"sticky": "nswe"})]); st.configure("Treeview", rowheight=36, background=S1, fieldbackground=S1); st.map("Treeview", background=[("selected", SEL)], foreground=[("selected", TX)])
-    st.configure("Treeview.Heading", background=S1, foreground=MU, font=("Segoe UI", 9), relief="flat", borderwidth=0, padding=(4, 4)); st.map("Treeview.Heading", background=[("active", S2)])
+    st.configure("Treeview.Heading", background=S1, foreground=MU, font=(FUI, pt(9)), relief="flat", borderwidth=0, padding=(4, 4)); st.map("Treeview.Heading", background=[("active", S2)])
     st.element_create("pdn.Vertical.Scrollbar.thumb", "image", pic(btn_img(S3, S3, 4, 10, 1, 0, 700)), ("active", pic(btn_img(MU, MU, 4, 10, 1, 0, 700))), border="4", width="10", height="10", sticky="nswe")
     st.layout("Vertical.TScrollbar", [("Vertical.Scrollbar.trough", {"sticky": "ns", "children": [("pdn.Vertical.Scrollbar.thumb", {"expand": "1", "sticky": "nswe"})]})]); st.configure("Vertical.TScrollbar", troughcolor=S1, background=S1, bordercolor=S1, lightcolor=S1, darkcolor=S1, borderwidth=0, width=8)
-    st.element_create("off_pd", "image", pic(btn_img(S1, S1, 1, 8, 0, 0, 700)), width="8", height="8", sticky="nswe"); st.layout("Off.Vertical.TScrollbar", [("off_pd", {"sticky": "nswe"})])
+    st.element_create("off_pd", "image", pic(_png([(bytes.fromhex(S1[1:]) + b"\xff") * 8] * 700, 8, 700)), width="8", height="8", sticky="nswe"); st.layout("Off.Vertical.TScrollbar", [("off_pd", {"sticky": "nswe"})])
+    st.element_create("pdn.Horizontal.Scrollbar.thumb", "image", pic(btn_img(S3, S3, 4, 10, 1, 700, 0)), ("active", pic(btn_img(MU, MU, 4, 10, 1, 700, 0))), border="4", width="10", height="10", sticky="nswe")
+    st.layout("Horizontal.TScrollbar", [("Horizontal.Scrollbar.trough", {"sticky": "ew", "children": [("pdn.Horizontal.Scrollbar.thumb", {"expand": "1", "sticky": "nswe"})]})]); st.configure("Horizontal.TScrollbar", troughcolor=S1, background=S1, bordercolor=S1, lightcolor=S1, darkcolor=S1); st.element_create("offh_pd", "image", pic(_png([(bytes.fromhex(S1[1:]) + b"\xff") * 700] * 8, 700, 8)), width="8", height="8", sticky="nswe"); st.layout("Off.Horizontal.TScrollbar", [("offh_pd", {"sticky": "nswe"})])
     st.layout("Flat.Treeview.Item", [("Treeitem.padding", {"sticky": "nswe", "children": [("Treeitem.image", {"side": "left", "sticky": ""}), ("Treeitem.text", {"side": "left", "sticky": ""})]})]); st.configure("Flat.Treeview.Item", padding=(4, 0))
 
 def one_window():
@@ -2688,27 +2933,26 @@ def app_icon(root, hw=None):
         ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(vt[6])(st, ctypes.byref(Key(guid("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"), pid)), ctypes.byref(Var(31, s=val)))
     ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p)(vt[7])(st); ctypes.WINFUNCTYPE(wt.ULONG, ctypes.c_void_p)(vt[2])(st)
 
-def main():
-    global DND_ERR
-    if one_window(): return
-    try: app_icon(None)
-    except Exception: pass
-    try:
-        from tkinterdnd2 import TkinterDnD
-        root, dnd = TkinterDnD.Tk(), True
-    except Exception as ex:
-        root, dnd, DND_ERR = tk.Tk(), False, str(ex)[:90]
-    root.title("DECK"); root.minsize(1060, 700); root.configure(bg=BG0)
-    W, H = min(1400, root.winfo_screenwidth() - 40), min(920, root.winfo_screenheight() - 80)
-    root.geometry("%dx%d+%d+%d" % (W, H, (root.winfo_screenwidth() - W) // 2, max(0, (root.winfo_screenheight() - H) // 2 - 20)))
-    st = ttk.Style(root); st.theme_use("clam")
-    st.configure(".", background=BG, foreground=TX, fieldbackground=S2, bordercolor=S2, lightcolor=S2, darkcolor=S2, font=("Segoe UI", 10))
+def _clam(st, root):      # a fresh copy of the plain theme for each look; the first one is the plain theme itself
+    n = len(root._skins); root._clam = getattr(root, "_clam", None)
+    if not n:
+        st.theme_use("clam"); names = ". TButton TCheckbutton TRadiobutton TEntry TCombobox TSpinbox TScale TScrollbar Treeview Heading TNotebook TNotebook.Tab TFrame TLabel TMenubutton TProgressbar TPanedwindow Sash TLabelframe TSeparator ComboboxPopdownFrame Vertical.TScrollbar Horizontal.TScrollbar".split()
+        root._clam = {k: (root.tk.splitlist(root.tk.call("ttk::style", "configure", k)), root.tk.splitlist(root.tk.call("ttk::style", "map", k))) for k in names}; return "clam"
+    st.theme_create(f"deck{n}", parent="clam"); st.theme_use(f"deck{n}")
+    for k, (a, b) in root._clam.items(): a and root.tk.call("ttk::style", "configure", k, *a); b and root.tk.call("ttk::style", "map", k, *b)
+    return f"deck{n}"
+def skin(root):
+    """Dresses every button, field and list in the colours that are chosen now. Each look is drawn once and then kept."""
+    root.configure(bg=BG0); st = ttk.Style(root); root._skins = getattr(root, "_skins", {}); key = (MONO, MIN, BG, S1, S2, TX, AC); (MIN or root._skins) and root.option_add("*Font", "{%s} %d" % (FUI, pt(10)) if MIN else "TkDefaultFont")
+    if key in root._skins: st.theme_use(root._skins[key]); options(root); return
+    root._skins[key] = _clam(st, root); options(root)
+    st.configure(".", background=BG, foreground=TX, fieldbackground=S2, bordercolor=S2, lightcolor=S2, darkcolor=S2, font=(FUI, pt(10)))
     st.configure("Muted.TLabel", foreground=MU)
     st.configure("Card.TFrame", background=S1); st.configure("Card.TLabel", background=S1)
-    st.configure("CardMuted.TLabel", background=S1, foreground=MU); st.configure("H.TLabel", background=S1, font=("Segoe UI", 13, "bold"))
+    st.configure("CardMuted.TLabel", background=S1, foreground=MU); st.configure("H.TLabel", background=S1, font=(FUI, pt(13), "bold"))
     st.configure("TButton", background=S2, foreground=TX, padding=(12, 7), borderwidth=0, focuscolor=S2)
     st.map("TButton", background=[("active", "#323c55")])
-    st.configure("Accent.TButton", background=AC, foreground="#0b0f19", font=("Segoe UI", 10, "bold"))
+    st.configure("Accent.TButton", background=AC, foreground="#0b0f19", font=(FUI, pt(10), "bold"))
     st.map("Accent.TButton", background=[("active", "#a5b4fc")], foreground=[("active", "#0b0f19")])
     st.configure("TCheckbutton", background=BG, focuscolor=BG); st.map("TCheckbutton", background=[("active", BG)])
     st.configure("TScale", background=AC, troughcolor=S2, bordercolor=S2, lightcolor=AC, darkcolor=AC); st.map("TScale", background=[("active", "#a5b4fc")])
@@ -2718,7 +2962,7 @@ def main():
     st.configure("Card.TCheckbutton", background=S1, focuscolor=S1); st.map("Card.TCheckbutton", background=[("active", S1)], indicatorcolor=[("selected", AC)], indicatorbackground=[("selected", AC)])
     st.configure("Sel.TCheckbutton", background=S2, focuscolor=S2); st.map("Sel.TCheckbutton", background=[("active", S2)], indicatorcolor=[("selected", AC)], indicatorbackground=[("selected", AC)])
     st.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(12, 8, 12, 0))
-    st.configure("TNotebook.Tab", background=BG, foreground=MU, padding=(20, 9), borderwidth=0, bordercolor=BG, lightcolor=BG, darkcolor=BG, font=("Segoe UI", 10, "bold"))
+    st.configure("TNotebook.Tab", background=BG, foreground=MU, padding=(20, 9), borderwidth=0, bordercolor=BG, lightcolor=BG, darkcolor=BG, font=(FUI, pt(10), "bold"))
     st.map("TNotebook.Tab", background=[("selected", S1), ("active", S1)], foreground=[("selected", AC), ("active", TX)])
     st.map("TCombobox", fieldbackground=[("readonly", S2)], foreground=[("readonly", TX)], selectbackground=[("readonly", S2)],
            selectforeground=[("readonly", TX)], background=[("readonly", S2), ("active", S2)])
@@ -2726,30 +2970,61 @@ def main():
     st.configure("Treeview.Heading", background=S2, foreground=TX, relief="flat")
     st.map("Treeview", background=[("selected", AC)], foreground=[("selected", "#111")])
     st.configure("TEntry", insertcolor=TX); st.configure("TCombobox", arrowcolor=TX)
-    root.option_add("*TCombobox*Listbox.background", S2); root.option_add("*TCombobox*Listbox.selectBackground", AC); root.option_add("*TCombobox*Listbox.selectForeground", "#0b0f19"); root.option_add("*TCombobox*Listbox.foreground", TX)
     st.configure("Panel.TFrame", background=S1)
     if MIN: style_new(st, root)
-    root.bind_all("<MouseWheel>", _wheel)
-    for c in ("TCombobox", "TSpinbox"): root.unbind_class(c, "<MouseWheel>")      # scrolling past a setting must not change it
-    try:   # Windows 10/11: a dark title bar in the window's own colour
+def options(root):
+    for k, v in (("background", S2), ("selectBackground", AC), ("selectForeground", ON_AC if MIN else "#0b0f19"), ("foreground", TX)): root.option_add("*TCombobox*Listbox." + k, v)
+def title_bar(root):      # Windows 10/11: a title bar in the window's own colour
+    try:
         from ctypes import byref, c_int, windll
         root.update_idletasks(); hw = windll.user32.GetParent(root.winfo_id()); d = windll.dwmapi.DwmSetWindowAttribute
-        d(hw, 20, byref(c_int(1)), 4); d(hw, 35, byref(c_int(int(BG0[5:7] + BG0[3:5] + BG0[1:3], 16))), 4)
+        d(hw, 20, byref(c_int(0 if MONO == "mono" else 1)), 4); d(hw, 35, byref(c_int(int(BG0[5:7] + BG0[3:5] + BG0[1:3], 16))), 4)
     except Exception: pass
-    try: app_icon(root, windll.user32.GetParent(root.winfo_id()))
+
+def main():
+    global DND_ERR
+    if one_window(): return
+    try:      # DECK always opens in the New look; Classic, once chosen, stays until the window is opened again
+        if newlook.want() == "" and newlook.ready(): newlook.save("monodark"); _colours()
     except Exception: pass
-    shell = Shell(root, [("Phone", None, None, None),
+    try: app_icon(None)
+    except Exception: pass
+    try:
+        from tkinterdnd2 import TkinterDnD
+        root, dnd = TkinterDnD.Tk(), True
+    except Exception as ex:
+        root, dnd, DND_ERR = tk.Tk(), False, str(ex)[:90]
+    root.title("DECK"); root.minsize(1060, 700); root.configure(bg=BG0)
+    W, H = min(1500 if MONO else 1400, root.winfo_screenwidth() - 40), min(920, root.winfo_screenheight() - 80)
+    root.geometry("%dx%d+%d+%d" % (W, H, (root.winfo_screenwidth() - W) // 2, max(0, (root.winfo_screenheight() - H) // 2 - 20)))
+    newlook.S = sys.modules[__name__]; globals()["ROOTW"] = root; skin(root)
+    root.bind_all("<MouseWheel>", _wheel)
+    for c in ("TCombobox", "TSpinbox"): root.unbind_class(c, "<MouseWheel>")      # scrolling past a setting must not change it
+    title_bar(root)
+    try: from ctypes import windll; app_icon(root, windll.user32.GetParent(root.winfo_id()))
+    except Exception: pass
+    pages = lambda: [("Phone", None, None, None),
         ("deck", "Deck layout", "▦", lambda p: LayoutTab(p, dnd)), ("idle", "Idle screen", "☾", IdleTab), ("live", "Live phone", "◉", LiveTab),
         ("files", "Phone files", "▤", lambda p: FilesTab(p, dnd)), ("conv", "Convert", "⇄", lambda p: ConvertTab(p, dnd)), ("System", None, None, None),
-        ("feat", "Features", "✦", lambda p: FeaturesTab(p, dnd)), ("logos", "Logos", "◧", LogosTab), ("backup", "Backup", "⤓", BackupTab), ("look", "Appearance", "◐", AppearanceTab), *([("git", "GitHub", "⑂", lambda p: __import__("git_tab").GitHubTab(p))] if (ROOT / "git_tab.py").is_file() else []), ("guard", "Guard", "⛨", GuardTab), ("diag", "Diagnose", "✚", DiagnoseTab), ("upd", "Updates", "↑", lambda p: __import__("updates_tab").UpdatesTab(p, shell))])
-    shell.pack(fill="both", expand=True); shell.go("deck"); shell.after(900, shell.ready); shell.after(2500, shell.look_for_update)
+        ("feat", "Features", "✦", lambda p: FeaturesTab(p, dnd)), ("logos", "Logos", "◧", LogosTab), ("backup", "Backup", "⤓", BackupTab), ("look", "Appearance", "◐", AppearanceTab), *([("git", "GitHub", "⑂", lambda p: __import__("git_tab").GitHubTab(p))] if (ROOT / "git_tab.py").is_file() else []), ("guard", "Guard", "⛨", lambda p: __import__("guard_tab").GuardTab(p)), ("diag", "Diagnose", "✚", DiagnoseTab), ("upd", "Updates", "↑", lambda p: __import__("updates_tab").UpdatesTab(p, box[0]))]
+    box = [None]
+    def fill(veil=None):
+        """Puts the pages in the window; after a change of look the same page is open again. veil: what covers the window meanwhile."""
+        old = box[0]; k = old.cur if old else "deck"
+        if old:
+            for a in root.tk.splitlist(root.tk.call("after", "info")): root.tk.call("after", "cancel", a)      # clocks of the pages that go away
+            old.destroy(); _icons.clear(); skin(root); title_bar(root)
+        shell = box[0] = (newlook.shell(Shell) if MONO else Shell)(root, pages()); shell.pack(fill="both", expand=True)
+        if veil: tk.Misc.tkraise(veil)
+        shell.go(k); shell.after(900, shell.ready); shell.after(2500, shell.look_for_update); root.after(1500, newlook.follow)
+    root._refill = fill; fill(); shell = box[0]
     if (DATA / "update-result.json").exists(): shell.go("upd")      # DECK was just updated: say how it went
     try: paths.studio_login_init()
     except Exception: pass
     if dnd:   # drop files anywhere: on the Phone files tab they upload to the phone, elsewhere they install as features
         from tkinterdnd2 import DND_FILES
         def dropped(e):
-            files = root.tk.splitlist(e.data)
+            files = root.tk.splitlist(e.data); shell = box[0]
             if shell.cur == "files": shell.pages["files"].upload_paths(files, move=True)
             elif shell.cur == "conv": shell.pages["conv"].add(files)
             elif shell.cur == "idle": shell.pages["idle"].drop_files(files)
