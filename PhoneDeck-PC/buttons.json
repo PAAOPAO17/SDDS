@@ -79,7 +79,8 @@
         "type": "launch",
         "target": "\"C:\\Users\\User\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Steam\\Steam.lnk\""
       },
-      "img": "/icons/notepad_1797083179.png"
+      "img": "/icons/notepad_1798778904.png",
+      "group": "Apps"
     },
     {
       "id": "play",
