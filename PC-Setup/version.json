@@ -1,10 +1,17 @@
 {
- "version": "1.1.0",
- "file": "updates/DECK-1.1.0.zip",
- "size": 2699637,
- "sha256": "a44ab160862d48cc66509579c70c355e3d844222451129a225fb2bc48148bf2d",
+ "version": "1.2.0",
+ "file": "updates/DECK-1.2.0.zip",
+ "size": 3370348,
+ "sha256": "db2769f35b8ebe176d52038f73e76d99f9c1f6566574145ab388cbeee4effcb1",
  "runtime": 1,
  "history": [
+  {
+   "version": "1.2.0",
+   "date": "2027-01-01",
+   "notes": [
+    "New: Guard"
+   ]
+  },
   {
    "version": "1.1.0",
    "date": "2026-12-28",
